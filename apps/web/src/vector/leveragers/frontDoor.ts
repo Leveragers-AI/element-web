@@ -8,7 +8,8 @@ Please see LICENSE files in the repository root for full details.
 /*
  * Sign-in routing (Leveragers): which chat server an email signs in on, asked of the front door
  * (`login.leveragers.com`, one small file per enterprise domain or Microsoft tenant) before
- * Element's sign-in starts. Same rules in the web, iOS and Android apps.
+ * Element's sign-in starts. An input without "@" is a username: the pro server, nothing asked.
+ * Same rules in the web, iOS and Android apps.
  */
 
 /** The pro chat server: every email without an enterprise entry signs in there. */
@@ -82,9 +83,19 @@ async function microsoftTenant(domain: string, fetchFn: Fetch): Promise<string |
 }
 
 /**
- * The chat server for a typed email.
+ * A username, not an email: a non-empty input, spaces around it trimmed, without "@". It signs in
+ * on the pro server, whose sign-in page asks for it itself: no `login_hint`.
+ */
+export function isUsername(input: string): boolean {
+    const typed = input.trim();
+    return typed !== "" && !typed.includes("@");
+}
+
+/**
+ * The chat server for a typed email or username.
+ * - username ({@link isUsername}): the pro server, without asking anything;
  * - non-ASCII domain: the pro server, without asking anything;
- * - malformed address: `invalid_email`;
+ * - empty input or malformed address: `invalid_email`;
  * - front door unreachable, slow, refusing or malformed: `front_door`, never the pro server;
  * - Microsoft failure: the pro server.
  */
@@ -93,6 +104,7 @@ export async function findServer(
     frontDoorUrl: string = DEFAULT_FRONT_DOOR_URL,
     fetchFn: Fetch = (...args) => fetch(...args),
 ): Promise<LookupResult> {
+    if (isUsername(input)) return { server: PRO_SERVER };
     const email = input.trim();
     const at = email.lastIndexOf("@");
     const rawDomain = at < 0 ? "" : email.slice(at + 1);
@@ -119,7 +131,7 @@ export async function findServer(
 }
 
 /**
- * The last email typed on this browser, to pre-fill the field. In a cookie, not in localStorage:
+ * The last email (or username) typed on this browser, to pre-fill the field. In a cookie, not in localStorage:
  * Element empties localStorage at sign-out, which is exactly when the field shows again.
  * Never throws: without cookies, the field simply starts empty.
  */

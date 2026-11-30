@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
     findServer,
     isAllowedServer,
+    isUsername,
     keepLastEmail,
     LOOKUP_TIMEOUT_MS,
     PRO_SERVER,
@@ -62,7 +63,16 @@ describe("findServer", () => {
         expect(f.urls).toEqual([]);
     });
 
-    it.each(["", "marie", "marie@", "marie@localhost", "marie@-example.com", "marie@example..com", "a@b_c.com"])(
+    it.each(["apple-review", "  apple-review  ", "Jo.Doe", "marie dupont", "marie"])(
+        "signs the username %j in on the pro server without asking anything",
+        async (input) => {
+            const f = fakeFetch({});
+            expect(await findServer(input, BASE, f)).toEqual({ server: PRO_SERVER });
+            expect(f.urls).toEqual([]);
+        },
+    );
+
+    it.each(["", "   ", "marie@", "@", "marie@localhost", "marie@-example.com", "marie@example..com", "a@b_c.com"])(
         "refuses the malformed address %j without asking anything",
         async (input) => {
             const f = fakeFetch({});
@@ -181,6 +191,16 @@ describe("findServer", () => {
             expect(await result).toEqual({ server: PRO_SERVER });
         });
     });
+});
+
+describe("isUsername", () => {
+    it.each(["apple-review", " apple-review ", "a"])("takes %j for a username", (input) =>
+        expect(isUsername(input)).toBe(true),
+    );
+
+    it.each(["", "  ", "jo@acme.example", "jo@", "@acme.example", " @ "])("does not take %j for a username", (input) =>
+        expect(isUsername(input)).toBe(false),
+    );
 });
 
 describe("isAllowedServer", () => {

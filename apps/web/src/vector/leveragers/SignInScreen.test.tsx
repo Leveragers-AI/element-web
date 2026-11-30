@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "test-utils-rtl";
 
 import { SignInScreen } from "./SignInScreen";
-import { findServer, readLastEmail, rememberEmail } from "./frontDoor";
+import { findServer, PRO_SERVER, readLastEmail, rememberEmail } from "./frontDoor";
 
 vi.mock("./frontDoor", async (importOriginal) => {
     const original = await importOriginal<typeof import("./frontDoor")>();
@@ -53,6 +53,17 @@ describe("SignInScreen", () => {
         expect(readLastEmail()).toBe("jo@acme.example");
         expect(screen.queryByRole("alert")).toBeNull();
         expect(screen.getByRole("button")).toBeDisabled();
+    });
+
+    it("starts the sign-in on the pro server without a hint for a username, and remembers it", async () => {
+        vi.mocked(findServer).mockResolvedValue({ server: PRO_SERVER });
+        const startSignIn = vi.fn().mockResolvedValue(true);
+        render(<SignInScreen frontDoorUrl={FRONT_DOOR} startSignIn={startSignIn} />);
+        await submit(" apple-review ");
+        expect(findServer).toHaveBeenCalledWith("apple-review", FRONT_DOOR);
+        expect(startSignIn).toHaveBeenCalledWith(PRO_SERVER, undefined);
+        expect(readLastEmail()).toBe("apple-review");
+        expect(screen.queryByRole("alert")).toBeNull();
     });
 
     it("asks again for a malformed address", async () => {

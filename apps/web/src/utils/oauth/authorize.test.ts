@@ -109,6 +109,14 @@ describe("OAuth2 authorization", () => {
             expect(new URL(window.location.href).searchParams.get("login_hint")).toEqual("Jo+x@acme.example");
             expect(new URL(window.location.href).searchParams.get("client_id")).toEqual(clientId);
         });
+
+        // Leveragers (feat/front-door): a username signs in without a hint; the sign-in page asks for it.
+        it("adds no login_hint without one", async () => {
+            await startOAuthLogin(delegatedAuthConfig, clientId, homeserverUrl, undefined, undefined, undefined);
+
+            expect(new URL(window.location.href).searchParams.has("login_hint")).toBe(false);
+            expect(new URL(window.location.href).searchParams.get("client_id")).toEqual(clientId);
+        });
     });
 
     describe("completeOAuth2Login()", () => {

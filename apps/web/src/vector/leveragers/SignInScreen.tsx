@@ -8,8 +8,9 @@ Please see LICENSE files in the repository root for full details.
 /*
  * Email screen (Leveragers): what a signed-out app shows instead of Element's welcome and sign-in
  * pages. The front door picks the chat server for the email (`frontDoor.ts`), then Element's own
- * sign-in starts on that server with the email as `login_hint`. Drawn over the page in its own
- * React root, with the install screen's look; Element's root is not touched.
+ * sign-in starts on that server with the email as `login_hint`. A username (no "@") goes to the pro
+ * server without a hint. Drawn over the page in its own React root, with the install screen's look;
+ * Element's root is not touched.
  */
 
 import React, { type JSX, StrictMode, useEffect, useRef, useState } from "react";
@@ -18,10 +19,10 @@ import { createRoot } from "react-dom/client";
 import { _t } from "../../languageHandler";
 import { installScreenCss } from "./installScreenStyles";
 import { Icon, Mark } from "./InstallScreen";
-import { findServer, readLastEmail, rememberEmail } from "./frontDoor";
+import { findServer, isUsername, readLastEmail, rememberEmail } from "./frontDoor";
 
-/** Starts Element's sign-in on `server` with `email` as hint; `false` when it could not start. */
-export type StartSignIn = (server: string, email: string) => Promise<boolean>;
+/** Starts Element's sign-in on `server`, with `loginHint` if given; `false` when it could not start. */
+export type StartSignIn = (server: string, loginHint?: string) => Promise<boolean>;
 
 const signInCss = `
 .lvgI-form{margin-top:24px;display:grid;gap:8px}
@@ -72,7 +73,7 @@ export function SignInScreen({ frontDoorUrl, startSignIn }: Props): JSX.Element 
         rememberEmail(typed);
         let started = false;
         try {
-            started = await startSignIn(found.server, typed);
+            started = await startSignIn(found.server, isUsername(typed) ? undefined : typed);
         } catch {
             started = false;
         }

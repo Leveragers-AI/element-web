@@ -97,12 +97,13 @@ async function redirectToSso(config: ValidatedServerConfig, loginHint?: string):
 
 /**
  * Leveragers: Element's sign-in on the chat server the front door chose, with the typed email as
- * `login_hint`. Only a server passing {@link isAllowedServer}; `false` when it could not start.
+ * `login_hint` (none for a username). Only a server passing {@link isAllowedServer}; `false` when it
+ * could not start.
  */
-async function signInOnServer(server: string, email: string): Promise<boolean> {
+async function signInOnServer(server: string, loginHint?: string): Promise<boolean> {
     if (!isAllowedServer(server)) return false;
     try {
-        return await redirectToSso(await AutoDiscoveryUtils.validateServerName(server), email);
+        return await redirectToSso(await AutoDiscoveryUtils.validateServerName(server), loginHint);
     } catch (e) {
         logger.error("Sign-in could not start on " + server, e);
         return false;
