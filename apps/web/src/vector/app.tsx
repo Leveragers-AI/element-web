@@ -110,11 +110,14 @@ async function signInOnServer(server: string, loginHint?: string): Promise<boole
     }
 }
 
-/** Leveragers: our email screen, over Element's welcome and sign-in pages. Shown once. */
+/**
+ * Leveragers: our email screen (a copy of chat.leveragers.com's sign-in page), over Element's welcome
+ * and sign-in pages. Shown once.
+ */
 async function showSignInScreen(): Promise<void> {
     const { renderSignInScreen } = await import(
         /* webpackChunkName: "leveragers-sign-in" */
-        "./leveragers/SignInScreen"
+        "./leveragers/signInScreen"
     );
     renderSignInScreen(SdkConfig.get().leveragers_front_door_url || DEFAULT_FRONT_DOOR_URL, signInOnServer);
 }

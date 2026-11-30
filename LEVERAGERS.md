@@ -23,7 +23,7 @@ chaque fusion (skill `element-fork-sync` de Leveragers).
 | `feat/micro-barre` | Barre de saisie : le micro (message vocal) est toujours affiché à côté du trombone au lieu d'être rangé dans le menu « ... » ; ce menu disparaît de lui-même quand il est vide (sondages, autocollants et position coupés par la config). Fenêtre étroite (moins d'environ 1000 px) : inchangé, Element y cache le micro exprès | `src/components/views/rooms/MessageComposerButtons.tsx` (l'appel `voiceRecordingButton` passe de `moreButtons` à `mainButtons`, branche non étroite) (+ test) | aucune |
 | `feat/sans-accueil-espace` | La page d'accueil d'un espace rejoint ne s'affiche plus : second clic sur l'espace dans la barre, « Accueil de l'espace », recherche Cmd+K ou lien ouvrent à la place le premier salon de l'espace (même règle que `feat/ouverture-premier-salon`) ; la page reste pour un espace où l'on est seulement invité (on y accepte l'invitation), pour un espace sans salon, et pour la vue « historique » du mode développeur ; les entrées de menu qui y menaient sont masquées par la config (v8) | `src/stores/RoomViewStore.tsx` (un import + un test dans le cas `ViewRoom`) ; le reste dans `src/utils/leveragers/firstRoom.ts` (+ test) | aucune |
 | `fix/sections-salons-quittes` | « Créer une section » (étape « Ajouter des discussions ») ne propose plus les salons quittés : seulement ceux dont on est membre ou invité. Element les gardait en mémoire (marqués « quitté ») et les proposait, même après rechargement ; le défaut est aussi dans `develop` au 2026-11-26 | `src/viewmodels/room-list/CreateSectionDialogViewModel.tsx` (un filtre dans `loadRooms`, + test) | aucune (pas signalé, décision d'Arnaud du 2026-11-26) |
-| `feat/front-door` | Écran « E-mail » à la place du passage direct à la connexion : l'adresse tapée choisit le serveur de discussion (porte d'entrée `login.leveragers.com`, puis locataire Microsoft), puis la connexion d'Element démarre sur ce serveur avec l'adresse en `login_hint` ; une saisie sans « @ » est un nom d'utilisateur, qui va au serveur pro sans `login_hint` ; seuls `chat.leveragers.com` et les noms en `.leveragers.com` sont acceptés ; dernière saisie retenue sur l'appareil ; détail plus bas | `src/vector/app.tsx` (un import, un paramètre de `redirectToSso`, trois fonctions, un appel avant le montage de `MatrixChat`, `onNewScreen` enveloppé), `src/utils/oauth/authorize.ts` (paramètre `loginHint` de `startOAuthLogin`, + un test dans `authorize.test.ts`), `src/IConfigOptions.ts` (un champ), `src/i18n/strings/{en_EN,fr}.json` (section `leveragers_sign_in`) ; le reste est neuf : `src/vector/leveragers/{frontDoor.ts,SignInScreen.tsx}` (+ tests), `Icon` et `Mark` exportés de `InstallScreen.tsx` | aucune (Tuwunel ignore `login_hint`, MSC4198 : notre page de connexion le lit) |
+| `feat/front-door` (+ `fix/ecran-connexion-identique`) | Écran « E-mail » à la place du passage direct à la connexion, copie à l'identique de la page « e-mail d'abord » de chat.leveragers.com : l'adresse tapée choisit le serveur de discussion (porte d'entrée `login.leveragers.com`, puis locataire Microsoft), puis la connexion d'Element démarre sur ce serveur avec l'adresse en `login_hint` ; une saisie sans « @ » est un nom d'utilisateur, qui va au serveur pro sans `login_hint` ; seuls `chat.leveragers.com` et les noms en `.leveragers.com` sont acceptés ; dernière saisie retenue sur l'appareil ; détail plus bas | `src/vector/app.tsx` (un import, un paramètre de `redirectToSso`, trois fonctions, un appel avant le montage de `MatrixChat`, `onNewScreen` enveloppé), `src/utils/oauth/authorize.ts` (paramètre `loginHint` de `startOAuthLogin`, + un test dans `authorize.test.ts`), `src/IConfigOptions.ts` (un champ), `.oxfmtrc.jsonc` (la copie de la page hors formatage) ; le reste est neuf : `src/vector/leveragers/{frontDoor.ts,signInScreen.ts,signInPage.html}` (+ tests), `res/fonts/Leveragers/chat/*` + `OFL-Inter.txt` (OFL) | aucune (Tuwunel ignore `login_hint`, MSC4198 : notre page de connexion le lit) |
 
 Chemins relatifs à `apps/web/` sauf `modules/`.
 
@@ -31,8 +31,16 @@ Chemins relatifs à `apps/web/` sauf `modules/`.
 
 Chaque infrastructure (pro, puis une par client entreprise) a son propre serveur de discussion, qui fait sa propre
 connexion : l'app doit savoir lequel prendre avant que la connexion commence (plan 19 du dépôt pool, partie A2).
-Déconnecté, le navigateur voit donc, après notre écran d'installation (inchangé), un écran « E-mail » : un champ et
-« Continuer », sur le fond de l'écran d'installation.
+Déconnecté, le navigateur voit donc, après notre écran d'installation (inchangé), un écran « E-mail ».
+
+Apparence (Ashad, 30/11/2026 : « exactly the same as the previous one ») : l'écran EST la page « e-mail d'abord » que
+chat.leveragers.com servait jusque-là (dépôt openclaw-monitor, `services/chat-server/sso-choice/login-email.html`),
+recopiée telle quelle dans `src/vector/leveragers/signInPage.html` : même balisage, même CSS, mêmes polices (fichiers du
+serveur dans `res/fonts/Leveragers/chat/`, rien n'est demandé au serveur), textes en français seulement comme cette
+page. Elle est dessinée dans une iframe plein écran (`srcdoc`, même origine) pour que sa CSS, son `zoom: 1.1`, ses
+polices et ses media queries s'appliquent comme sur le serveur sans que la CSS d'Element ne l'atteigne. Seul le clic
+diffère (`wireSignInForm`) ; états d'erreur et d'attente = ceux de la page (« Connexion… », toupie, champ figé).
+**Si la page du serveur change, la recopier** (et ses polices) ; la copie est hors oxfmt (`.oxfmtrc.jsonc`).
 
 Règles (les mêmes dans les apps iOS et Android) :
 
@@ -51,8 +59,13 @@ Règles (les mêmes dans les apps iOS et Android) :
   serveur pro ; le reste, erreur de porte d'entrée. Tout échec du côté Microsoft : serveur pro ;
 - contenu valide : un objet JSON `{"v": 1, "server": "<nom>"}` dont le nom est `chat.leveragers.com` ou un nom sous
   `.leveragers.com` (`isAllowedServer`, seul garde des serveurs acceptés) ; autre chose est une erreur ;
-- erreur de porte d'entrée : « Connexion impossible pour le moment. Vérifiez votre connexion et réessayez. »,
-  l'adresse reste dans le champ, jamais de repli sur le serveur pro ;
+- erreur de porte d'entrée : « Connexion impossible pour le moment. Vérifiez votre connexion et réessayez. » (texte à
+  nous, la page du serveur n'a pas de porte d'entrée) ; sa limite par adresse (429) : « Trop de tentatives. Patientez
+  quelques minutes puis réessayez. » (texte de la page) ; l'adresse reste dans le champ, jamais de repli sur le
+  serveur pro ;
+- autres messages, ceux de la page : champ vide, « Renseignez votre adresse e-mail professionnelle ou votre
+  identifiant. » ; adresse mal formée, « Cette adresse e-mail n'est pas valide. » ; connexion d'Element qui ne démarre
+  pas, « Connexion impossible. Réessayez dans un instant. » ;
 - serveur trouvé : `AutoDiscoveryUtils.validateServerName` (découverte `.well-known` d'Element), puis la connexion
   OIDC d'Element (`redirectToSso`, comme `sso_redirect_options.immediate`), avec `login_hint=<adresse>` ajouté à
   l'adresse d'autorisation (matrix-js-sdk n'a pas d'option pour ça) ;
@@ -70,10 +83,13 @@ Réglages de config.json :
 Site d'essai : un serveur de discussion n'enregistre un client OIDC que pour les adresses de retour de sa liste
 (`agents.leveragers.com`…) ; ailleurs, l'enregistrement répond 403 et Element passe à l'ancienne connexion SSO
 (`/login/sso/redirect`), sans `login_hint`. Un site d'essai déclare donc `oidc_static_clients` pour l'émetteur de
-`chat.leveragers.com` dans son config.json (jamais dans celui de production).
+`chat.leveragers.com` dans son config.json (jamais dans celui de production). La vraie porte d'entrée ne se laisse lire
+que par `https://agents.leveragers.com` (CORS) : un site d'essai qui veut ses vraies réponses passe par un relais à son
+origine (`leveragers_front_door_url`) qui transmet chaque requête telle quelle à `https://login.leveragers.com`.
 
 Code neuf : `src/vector/leveragers/frontDoor.ts` (`findServer`, `isUsername`, `isAllowedServer`, le cookie, + tests),
-`src/vector/leveragers/SignInScreen.tsx` (l'écran, dans sa propre racine React, chargé à part, + tests).
+`src/vector/leveragers/signInScreen.ts` (l'iframe et le comportement du formulaire, chargé à part, + tests),
+`src/vector/leveragers/signInPage.html` (la copie de la page).
 
 Points d'accroche dans Element :
 

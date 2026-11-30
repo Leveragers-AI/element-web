@@ -33,9 +33,14 @@ export function isAllowedServer(server: unknown): server is string {
     return typeof server === "string" && (server === PRO_SERVER || SERVER_RE.test(server));
 }
 
-export type LookupResult = { server: string } | { error: "invalid_email" | "front_door" };
+export type LookupResult = { server: string } | { error: "invalid_email" | "front_door" | "rate_limited" };
 
 const FRONT_DOOR_ERROR: LookupResult = { error: "front_door" };
+
+/** A refusal of the front door: `rate_limited` for its per-address limit (429), else `front_door`. */
+function refusal(status: number): LookupResult {
+    return status === 429 ? { error: "rate_limited" } : FRONT_DOOR_ERROR;
+}
 
 type Fetch = typeof fetch;
 
@@ -96,7 +101,8 @@ export function isUsername(input: string): boolean {
  * - username ({@link isUsername}): the pro server, without asking anything;
  * - non-ASCII domain: the pro server, without asking anything;
  * - empty input or malformed address: `invalid_email`;
- * - front door unreachable, slow, refusing or malformed: `front_door`, never the pro server;
+ * - front door unreachable, slow, refusing or malformed: `front_door` (`rate_limited` for its 429),
+ *   never the pro server;
  * - Microsoft failure: the pro server.
  */
 export async function findServer(
@@ -116,7 +122,7 @@ export async function findServer(
     try {
         const byDomain = await getJson(`${base}/d/${domain}.json`, fetchFn);
         if (byDomain.status === 200) return serverFrom(byDomain.body);
-        if (byDomain.status !== 404) return FRONT_DOOR_ERROR;
+        if (byDomain.status !== 404) return refusal(byDomain.status);
 
         const tenant = await microsoftTenant(domain, fetchFn);
         if (!tenant) return { server: PRO_SERVER };
@@ -124,7 +130,7 @@ export async function findServer(
         const byTenant = await getJson(`${base}/t/${tenant}.json`, fetchFn);
         if (byTenant.status === 200) return serverFrom(byTenant.body);
         if (byTenant.status === 404) return { server: PRO_SERVER };
-        return FRONT_DOOR_ERROR;
+        return refusal(byTenant.status);
     } catch {
         return FRONT_DOOR_ERROR;
     }

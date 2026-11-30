@@ -112,9 +112,15 @@ describe("findServer", () => {
         expect(await findServer("jo@acme.example", BASE, f)).toEqual({ error: "front_door" });
     });
 
-    it.each([403, 429, 500, 503, 204, 301])("treats a %i from the front door as a front-door error", async (status) => {
+    it.each([403, 500, 503, 204, 301])("treats a %i from the front door as a front-door error", async (status) => {
         const f = fakeFetch({ [`${BASE}/d/acme.example.json`]: status });
         expect(await findServer("jo@acme.example", BASE, f)).toEqual({ error: "front_door" });
+        expect(f.urls).toHaveLength(1);
+    });
+
+    it("tells the front door's rate limit (429) apart", async () => {
+        const f = fakeFetch({ [`${BASE}/d/acme.example.json`]: 429 });
+        expect(await findServer("jo@acme.example", BASE, f)).toEqual({ error: "rate_limited" });
         expect(f.urls).toHaveLength(1);
     });
 
@@ -161,13 +167,18 @@ describe("findServer", () => {
             expect(await findServer("jo@contoso.example", BASE, f)).toEqual({ server: PRO_SERVER });
         });
 
-        it.each([500, 429, "network" as Answer, file("chat.example.com")])(
+        it.each([500, "network" as Answer, file("chat.example.com")])(
             "treats a tenant file answer %j as a front-door error",
             async (answer) => {
                 const f = fakeFetch({ [d]: 404, [msUrl("contoso.example")]: msIssuer(TID), [t]: answer });
                 expect(await findServer("jo@contoso.example", BASE, f)).toEqual({ error: "front_door" });
             },
         );
+
+        it("tells the front door's rate limit (429) on the tenant file apart", async () => {
+            const f = fakeFetch({ [d]: 404, [msUrl("contoso.example")]: msIssuer(TID), [t]: 429 });
+            expect(await findServer("jo@contoso.example", BASE, f)).toEqual({ error: "rate_limited" });
+        });
 
         it.each([
             ["an unknown domain (400)", 400 as Answer],

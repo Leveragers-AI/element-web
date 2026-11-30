@@ -29,6 +29,8 @@
         "src/i18n/strings",
         // Raises an error because it contains a template var breaking the script tag,
         "/apps/web/src/vector/index.html",
+        // Leveragers: copy of chat.leveragers.com's sign-in page, kept as served so that it looks the same,
+        "/apps/web/src/vector/leveragers/signInPage.html",
         "/apps/web/src/vector/modernizr.cjs",
         "/docs/lib",
         "/book",
