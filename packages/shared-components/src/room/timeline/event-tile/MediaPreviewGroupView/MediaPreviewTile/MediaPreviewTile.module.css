@@ -12,3 +12,56 @@
         gap: var(--cpd-space-2x);
     }
 }
+
+/*
+ * Leveragers: a file tile opens from a click anywhere on it. A transparent button covers the tile;
+ * the tile's own buttons (download) sit above it and only show while the tile is hovered or holds
+ * the focus. Screens without hover keep them visible.
+ */
+.tileClickable {
+    position: relative;
+    transition: background-color 120ms ease-out;
+
+    &:hover {
+        background: var(--cpd-color-bg-subtle-primary);
+    }
+
+    .cover ~ * {
+        position: relative;
+    }
+}
+
+.cover {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: inherit;
+    background: none;
+    cursor: pointer;
+
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: -2px;
+    }
+}
+
+@media (hover: hover) {
+    .tileClickable .cover ~ * {
+        opacity: 0;
+        transition: opacity 120ms ease-out;
+    }
+
+    .tileClickable:hover .cover ~ *,
+    .tileClickable:focus-within .cover ~ * {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tileClickable,
+    .tileClickable .cover ~ * {
+        transition: none;
+    }
+}

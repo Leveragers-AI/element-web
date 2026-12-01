@@ -15,7 +15,7 @@ import {
 import { MediaPreviewGroupViewModel } from "./MediaPreviewGroupViewModel";
 import { type MatrixEvent } from "matrix-js-sdk/src/matrix";
 import { type MediaEventHelper } from "../../utils/MediaEventHelper";
-import { DownloadIcon, ExpandIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
+import { DownloadIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 import { type MediaEventContent } from "matrix-js-sdk/src/types";
 import { FileDownloader } from "../../utils/FileDownloader";
 import { fileSize } from "../../utils/FileUtils";
@@ -32,10 +32,9 @@ export class MBodyTileViewModel extends MediaPreviewGroupViewModel {
         const size = content.info?.size;
         const viewer = documentViewerForEvent(mxEvent);
         // includes the download buttonn if mediaEventHelper is not undefined
+        // Leveragers: a file we can display opens from a click on its tile (onClick below) rather than
+        // from an "expand" button; downloading stays a button.
         const buttons: MediaPreviewEntryButton[] | undefined = mediaEventHelper && [
-            ...(viewer
-                ? [{ label: viewer.openLabel(), icon: <ExpandIcon />, onClick: () => openDocumentViewer(mxEvent) }]
-                : []),
             {
                 label: _t("action|download"),
                 icon: <DownloadIcon />,
@@ -57,6 +56,7 @@ export class MBodyTileViewModel extends MediaPreviewGroupViewModel {
                     body: size === undefined ? _t("timeline|m.file|size_unknown") : fileSize(size),
                     buttons,
                     ...attachmentIcon(content.info?.mimetype),
+                    ...(viewer ? { onClick: () => openDocumentViewer(mxEvent) } : {}),
                 },
             ],
         } satisfies MediaPreviewGroupSnapshot;

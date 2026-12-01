@@ -191,7 +191,10 @@ describe("MBodyFactory", () => {
                 TimelineRenderingType.Room,
             );
 
-            expect(screen.getByRole("button", { name: openLabel })).toBeInTheDocument();
+            // The whole tile opens the viewer; downloading stays a button.
+            expect(screen.getByRole("button", { name: `View file, ${body}` })).toBeInTheDocument();
+            expect(screen.getByRole("button", { name: "Download" })).toBeInTheDocument();
+            expect(screen.queryByRole("button", { name: openLabel })).not.toBeInTheDocument();
         });
     });
 
