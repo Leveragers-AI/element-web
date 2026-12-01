@@ -1652,10 +1652,33 @@
         "space_rejoin_warning_restricted": "This space is restricted and cannot be rejoined unless you are in one of its authorised spaces or invited."
     },
     "leveragers_document_viewer": {
+        "code": "Code",
         "exit_full_screen": "Exit full screen",
+        "filter_rows": "Filter rows…",
         "full_screen": "Full screen",
+        "invalid_json": "This file is not valid JSON: it is shown as is.",
+        "more_items": {
+            "one": "… and %(count)s more",
+            "other": "… and %(count)s more"
+        },
+        "n_items": {
+            "one": "%(count)s item",
+            "other": "%(count)s items"
+        },
+        "n_keys": {
+            "one": "%(count)s key",
+            "other": "%(count)s keys"
+        },
+        "open": "Open document",
         "preview": "Preview",
-        "source": "Source"
+        "raw": "Raw",
+        "rows_shown": "%(shown)s of %(total)s rows",
+        "rows_summary": "%(rows)s rows, %(columns)s columns",
+        "rows_truncated": "Only the first %(count)s rows are shown: filter to find the others.",
+        "sort_by": "Sort by %(column)s",
+        "source": "Source",
+        "table": "Table",
+        "tree": "Tree"
     },
     "leveragers_install": {
         "address_copied": "Address copied",

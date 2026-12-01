@@ -14,6 +14,7 @@ import { _t } from "../languageHandler";
 import { MediaEventHelper } from "./MediaEventHelper";
 import { isPdfMimetype } from "./pdfViewer";
 import { isMarkdownFile } from "./markdownViewer";
+import { textDocumentKind } from "./leveragers/textDocuments";
 import defaultDispatcher from "../dispatcher/dispatcher";
 import { Action } from "../dispatcher/actions";
 import { type OpenDocumentViewerPayload } from "../dispatcher/payloads/OpenDocumentViewerPayload";
@@ -58,6 +59,14 @@ const DOCUMENT_VIEWERS: readonly DocumentViewer[] = [
         openLabel: () => _t("markdown_viewer|open"),
         Component: lazyViewer(() =>
             import("../components/views/right_panel/MarkdownViewer").then((module) => module.MarkdownViewer),
+        ),
+    },
+    // Leveragers: JSON, CSV, HTML, text and code, after PDF and Markdown which keep their own viewers.
+    {
+        matches: ({ mimetype, name }) => textDocumentKind(mimetype, name) !== undefined,
+        openLabel: () => _t("leveragers_document_viewer|open"),
+        Component: lazyViewer(() =>
+            import("../components/views/leveragers/TextDocumentViewer").then((module) => module.TextDocumentViewer),
         ),
     },
 ];

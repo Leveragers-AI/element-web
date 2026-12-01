@@ -33,7 +33,7 @@ function mkFileEvent(body: string, info?: Record<string, unknown>): MatrixEvent 
 
 describe("documentViewerForEvent", () => {
     it("offers nothing for a file no viewer can open", () => {
-        expect(documentViewerForEvent(mkFileEvent("notes.txt", { mimetype: "text/plain" }))).toBeUndefined();
+        expect(documentViewerForEvent(mkFileEvent("archive.zip", { mimetype: "application/zip" }))).toBeUndefined();
     });
 
     it("picks the PDF viewer for a PDF", () => {
@@ -57,11 +57,22 @@ describe("documentViewerForEvent", () => {
 
 describe("documentViewerForFile", () => {
     it("offers nothing for a file no viewer can open", () => {
-        expect(documentViewerForFile({ mimetype: "text/plain", name: "notes.txt" })).toBeUndefined();
+        expect(documentViewerForFile({ mimetype: "application/zip", name: "archive.zip" })).toBeUndefined();
     });
 
     it("picks the PDF viewer for a PDF", () => {
         expect(documentViewerForFile({ mimetype: "application/pdf" })?.openLabel()).toBe("Open PDF");
+    });
+
+    // Leveragers: text attachments (JSON, CSV, HTML, text and code) open in the text viewer.
+    it("picks the text viewer for JSON, CSV and plain text", () => {
+        for (const file of [
+            { mimetype: "application/json", name: "export.json" },
+            { mimetype: "text/csv", name: "chantiers.csv" },
+            { mimetype: "text/plain", name: "notes.txt" },
+        ]) {
+            expect(documentViewerForFile(file)?.openLabel()).toBe("Open document");
+        }
     });
 
     it("picks the Markdown viewer for a Markdown file, going by its name when the mimetype is generic", () => {
@@ -80,7 +91,7 @@ function mkHelper(blob = new Blob(["%PDF-1.7\n"], { type: "application/pdf" })):
 
 describe("documentMediaForEvent", () => {
     it("returns nothing for a file no viewer can open", () => {
-        expect(documentMediaForEvent(mkFileEvent("notes.txt", { mimetype: "text/plain" }))).toBeUndefined();
+        expect(documentMediaForEvent(mkFileEvent("archive.zip", { mimetype: "application/zip" }))).toBeUndefined();
     });
 
     it("keys on the MXC URI and defers to the helper for the bytes", async () => {
@@ -116,7 +127,7 @@ describe("documentMediaForEvent", () => {
 
 describe("documentMediaForFile", () => {
     it("returns nothing for a file no viewer can open", () => {
-        expect(documentMediaForFile({ mimetype: "text/plain", blob: vi.fn() })).toBeUndefined();
+        expect(documentMediaForFile({ mimetype: "application/zip", blob: vi.fn() })).toBeUndefined();
     });
 
     it("hands the file's own blob function to the viewer, with no MXC URI to key on", () => {

@@ -1654,10 +1654,33 @@
         "space_rejoin_warning_restricted": "Cet espace est réservé et vous ne pourrez y accéder uniquement si vous êtes dans un espace autorisé ou si vous y êtes invité."
     },
     "leveragers_document_viewer": {
+        "code": "Code",
         "exit_full_screen": "Quitter le plein écran",
+        "filter_rows": "Filtrer les lignes…",
         "full_screen": "Plein écran",
+        "invalid_json": "Ce fichier n'est pas un JSON valide : il est affiché tel quel.",
+        "more_items": {
+            "one": "… et %(count)s de plus",
+            "other": "… et %(count)s de plus"
+        },
+        "n_items": {
+            "one": "%(count)s élément",
+            "other": "%(count)s éléments"
+        },
+        "n_keys": {
+            "one": "%(count)s clé",
+            "other": "%(count)s clés"
+        },
+        "open": "Ouvrir le document",
         "preview": "Aperçu",
-        "source": "Source"
+        "raw": "Brut",
+        "rows_shown": "%(shown)s lignes sur %(total)s",
+        "rows_summary": "%(rows)s lignes, %(columns)s colonnes",
+        "rows_truncated": "Seules les %(count)s premières lignes sont affichées : filtrez pour trouver les autres.",
+        "sort_by": "Trier par %(column)s",
+        "source": "Source",
+        "table": "Tableau",
+        "tree": "Arbre"
     },
     "leveragers_install": {
         "address_copied": "Adresse copiée",

@@ -130,3 +130,242 @@ Please see LICENSE files in the repository root for full details.
     font-size: 0.875rem;
     line-height: 1.6;
 }
+
+/*
+ * Text attachments (JSON, CSV, HTML, text and code): same toolbar as the Markdown viewer, a scrolling
+ * surface, monospace for anything that is code.
+ */
+.mx_LeveragersTextViewer {
+    .mx_LeveragersMarkdownViewer_toolbar {
+        margin: 0;
+    }
+}
+
+.mx_LeveragersTextViewer_scroll {
+    height: 100%;
+    overflow: auto;
+    background: var(--cpd-color-bg-canvas-default);
+}
+
+.mx_LeveragersTextViewer_notice {
+    margin: 0;
+    padding: var(--cpd-space-3x) var(--cpd-space-6x);
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-sm-regular);
+}
+
+.mx_LeveragersTextViewer_code {
+    margin: 0;
+    padding: var(--cpd-space-5x) var(--cpd-space-6x);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-family: var(--cpd-font-family-mono);
+    font-size: 0.8125rem;
+    line-height: 1.7;
+    background: none;
+
+    code.hljs {
+        padding: 0;
+        background: none;
+    }
+}
+
+/* JSON tree */
+.mx_LeveragersTextViewer_json {
+    padding: var(--cpd-space-5x) var(--cpd-space-6x);
+    font-family: var(--cpd-font-family-mono);
+    font-size: 0.8125rem;
+    line-height: 1.75;
+}
+
+.mx_LeveragersTextViewer_jsonRow {
+    display: block;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.mx_LeveragersTextViewer_jsonOpener {
+    width: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: var(--cpd-space-1x);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    &:hover {
+        background: var(--cpd-color-bg-subtle-secondary);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+    }
+}
+
+.mx_LeveragersTextViewer_jsonToggle {
+    display: inline-block;
+    width: 1rem;
+    color: var(--cpd-color-text-secondary);
+}
+
+.mx_LeveragersTextViewer_jsonChildren {
+    padding-inline-start: 1.25rem;
+}
+
+.mx_LeveragersTextViewer_jsonCount {
+    margin-inline: var(--cpd-space-2x);
+    color: var(--cpd-color-text-secondary);
+    font-family: var(--cpd-font-family-sans);
+    font-size: 0.75rem;
+}
+
+.mx_LeveragersTextViewer_jsonKey {
+    color: #7c2d12;
+}
+
+.mx_LeveragersTextViewer_json_string {
+    color: #166534;
+}
+
+.mx_LeveragersTextViewer_json_number {
+    color: #1e3a8a;
+}
+
+.mx_LeveragersTextViewer_json_boolean {
+    color: #6d28d9;
+}
+
+.mx_LeveragersTextViewer_json_null {
+    color: var(--cpd-color-text-secondary);
+}
+
+/* Tables (CSV, lists of records in a JSON) */
+.mx_LeveragersTextViewer_tableWrap {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: var(--cpd-color-bg-canvas-default);
+
+    > .mx_LeveragersTextViewer_scroll {
+        flex: 1;
+        min-height: 0;
+    }
+}
+
+.mx_LeveragersTextViewer_tableBar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--cpd-space-3x);
+    padding: var(--cpd-space-2x) var(--cpd-space-4x);
+    border-bottom: var(--cpd-border-width-1) solid var(--cpd-color-border-interactive-secondary);
+    font: var(--cpd-font-body-sm-regular);
+    color: var(--cpd-color-text-secondary);
+
+    input {
+        min-width: 14rem;
+        padding: var(--cpd-space-1-5x) var(--cpd-space-3x);
+        border: var(--cpd-border-width-1) solid var(--cpd-color-border-interactive-primary);
+        border-radius: var(--cpd-space-2x);
+        background: var(--cpd-color-bg-canvas-default);
+        color: var(--cpd-color-text-primary);
+        font: var(--cpd-font-body-sm-regular);
+
+        &::placeholder {
+            color: var(--cpd-color-text-secondary);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--cpd-color-border-focused);
+            outline-offset: 1px;
+        }
+    }
+}
+
+.mx_LeveragersTextViewer_tableCount {
+    font-variant-numeric: tabular-nums;
+}
+
+.mx_LeveragersTextViewer_table {
+    min-width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font: var(--cpd-font-body-sm-regular);
+
+    th,
+    td {
+        padding: var(--cpd-space-2x) var(--cpd-space-3-5x, 14px);
+        border-bottom: var(--cpd-border-width-1) solid var(--cpd-color-border-interactive-secondary);
+        text-align: start;
+        white-space: nowrap;
+        max-width: 28rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    th {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        padding: 0;
+        background: var(--cpd-color-bg-subtle-secondary);
+
+        button {
+            display: flex;
+            align-items: center;
+            gap: var(--cpd-space-1x);
+            width: 100%;
+            padding: var(--cpd-space-2x) var(--cpd-space-3-5x, 14px);
+            border: 0;
+            background: none;
+            color: var(--cpd-color-text-secondary);
+            font: var(--cpd-font-body-sm-semibold);
+            text-align: start;
+            cursor: pointer;
+
+            &:hover {
+                color: var(--cpd-color-text-primary);
+            }
+
+            &:focus-visible {
+                outline: 2px solid var(--cpd-color-border-focused);
+                outline-offset: -2px;
+            }
+        }
+    }
+
+    tbody tr:hover td {
+        background: var(--cpd-color-bg-subtle-secondary);
+    }
+
+    .mx_LeveragersTextViewer_numeric {
+        text-align: end;
+        font-variant-numeric: tabular-nums;
+
+        button {
+            justify-content: flex-end;
+        }
+    }
+
+    .mx_LeveragersTextViewer_rowNumber {
+        width: 1%;
+        color: var(--cpd-color-text-secondary);
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+.mx_LeveragersTextViewer_sortMark {
+    color: var(--cpd-color-text-secondary);
+    font-weight: normal;
+}
+
+/* HTML, isolated in its frame */
+.mx_LeveragersTextViewer_html {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: #fff;
+}
