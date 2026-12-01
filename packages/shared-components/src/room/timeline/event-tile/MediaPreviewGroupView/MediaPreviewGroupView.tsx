@@ -102,6 +102,16 @@ export interface MediaPreviewIcon {
      * fill colour of the icon
      */
     color: string;
+    /**
+     * Leveragers: accessible name of the click on the whole tile (a file tile with `onClick`),
+     * followed by the header. Defaults to "View file".
+     */
+    clickLabel?: string;
+    /**
+     * Leveragers: show the tile's buttons only while it is hovered or focused (screens without
+     * hover keep them visible).
+     */
+    buttonsOnHover?: boolean;
 }
 
 export type MediaPreviewGroupEntryBase = {

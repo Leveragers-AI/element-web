@@ -14,9 +14,9 @@
 }
 
 /*
- * Leveragers: a file tile opens from a click anywhere on it. A transparent button covers the tile;
- * the tile's own buttons (download) sit above it and only show while the tile is hovered or holds
- * the focus. Screens without hover keep them visible.
+ * Leveragers: a file tile reacts to a click anywhere on it. A transparent button covers the tile;
+ * the tile's own buttons (download) sit above it, and with `buttonsOnHover` only show while the
+ * tile is hovered or holds the focus. Screens without hover keep them visible.
  */
 .tileClickable {
     position: relative;
@@ -48,20 +48,20 @@
 }
 
 @media (hover: hover) {
-    .tileClickable .cover ~ * {
+    .tileButtonsOnHover .cover ~ * {
         opacity: 0;
         transition: opacity 120ms ease-out;
     }
 
-    .tileClickable:hover .cover ~ *,
-    .tileClickable:focus-within .cover ~ * {
+    .tileButtonsOnHover:hover .cover ~ *,
+    .tileButtonsOnHover:focus-within .cover ~ * {
         opacity: 1;
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
     .tileClickable,
-    .tileClickable .cover ~ * {
+    .tileButtonsOnHover .cover ~ * {
         transition: none;
     }
 }

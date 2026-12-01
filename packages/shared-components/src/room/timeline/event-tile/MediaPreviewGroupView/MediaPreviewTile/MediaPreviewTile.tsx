@@ -32,8 +32,8 @@ export interface MediaPreviewTileProps extends MediaPreviewGroupEntryBase {
 
 export function MediaPreviewTile(props: MediaPreviewTileProps): JSX.Element {
     const { translate: _t } = useI18n();
-    // Leveragers: a tile with nothing above its row (a file) opens from a click anywhere on it, as in
-    // other chat apps and on mobile; its buttons stay on top and only show on hover (see the CSS).
+    // Leveragers: a tile with nothing above its row (a file) reacts to a click anywhere on it, as in
+    // other chat apps and on mobile; its buttons stay on top, optionally only on hover (see the CSS).
     const wholeTileClick = !props.children && props.onClick ? props.onClick : undefined;
     return (
         <div
@@ -41,6 +41,7 @@ export function MediaPreviewTile(props: MediaPreviewTileProps): JSX.Element {
                 styles.tile,
                 props.children ? styles.tileWithAbove : styles.tileWithoutAbove,
                 wholeTileClick && styles.tileClickable,
+                wholeTileClick && props.buttonsOnHover && styles.tileButtonsOnHover,
             )}
         >
             {props.children}
@@ -53,7 +54,7 @@ export function MediaPreviewTile(props: MediaPreviewTileProps): JSX.Element {
                     <button
                         type="button"
                         className={styles.cover}
-                        aria-label={`${_t("timeline|url_preview|view_file")}, ${props.header}`}
+                        aria-label={`${props.clickLabel ?? _t("timeline|url_preview|view_file")}, ${props.header}`}
                         onClick={wholeTileClick}
                     />
                 )}

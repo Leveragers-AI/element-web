@@ -87,7 +87,7 @@ exports[`MBodyFactory > renderMBody shows the preview tile for m.file in File 1`
       class="_container"
     >
       <div
-        class="_tile"
+        class="_tile _tileClickable"
       >
         <div
           class="_below"
@@ -126,6 +126,11 @@ exports[`MBodyFactory > renderMBody shows the preview tile for m.file in File 1`
               </p>
             </div>
           </div>
+          <button
+            aria-label="Download, test-file.txt"
+            class="_cover"
+            type="button"
+          />
           <div
             class="_buttonGroup"
           >
@@ -163,7 +168,7 @@ exports[`MBodyFactory > renderMBody shows the preview tile for m.file in Room 1`
       class="_container"
     >
       <div
-        class="_tile"
+        class="_tile _tileClickable"
       >
         <div
           class="_below"
@@ -202,6 +207,11 @@ exports[`MBodyFactory > renderMBody shows the preview tile for m.file in Room 1`
               </p>
             </div>
           </div>
+          <button
+            aria-label="Download, test-file.txt"
+            class="_cover"
+            type="button"
+          />
           <div
             class="_buttonGroup"
           >

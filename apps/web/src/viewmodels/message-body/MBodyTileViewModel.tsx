@@ -32,20 +32,23 @@ export class MBodyTileViewModel extends MediaPreviewGroupViewModel {
         const size = content.info?.size;
         const viewer = documentViewerForEvent(mxEvent);
         // includes the download buttonn if mediaEventHelper is not undefined
-        // Leveragers: a file we can display opens from a click on its tile (onClick below) rather than
-        // from an "expand" button; downloading stays a button.
+        const download = async (): Promise<void> => {
+            await downloader.download({
+                blob: await mediaEventHelper.sourceBlob.value, // decrypts transparently if E2EE
+                name: mediaEventHelper.fileName || _t("common|attachment"),
+            });
+        };
+        // Leveragers: the whole tile is clickable. A file we can display opens in the viewer (no more
+        // "expand" button) and shows its download button on hover only; any other file downloads,
+        // with its download button always shown.
         const buttons: MediaPreviewEntryButton[] | undefined = mediaEventHelper && [
-            {
-                label: _t("action|download"),
-                icon: <DownloadIcon />,
-                onClick: async () => {
-                    await downloader.download({
-                        blob: await mediaEventHelper.sourceBlob.value, // decrypts transparently if E2EE
-                        name: mediaEventHelper.fileName || _t("common|attachment"),
-                    });
-                },
-            },
+            { label: _t("action|download"), icon: <DownloadIcon />, onClick: download },
         ];
+        const tileClick = !mediaEventHelper
+            ? {}
+            : viewer
+              ? { onClick: () => openDocumentViewer(mxEvent), clickLabel: viewer.openLabel(), buttonsOnHover: true }
+              : { onClick: download, clickLabel: _t("action|download") };
 
         return {
             entries: [
@@ -56,7 +59,7 @@ export class MBodyTileViewModel extends MediaPreviewGroupViewModel {
                     body: size === undefined ? _t("timeline|m.file|size_unknown") : fileSize(size),
                     buttons,
                     ...attachmentIcon(content.info?.mimetype),
-                    ...(viewer ? { onClick: () => openDocumentViewer(mxEvent) } : {}),
+                    ...tileClick,
                 },
             ],
         } satisfies MediaPreviewGroupSnapshot;
