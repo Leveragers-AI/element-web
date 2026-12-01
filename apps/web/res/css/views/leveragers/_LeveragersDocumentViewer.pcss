@@ -12,7 +12,8 @@ Please see LICENSE files in the repository root for full details.
  * closing the card restores everything, including the room list width the user chose.
  */
 .mx_MatrixChat:has(.mx_LeveragersDocumentViewer) {
-    .mx_LeftPanel_panel:has(.mx_LeftPanel_outerWrapper),
+    /* The room list's resizable panel (its inline flex keeps the width otherwise) and its separator. */
+    [data-panel]:has(.mx_LeftPanel_outerWrapper),
     .mx_Separator {
         display: none !important;
     }

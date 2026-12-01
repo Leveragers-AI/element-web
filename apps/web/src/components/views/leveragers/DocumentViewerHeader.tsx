@@ -10,7 +10,8 @@ import { IconButton, Text } from "@vector-im/compound-web";
 import ExpandIcon from "@vector-im/compound-design-tokens/assets/web/icons/expand";
 import CollapseIcon from "@vector-im/compound-design-tokens/assets/web/icons/collapse";
 import DownloadIcon from "@vector-im/compound-design-tokens/assets/web/icons/download";
-import ChatIcon from "@vector-im/compound-design-tokens/assets/web/icons/chat";
+// Not the chat bubble: the Leveragers config hides every button carrying that icon.
+import SidebarIcon from "@vector-im/compound-design-tokens/assets/web/icons/sidebar";
 
 import { _t } from "../../../languageHandler";
 
@@ -69,7 +70,7 @@ export function DocumentViewerHeader({
                         onClick={onToggleChat}
                         data-testid="document-viewer-chat"
                     >
-                        <ChatIcon />
+                        <SidebarIcon />
                     </IconButton>
                 )}
                 <IconButton
