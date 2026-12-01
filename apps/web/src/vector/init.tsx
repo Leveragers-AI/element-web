@@ -148,7 +148,7 @@ export async function showError(title: string, messages?: string[]): Promise<voi
     );
 }
 
-export async function showIncompatibleBrowser(onAccept: () => void): Promise<void> {
+export async function showIncompatibleBrowser(onAccept?: () => void): Promise<void> {
     const { UnsupportedBrowserView } = await import(
         /* webpackChunkName: "error-view" */
         "../async-components/structures/ErrorView"

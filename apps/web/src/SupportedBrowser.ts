@@ -7,7 +7,6 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import { logger } from "matrix-js-sdk/src/logger";
-import PopOutIcon from "@vector-im/compound-design-tokens/assets/web/icons/pop-out";
 import memoizeOne from "memoize-one";
 
 import { DeviceType, parseUserAgent } from "./utils/device/parseUserAgent";
@@ -20,12 +19,6 @@ export const LOCAL_STORAGE_KEY = "mx_accepts_unsupported_browser";
 const TOAST_KEY = "unsupportedbrowser";
 
 const SUPPORTED_DEVICE_TYPES = [DeviceType.Web, DeviceType.Desktop];
-const LEARN_MORE_URL = "https://github.com/element-hq/element-web#supported-environments";
-
-function onLearnMoreClick(): void {
-    onDismissClick();
-    window.open(LEARN_MORE_URL, "_blank", "noopener,noreferrer");
-}
 
 function onDismissClick(): void {
     localStorage.setItem(LOCAL_STORAGE_KEY, String(true));
@@ -95,9 +88,7 @@ export function checkBrowserSupport(): void {
         title: _t("unsupported_browser|title", { brand }),
         props: {
             description: _t("unsupported_browser|description", { brand }),
-            secondaryLabel: _t("action|learn_more"),
-            SecondaryIcon: PopOutIcon,
-            onSecondaryClick: onLearnMoreClick,
+            // Leveragers: no "Learn more" button, it opened Element's GitHub page.
             primaryLabel: _t("action|dismiss"),
             onPrimaryClick: onDismissClick,
         },

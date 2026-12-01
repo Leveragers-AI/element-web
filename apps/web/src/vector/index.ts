@@ -189,16 +189,11 @@ async function start(): Promise<void> {
         // error handling begins here
         // ##########################
         if (!acceptBrowser) {
-            await new Promise<void>((resolve, reject) => {
+            await new Promise<void>((_resolve, reject) => {
                 logger.error("Browser is missing required features.");
                 // take to a different landing page to AWOOOOOGA at the user
-                showIncompatibleBrowser(() => {
-                    if (window.localStorage) {
-                        window.localStorage.setItem("mx_accepts_unsupported_browser", String(true));
-                    }
-                    logger.log("User accepts the compatibility risks.");
-                    resolve();
-                }).catch(reject);
+                // Leveragers: no "Continue anyway", the page asks to update or switch browser.
+                showIncompatibleBrowser().catch(reject);
             });
         }
 
