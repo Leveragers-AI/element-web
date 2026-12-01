@@ -6,7 +6,7 @@ exports[`MediaPreviewGroupPreview > stories > renders the single text story 1`] 
     class="MediaPreviewGroupView-module_container"
   >
     <div
-      class="MediaPreviewTile-module_tile"
+      class="MediaPreviewTile-module_tile MediaPreviewTile-module_tileWithoutAbove"
     >
       <div
         class="MediaPreviewTile-module_below"

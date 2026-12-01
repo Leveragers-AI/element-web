@@ -58,7 +58,7 @@ export class MBodyTileViewModel extends MediaPreviewGroupViewModel {
                     header: mediaEventHelper.fileName,
                     body: size === undefined ? _t("timeline|m.file|size_unknown") : fileSize(size),
                     buttons,
-                    ...attachmentIcon(content.info?.mimetype),
+                    ...attachmentIcon(content.info?.mimetype, mediaEventHelper.fileName),
                     ...tileClick,
                 },
             ],
