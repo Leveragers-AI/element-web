@@ -49,7 +49,17 @@ Please see LICENSE files in the repository root for full details.
     }
 }
 
-/* Header: the icon buttons sit between the title and BaseCard's close button. */
+/*
+ * Header: same height and same separator as the room header next to it, so both lines meet.
+ * The Leveragers theme sets the room header to 52px with a 10 % black rule (config.json).
+ */
+.mx_BaseCard.mx_LeveragersDocumentViewer .mx_BaseCard_header {
+    height: 52px;
+    padding-block: 0;
+    border-bottom: 1px solid rgb(0 0 0 / 10%);
+}
+
+/* The icon buttons sit between the title and BaseCard's close button. */
 .mx_LeveragersDocumentViewer_actions {
     display: flex;
     align-items: center;
