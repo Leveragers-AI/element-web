@@ -44,9 +44,8 @@ export function DocumentViewerCard({ mxEvent, file, onClose }: Props): JSX.Eleme
     // scheduled here, and the render runs once the content has gone.
     const [, forceUpdate] = useReducer((count: number) => count + 1, 0);
     useTypedEventEmitter(mxEvent, MatrixEventEvent.BeforeRedaction, forceUpdate);
-    // Leveragers: full screen, and in full screen the conversation drawer.
+    // Leveragers: full screen.
     const [fullScreen, setFullScreen] = useState(false);
-    const [chatOpen, setChatOpen] = useState(false);
 
     // Not memoised, so it is checked again after a redaction. It is a lookup in a fixed list, so the
     // viewer's component stays the same between renders.
@@ -77,15 +76,12 @@ export function DocumentViewerCard({ mxEvent, file, onClose }: Props): JSX.Eleme
             onClose={onClose}
             className={classNames("mx_LeveragersDocumentViewer", {
                 "mx_LeveragersDocumentViewer--fullScreen": fullScreen,
-                "mx_LeveragersDocumentViewer--chatOpen": fullScreen && chatOpen,
             })}
             header={
                 <DocumentViewerHeader
                     title={title}
                     fullScreen={fullScreen}
                     onToggleFullScreen={() => setFullScreen((value) => !value)}
-                    chatOpen={chatOpen}
-                    onToggleChat={() => setChatOpen((value) => !value)}
                     onDownload={() =>
                         void media.blob().then((blob) => new FileDownloader().download({ blob, name: title }))
                     }

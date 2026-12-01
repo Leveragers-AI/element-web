@@ -7,7 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 import { describe, expect, it, vi } from "vitest";
 
-import { renderWithTables, splitMarkdownTables, splitRow } from "./markdownTables";
+import { renderWithTables, splitFrontMatter, splitMarkdownTables, splitRow } from "./markdownTables";
 import { renderMarkdown } from "../renderMarkdown";
 
 describe("markdownTables", () => {
@@ -46,6 +46,28 @@ describe("markdownTables", () => {
         const toHTML = vi.fn((markdown: string) => `<x>${markdown}</x>`);
         expect(renderWithTables("# Titre\n\ntexte", toHTML)).toBe("<x># Titre\n\ntexte</x>");
         expect(toHTML).toHaveBeenCalledTimes(1);
+    });
+
+    it("reads a skill's front matter as fields, folding continued lines", () => {
+        expect(splitFrontMatter("---\nname: cr\ndescription: >\n  Rédige le CR.\n  Use when...\n---\n# Titre")).toEqual(
+            {
+                fields: [
+                    ["name", "cr"],
+                    ["description", "Rédige le CR. Use when..."],
+                ],
+                rest: "# Titre",
+            },
+        );
+        expect(splitFrontMatter("Texte\n---\nname: x\n---")).toBeNull();
+        expect(splitFrontMatter("---\nrien\n---\nTexte")).toBeNull();
+    });
+
+    it("shows the front matter as a key / value table, not as a heading", () => {
+        const html = renderMarkdown('---\nname: compte-rendu\ndescription: "Rédige le CR"\n---\n\n# Compte rendu');
+        expect(html).toContain("<table><tbody><tr><th>name</th><td>compte-rendu</td></tr>");
+        expect(html).toContain("<td>Rédige le CR</td>");
+        expect(html).toContain("<h1>Compte rendu</h1>");
+        expect(html).not.toContain("<h2>");
     });
 
     it("renders tables in a Markdown document, with Markdown in the cells, sanitized", () => {

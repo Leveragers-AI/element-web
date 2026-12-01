@@ -38,7 +38,7 @@ Please see LICENSE files in the repository root for full details.
     }
 }
 
-/* Full screen: the document alone; the conversation comes back as a drawer on the right. */
+/* Full screen: the document alone. */
 .mx_MatrixChat:has(.mx_LeveragersDocumentViewer--fullScreen) {
     .mx_SpacePanel {
         display: none !important;
@@ -46,15 +46,6 @@ Please see LICENSE files in the repository root for full details.
 
     .mx_MainSplit:has(.mx_LeveragersDocumentViewer--fullScreen) > .mx_RoomView_body {
         display: none !important;
-    }
-}
-
-.mx_MatrixChat:has(.mx_LeveragersDocumentViewer--chatOpen) {
-    .mx_MainSplit:has(.mx_LeveragersDocumentViewer--chatOpen) > .mx_RoomView_body {
-        display: flex !important;
-        order: 2;
-        flex: 0 0 clamp(340px, 26%, 400px) !important;
-        border-inline-start: var(--cpd-border-width-1) solid var(--cpd-color-border-interactive-secondary);
     }
 }
 
@@ -81,6 +72,14 @@ Please see LICENSE files in the repository root for full details.
     [data-testid="markdown-content"] {
         padding-inline: max(var(--cpd-space-6x), calc((100% - 760px) / 2));
         padding-block: var(--cpd-space-6x);
+    }
+
+    /* A skill's front matter (name, description…): keys on one line, in a muted column. */
+    [data-testid="markdown-content"] tbody th {
+        white-space: nowrap;
+        vertical-align: top;
+        color: var(--cpd-color-text-secondary);
+        font-weight: var(--cpd-font-weight-medium);
     }
 }
 

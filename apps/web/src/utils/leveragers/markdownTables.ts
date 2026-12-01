@@ -124,11 +124,47 @@ export function renderTable(
     return `<table><thead><tr>${head}</tr></thead>${body ? `<tbody>${body}</tbody>` : ""}</table>`;
 }
 
+const FRONT_MATTER = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
+const FRONT_MATTER_KEY = /^([A-Za-z0-9_-]+)\s*:\s?(.*)$/;
+
+/**
+ * Splits off a YAML front matter block (`---` … `---` at the very top, as in every skill file) into
+ * its top-level `key: value` fields. Indented lines continue the previous value. Returns null when the
+ * document has no front matter, or when the block holds no `key:` line (then it is just a rule).
+ */
+export function splitFrontMatter(source: string): { fields: [string, string][]; rest: string } | null {
+    const match = FRONT_MATTER.exec(source);
+    if (!match) return null;
+
+    const fields: [string, string][] = [];
+    for (const line of match[1].split(/\r?\n/)) {
+        const field = FRONT_MATTER_KEY.exec(line);
+        if (field) fields.push([field[1], field[2].trim()]);
+        else if (fields.length && line.trim()) {
+            const last = fields[fields.length - 1];
+            last[1] = `${last[1]} ${line.trim()}`.trim();
+        }
+    }
+    if (!fields.length) return null;
+    // Folded / literal markers and surrounding quotes are YAML syntax, not content.
+    for (const field of fields) field[1] = field[1].replace(/^[>|][-+]?\s*/, "").replace(/^(["'])(.*)\1$/, "$2");
+    return { fields, rest: source.slice(match[0].length) };
+}
+
 /**
  * Renders a Markdown document with `toHTML` (Element's commonmark renderer), except its pipe tables,
  * which are built here. A document without tables goes to `toHTML` whole, exactly as before.
+ * A front matter block becomes a small key / value table instead of a big setext heading.
  */
 export function renderWithTables(source: string, toHTML: (markdown: string) => string): string {
+    const frontMatter = splitFrontMatter(source);
+    if (frontMatter) {
+        const rows = frontMatter.fields
+            .map(([key, value]) => `<tr><th>${toHTML(key)}</th><td>${toHTML(value)}</td></tr>`)
+            .join("");
+        return `<table><tbody>${rows}</tbody></table>\n${renderWithTables(frontMatter.rest, toHTML)}`;
+    }
+
     const segments = splitMarkdownTables(source);
     if (segments.length === 1 && segments[0].kind === "markdown") return toHTML(source);
 

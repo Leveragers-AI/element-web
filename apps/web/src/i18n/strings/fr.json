@@ -1656,9 +1656,7 @@
     "leveragers_document_viewer": {
         "exit_full_screen": "Quitter le plein écran",
         "full_screen": "Plein écran",
-        "hide_chat": "Masquer la conversation",
         "preview": "Aperçu",
-        "show_chat": "Afficher la conversation",
         "source": "Source"
     },
     "leveragers_install": {

@@ -1654,9 +1654,7 @@
     "leveragers_document_viewer": {
         "exit_full_screen": "Exit full screen",
         "full_screen": "Full screen",
-        "hide_chat": "Hide conversation",
         "preview": "Preview",
-        "show_chat": "Show conversation",
         "source": "Source"
     },
     "leveragers_install": {
