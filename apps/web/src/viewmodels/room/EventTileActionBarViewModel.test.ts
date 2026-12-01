@@ -226,7 +226,7 @@ describe("EventTileActionBarViewModel", () => {
                     ActionBarAction.Reply,
                     ActionBarAction.ReplyInThread,
                     ActionBarAction.Edit,
-                    ActionBarAction.Expand,
+                    // Leveragers: no "Expand quotes" button, even on a cut quote
                     ActionBarAction.Options,
                 ],
                 presentation: "icon",
@@ -564,10 +564,11 @@ describe("EventTileActionBarViewModel", () => {
 
         it.each([
             {
-                name: "shows expand collapse only when quote state is provided and reply should display",
+                // Leveragers: the "Expand quotes" button is removed, even when the quote can expand
+                name: "hides expand collapse even when quote state is provided and reply should display",
                 quoteExpanded: true,
                 displayReply: true,
-                expected: true,
+                expected: false,
             },
             {
                 name: "hides expand collapse when quote state is missing",
