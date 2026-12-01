@@ -12,6 +12,7 @@ import { MarkdownViewerView, type MarkdownViewerStatus } from "@element-hq/web-s
 import { type DocumentMedia } from "../../../@types/document-viewer";
 import { renderMarkdown } from "../../../utils/renderMarkdown";
 import { tryTransformPermalinkToLocalHref } from "../../../utils/permalinks/Permalinks";
+import { _t } from "../../../languageHandler";
 
 const loggerMarkdown = logger.getChild("MarkdownViewer");
 
@@ -31,6 +32,9 @@ const MAX_MARKDOWN_BYTES = 2 * 1024 * 1024;
 export function MarkdownViewer({ media }: { media: DocumentMedia }): JSX.Element {
     const [status, setStatus] = useState<MarkdownViewerStatus>("loading");
     const [html, setHtml] = useState("");
+    // Leveragers: the raw Markdown, for the « Source » view.
+    const [source, setSource] = useState("");
+    const [showSource, setShowSource] = useState(false);
 
     useEffect(() => {
         setStatus("loading");
@@ -61,6 +65,7 @@ export function MarkdownViewer({ media }: { media: DocumentMedia }): JSX.Element
             if (disposed) return;
 
             setHtml(renderMarkdown(text));
+            setSource(text);
             setStatus("ready");
         };
 
@@ -87,5 +92,40 @@ export function MarkdownViewer({ media }: { media: DocumentMedia }): JSX.Element
         }
     }, []);
 
-    return <MarkdownViewerView status={status} html={html} onContentClick={onContentClick} />;
+    return (
+        <div className="mx_LeveragersMarkdownViewer">
+            {status === "ready" && <MarkdownSourceToggle showSource={showSource} onChange={setShowSource} />}
+            <MarkdownViewerView
+                status={status}
+                html={showSource ? sourceHtml(source) : html}
+                onContentClick={onContentClick}
+            />
+        </div>
+    );
+}
+
+/** Leveragers: the raw text as an escaped `<pre>`, shown by the same view as the rendered document. */
+function sourceHtml(text: string): string {
+    const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    return `<pre class="mx_LeveragersMarkdownViewer_source">${escaped}</pre>`;
+}
+
+/** Leveragers: « Aperçu | Source » switch above the document. */
+function MarkdownSourceToggle({
+    showSource,
+    onChange,
+}: {
+    showSource: boolean;
+    onChange: (showSource: boolean) => void;
+}): JSX.Element {
+    return (
+        <div className="mx_LeveragersMarkdownViewer_toolbar" role="group">
+            <button type="button" aria-pressed={!showSource} onClick={() => onChange(false)}>
+                {_t("leveragers_document_viewer|preview")}
+            </button>
+            <button type="button" aria-pressed={showSource} onClick={() => onChange(true)}>
+                {_t("leveragers_document_viewer|source")}
+            </button>
+        </div>
+    );
 }

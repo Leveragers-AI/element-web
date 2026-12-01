@@ -1,0 +1,122 @@
+/*
+Copyright 2026 Leveragers.
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/*
+ * Document mode (Leveragers): while the document viewer card is open in the right panel, the room
+ * list folds away, the conversation becomes a column on the left and the document takes the rest of
+ * the room. Driven by the card's classes only (`:has`), so Element's layout code is untouched and
+ * closing the card restores everything, including the room list width the user chose.
+ */
+.mx_MatrixChat:has(.mx_LeveragersDocumentViewer) {
+    .mx_LeftPanel_panel:has(.mx_LeftPanel_outerWrapper),
+    .mx_Separator {
+        display: none !important;
+    }
+
+    .mx_MainSplit:has(.mx_LeveragersDocumentViewer) {
+        > .mx_RoomView_body {
+            flex: 0 0 clamp(360px, 30%, 440px) !important;
+            min-width: 0;
+        }
+
+        /* The panel fills what the conversation leaves; its own width and 50 % cap no longer apply. */
+        > .mx_RightPanel_ResizeWrapper {
+            flex: 1 1 0 !important;
+            width: auto !important;
+            min-width: 0 !important;
+            max-width: none !important;
+        }
+
+        > .mx_RightPanel_ResizeWrapper .mx_ResizeHandle--horizontal {
+            display: none !important;
+        }
+    }
+}
+
+/* Full screen: the document alone; the conversation comes back as a drawer on the right. */
+.mx_MatrixChat:has(.mx_LeveragersDocumentViewer--fullScreen) {
+    .mx_SpacePanel {
+        display: none !important;
+    }
+
+    .mx_MainSplit:has(.mx_LeveragersDocumentViewer--fullScreen) > .mx_RoomView_body {
+        display: none !important;
+    }
+}
+
+.mx_MatrixChat:has(.mx_LeveragersDocumentViewer--chatOpen) {
+    .mx_MainSplit:has(.mx_LeveragersDocumentViewer--chatOpen) > .mx_RoomView_body {
+        display: flex !important;
+        order: 2;
+        flex: 0 0 clamp(340px, 26%, 400px) !important;
+        border-inline-start: var(--cpd-border-width-1) solid var(--cpd-color-border-interactive-secondary);
+    }
+}
+
+/* Header: the icon buttons sit between the title and BaseCard's close button. */
+.mx_LeveragersDocumentViewer_actions {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-1x);
+    margin-inline-end: var(--cpd-space-1x);
+}
+
+/* Markdown: « Aperçu | Source » above the document, and a readable line length on a wide panel. */
+.mx_LeveragersMarkdownViewer {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+
+    > :last-child {
+        flex: 1;
+        min-height: 0;
+    }
+
+    [data-testid="markdown-content"] {
+        padding-inline: max(var(--cpd-space-6x), calc((100% - 760px) / 2));
+        padding-block: var(--cpd-space-6x);
+    }
+}
+
+.mx_LeveragersMarkdownViewer_toolbar {
+    display: inline-flex;
+    align-self: flex-start;
+    gap: 2px;
+    margin: var(--cpd-space-2x) var(--cpd-space-4x) 0;
+    padding: 2px;
+    border-radius: var(--cpd-space-2x);
+    background: var(--cpd-color-bg-subtle-secondary);
+
+    button {
+        padding: var(--cpd-space-1x) var(--cpd-space-3x);
+        border: 0;
+        border-radius: calc(var(--cpd-space-2x) - 2px);
+        background: none;
+        color: var(--cpd-color-text-secondary);
+        font: var(--cpd-font-body-sm-medium);
+        cursor: pointer;
+    }
+
+    button[aria-pressed="true"] {
+        background: var(--cpd-color-bg-canvas-default);
+        color: var(--cpd-color-text-primary);
+        box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+    }
+
+    button:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: 1px;
+    }
+}
+
+.mx_LeveragersMarkdownViewer_source {
+    white-space: pre-wrap;
+    font-family: var(--cpd-font-family-mono);
+    font-size: 0.875rem;
+    line-height: 1.6;
+}

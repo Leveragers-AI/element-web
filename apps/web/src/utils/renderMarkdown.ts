@@ -9,6 +9,7 @@ import { sanitizeHtml } from "@element-hq/element-web-shared-utils";
 
 import Markdown from "../Markdown";
 import { sanitizeHtmlParams } from "../Linkify";
+import { renderWithTables } from "./leveragers/markdownTables";
 
 /**
  * Render a Markdown document to HTML that is safe to put in the DOM.
@@ -20,7 +21,10 @@ import { sanitizeHtmlParams } from "../Linkify";
  * so a document cannot phone home.
  */
 export function renderMarkdown(source: string): string {
-    const html = new Markdown(source).toHTML({ externalLinks: true, hardSoftBreaks: false });
+    // Leveragers: commonmark has no tables, so pipe tables are rendered separately.
+    const html = renderWithTables(source, (markdown) =>
+        new Markdown(markdown).toHTML({ externalLinks: true, hardSoftBreaks: false }),
+    );
 
     return sanitizeHtml(html, sanitizeHtmlParams);
 }
