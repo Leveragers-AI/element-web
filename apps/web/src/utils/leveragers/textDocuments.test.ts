@@ -9,9 +9,11 @@ import { describe, expect, it } from "vitest";
 
 import {
     compareCells,
+    decodeText,
     highlightLanguage,
     isNumericColumn,
     jsonTable,
+    numericValue,
     parseCsv,
     textDocumentKind,
 } from "./textDocuments";
@@ -27,6 +29,19 @@ describe("textDocuments", () => {
         expect(textDocumentKind(undefined, "script.py")).toBe("text");
         expect(textDocumentKind("application/x-yaml", "config.yml")).toBe("text");
         expect(textDocumentKind("text/x-log", "serveur")).toBe("text");
+        // TypeScript files are often labelled as MPEG transport streams.
+        expect(textDocumentKind("video/mp2t", "script.ts")).toBe("text");
+        expect(textDocumentKind("video/mp2t", "film.m2ts")).toBeUndefined();
+    });
+
+    it("decodes UTF-8, UTF-16 and old Windows files, and refuses binaries", () => {
+        expect(decodeText(new TextEncoder().encode("réunion à Nice"))).toBe("réunion à Nice");
+        // Excel's French CSV: Windows-1252, not valid UTF-8.
+        expect(decodeText(new Uint8Array([0x72, 0xe9, 0x75, 0x6e, 0x69, 0x6f, 0x6e, 0x20, 0x80]))).toBe("réunion €");
+        // UTF-16 little endian with its byte order mark.
+        expect(decodeText(new Uint8Array([0xff, 0xfe, 0x61, 0x00, 0xe9, 0x00]))).toBe("aé");
+        expect(decodeText(new Uint8Array([0xfe, 0xff, 0x00, 0x61, 0x00, 0xe9]))).toBe("aé");
+        expect(decodeText(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x00, 0x01]))).toBeNull();
     });
 
     it("never opens media, PDF or unknown binaries", () => {
@@ -58,10 +73,42 @@ describe("textDocuments", () => {
         ]);
     });
 
+    it("reads a quote that is never closed as a plain character instead of swallowing the file", () => {
+        expect(parseCsv('a,b\n1,"pas fermé\n2,3\n')).toEqual([
+            ["a", "b"],
+            ["1", '"pas fermé'],
+            ["2", "3"],
+        ]);
+    });
+
     it("recognises numeric columns and sorts numbers by value, empty cells last", () => {
         expect(isNumericColumn(["12", "1 200 €", "-3,5", "40 %", ""])).toBe(true);
         expect(isNumericColumn(["12", "Lyon"])).toBe(false);
-        expect(["10", "", "9", "100"].sort(compareCells)).toEqual(["9", "10", "100", ""]);
+        expect(["10", "", "9", "100"].sort((a, b) => compareCells(a, b))).toEqual(["9", "10", "100", ""]);
+    });
+
+    it("reads numbers written the French or the English way", () => {
+        expect(numericValue("3,5")).toBe(3.5);
+        expect(numericValue("1 200,50 €")).toBe(1200.5);
+        expect(numericValue("1\u202f200")).toBe(1200);
+        expect(numericValue("-1 500,00")).toBe(-1500);
+        expect(numericValue("1,200,000")).toBe(1200000);
+        expect(numericValue("1,234.56")).toBe(1234.56);
+        expect(numericValue("1.234,56")).toBe(1234.56);
+        expect(numericValue("40 %")).toBe(40);
+        expect(numericValue("2026-10-12")).toBeNull();
+        expect(numericValue("Lyon")).toBeNull();
+        expect(numericValue("")).toBeNull();
+        const amounts = ["3,5", "3,25", "-2", "1 200", "999", "", "10 %"];
+        expect(amounts.sort((a, b) => compareCells(a, b, true))).toEqual([
+            "-2",
+            "3,25",
+            "3,5",
+            "10 %",
+            "999",
+            "1 200",
+            "",
+        ]);
     });
 
     it("finds the largest list of records in a JSON document", () => {

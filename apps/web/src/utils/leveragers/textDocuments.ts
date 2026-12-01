@@ -37,6 +37,8 @@ const TEXT_EXTENSIONS: Record<string, string | null> = {
     jsx: "javascript",
     ts: "typescript",
     tsx: "typescript",
+    mts: "typescript",
+    cts: "typescript",
     sh: "bash",
     bash: "bash",
     zsh: "bash",
@@ -94,8 +96,10 @@ export function textDocumentKind(mimetype?: string, name?: string): TextDocument
     if (base && !GENERIC_MIMETYPES.has(base)) {
         if (KIND_BY_MIMETYPE[base]) return KIND_BY_MIMETYPE[base];
         if (base.endsWith("+json")) return "json";
-        // Media the viewer can never show as text, whatever the file is called.
-        if (/^(image|video|audio|font)\//.test(base) || base === "application/pdf") return undefined;
+        // Media the viewer can never show as text, whatever the file is called. Exception: many systems
+        // label TypeScript files (`.ts`) as MPEG transport streams, `video/mp2t`.
+        const typeScript = base === "video/mp2t" && TEXT_EXTENSIONS[extensionOf(name)] === "typescript";
+        if (!typeScript && (/^(image|video|audio|font)\//.test(base) || base === "application/pdf")) return undefined;
     }
 
     // Otherwise the extension decides (`application/x-yaml` for a `.yml`, `text/plain` for a `.csv`…).
@@ -112,8 +116,33 @@ export function highlightLanguage(name?: string): string | undefined {
     return TEXT_EXTENSIONS[extensionOf(name)] ?? undefined;
 }
 
+/**
+ * Decodes a text file whatever program wrote it: UTF-8, UTF-16 with its byte order mark (Excel's « Unicode
+ * text », Windows Notepad), or Windows-1252 for older files that are not valid UTF-8 (a French CSV saved
+ * by Excel, a Latin-1 page). Returns `null` for a file that is not text at all.
+ */
+export function decodeText(bytes: Uint8Array): string | null {
+    let text: string;
+    if (bytes[0] === 0xff && bytes[1] === 0xfe) text = new TextDecoder("utf-16le").decode(bytes);
+    else if (bytes[0] === 0xfe && bytes[1] === 0xff) text = new TextDecoder("utf-16be").decode(bytes);
+    else {
+        try {
+            text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+        } catch {
+            text = new TextDecoder("windows-1252").decode(bytes);
+        }
+    }
+    // Text never contains NUL, so a file that does was never text, whatever it was labelled.
+    return text.includes("\0") ? null : text;
+}
+
 /** Splits CSV or TSV text into rows of cells. The delimiter (`,` `;` or tab) is read from the first line. */
 export function parseCsv(text: string): string[][] {
+    return splitCsv(text, true) ?? splitCsv(text, false)!;
+}
+
+/** `null` when `quotes` is on and a quote is never closed: the file is then read again without quoting. */
+function splitCsv(text: string, quotes: boolean): string[][] | null {
     const source = text.replace(/^﻿/, "");
     const firstLine = source.slice(0, source.search(/\r?\n|$/));
     const counts = ([",", ";", "\t"] as const).map(
@@ -137,7 +166,7 @@ export function parseCsv(text: string): string[][] {
             } else {
                 cell += char;
             }
-        } else if (char === '"' && cell === "") {
+        } else if (quotes && char === '"' && cell === "") {
             quoted = true;
         } else if (char === delimiter) {
             row.push(cell);
@@ -152,6 +181,7 @@ export function parseCsv(text: string): string[][] {
             cell += char;
         }
     }
+    if (quoted) return null;
     if (cell !== "" || row.length) {
         row.push(cell);
         rows.push(row);
@@ -160,19 +190,54 @@ export function parseCsv(text: string): string[][] {
     return rows.filter((cells) => cells.length > 1 || cells[0] !== "");
 }
 
+/**
+ * The number a cell holds, written the French or the English way (`12`, `-3,5`, `1 200 €`, `40 %`,
+ * `1,200.50`), or `null` if it is not a number.
+ */
+export function numericValue(value: string): number | null {
+    let digits = value
+        .trim()
+        .replace(/^([-+]?)[€$£]\s*/, "$1")
+        .replace(/\s*[%€$£]$/, "");
+    if (!/^[-+]?\d/.test(digits) || !/^[-+]?[\d\s.,]+$/.test(digits)) return null;
+    digits = digits.replace(/\s/g, "");
+    const comma = digits.lastIndexOf(",");
+    const dot = digits.lastIndexOf(".");
+    if (comma !== -1 && dot !== -1) {
+        // Both separators: the last one is the decimal mark, the other groups thousands.
+        digits = comma > dot ? digits.replace(/\./g, "").replace(",", ".") : digits.replace(/,/g, "");
+    } else if (comma !== -1) {
+        // `3,5` is a decimal; `1,200,000` groups thousands.
+        digits = /^[-+]?\d{1,3}(,\d{3}){2,}$/.test(digits) ? digits.replace(/,/g, "") : digits.replace(",", ".");
+    } else if ((digits.match(/\./g) ?? []).length > 1) {
+        // `1.234.567` groups thousands.
+        digits = digits.replace(/\./g, "");
+    }
+    const number = Number(digits);
+    return Number.isFinite(number) ? number : null;
+}
+
 /** Whether every non-empty cell of a column reads as a number (`12`, `-3,5`, `40 %`, `1 200 €`). */
 export function isNumericColumn(values: string[]): boolean {
     const filled = values.filter((value) => value.trim() !== "");
-    return filled.length > 0 && filled.every((value) => /^[-+]?[\d\s  ]*[.,]?\d+\s*[%€$£]?$/.test(value.trim()));
+    return filled.length > 0 && filled.every((value) => numericValue(value) !== null);
 }
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
-/** Orders two cells the way a person expects: numbers by value, text alphabetically, empty cells last. */
-export function compareCells(a: string, b: string): number {
+/**
+ * Orders two cells the way a person expects: numbers by value (in a `numeric` column), text
+ * alphabetically, empty cells last.
+ */
+export function compareCells(a: string, b: string, numeric = false): number {
     if (a === b) return 0;
     if (a.trim() === "") return 1;
     if (b.trim() === "") return -1;
+    if (numeric) {
+        const left = numericValue(a);
+        const right = numericValue(b);
+        if (left !== null && right !== null && left !== right) return left - right;
+    }
     return collator.compare(a, b);
 }
 

@@ -1655,6 +1655,8 @@
     },
     "leveragers_document_viewer": {
         "code": "Code",
+        "column_n": "Colonne %(n)s",
+        "empty": "Ce fichier est vide.",
         "exit_full_screen": "Quitter le plein écran",
         "filter_rows": "Filtrer les lignes…",
         "full_screen": "Plein écran",
@@ -1671,6 +1673,7 @@
             "one": "%(count)s clé",
             "other": "%(count)s clés"
         },
+        "not_text": "Ce fichier n'est pas du texte lisible. Téléchargez-le pour l'ouvrir avec le logiciel adapté.",
         "open": "Ouvrir le document",
         "preview": "Aperçu",
         "raw": "Brut",
@@ -1680,6 +1683,7 @@
         "sort_by": "Trier par %(column)s",
         "source": "Source",
         "table": "Tableau",
+        "too_large": "Ce fichier dépasse 5 Mo, la limite de l'aperçu. Téléchargez-le pour l'ouvrir.",
         "tree": "Arbre"
     },
     "leveragers_install": {

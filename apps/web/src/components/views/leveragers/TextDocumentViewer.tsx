@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type JSX, useEffect, useMemo, useState } from "react";
+import React, { type JSX, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { logger } from "matrix-js-sdk/src/logger";
 import { DocumentViewerView, type DocumentViewerStatus } from "@element-hq/web-shared-components";
 
@@ -13,6 +13,7 @@ import { type DocumentMedia } from "../../../@types/document-viewer";
 import { _t } from "../../../languageHandler";
 import {
     compareCells,
+    decodeText,
     highlightLanguage,
     isNumericColumn,
     jsonTable,
@@ -37,6 +38,8 @@ type View = "tree" | "table" | "raw" | "preview" | "code";
 interface Loaded {
     kind: TextDocumentKind;
     text: string;
+    /** Why the file is not shown, in words the reader can act on (download it instead). */
+    problem?: "too_large" | "not_text";
     /** For JSON: the parsed document, or `undefined` if it does not parse. */
     json?: { value: unknown };
 }
@@ -57,14 +60,20 @@ export function TextDocumentViewer({ media }: { media: DocumentMedia }): JSX.Ele
         setView(null);
         let disposed = false;
 
-        const load = async (): Promise<void> => {
-            if (media.size !== undefined && media.size > MAX_TEXT_BYTES) throw new Error("Attachment is too large");
-            const blob = await media.blob();
-            if (blob.size > MAX_TEXT_BYTES) throw new Error("Attachment is too large");
+        const show = (value: Loaded): void => {
+            if (disposed) return;
+            setLoaded(value);
+            setStatus("ready");
+        };
 
-            const text = new TextDecoder().decode(await blob.arrayBuffer());
-            // Text never contains NUL, so a file that does was never text, whatever it was labelled.
-            if (text.includes("\0")) throw new Error("Attachment is not a text file");
+        const load = async (): Promise<void> => {
+            const tooLarge: Loaded = { kind: "text", text: "", problem: "too_large" };
+            if (media.size !== undefined && media.size > MAX_TEXT_BYTES) return show(tooLarge);
+            const blob = await media.blob();
+            if (blob.size > MAX_TEXT_BYTES) return show(tooLarge);
+
+            const text = decodeText(new Uint8Array(await blob.arrayBuffer()));
+            if (text === null) return show({ kind: "text", text: "", problem: "not_text" });
 
             let kind = textDocumentKind(blob.type, media.name) ?? "text";
             let json: Loaded["json"];
@@ -79,9 +88,7 @@ export function TextDocumentViewer({ media }: { media: DocumentMedia }): JSX.Ele
                 // Not JSON: the raw text is shown instead.
             }
 
-            if (disposed) return;
-            setLoaded({ kind, text, json });
-            setStatus("ready");
+            show({ kind, text, json });
         };
 
         void load().catch((error: unknown) => {
@@ -99,14 +106,20 @@ export function TextDocumentViewer({ media }: { media: DocumentMedia }): JSX.Ele
         if (!loaded) return null;
         if (loaded.kind === "csv") {
             const [header = [], ...rows] = parseCsv(loaded.text);
-            return { columns: header, rows: rows.map((row) => header.map((_, i) => row[i] ?? "")) };
+            // A row longer than the header keeps its extra cells, under a column of their own.
+            const width = Math.max(header.length, ...rows.map((row) => row.length));
+            const columns = Array.from(
+                { length: width },
+                (_, i) => header[i]?.trim() || _t("leveragers_document_viewer|column_n", { n: i + 1 }),
+            );
+            return { columns, rows: rows.map((row) => columns.map((_, i) => row[i] ?? "")) };
         }
         if (loaded.json) return jsonTable(loaded.json.value);
         return null;
     }, [loaded]);
 
     const views = useMemo<View[]>(() => {
-        if (!loaded) return [];
+        if (!loaded || loaded.problem || loaded.text.trim() === "") return [];
         switch (loaded.kind) {
             case "json":
                 return loaded.json ? (table ? ["tree", "table", "raw"] : ["tree", "raw"]) : ["raw"];
@@ -121,7 +134,15 @@ export function TextDocumentViewer({ media }: { media: DocumentMedia }): JSX.Ele
     const current = view && views.includes(view) ? view : views[0];
 
     let body: JSX.Element | null = null;
-    if (loaded && current) {
+    if (loaded?.problem || loaded?.text.trim() === "") {
+        const message =
+            loaded.problem === "too_large"
+                ? _t("leveragers_document_viewer|too_large")
+                : loaded.problem === "not_text"
+                  ? _t("leveragers_document_viewer|not_text")
+                  : _t("leveragers_document_viewer|empty");
+        body = <p className="mx_LeveragersTextViewer_message">{message}</p>;
+    } else if (loaded && current) {
         switch (current) {
             case "tree":
                 body = (
@@ -334,8 +355,10 @@ function DataTable({ columns, rows }: { columns: string[]; rows: string[][] }): 
 
     const numeric = useMemo(() => columns.map((_, i) => isNumericColumn(rows.map((row) => row[i]))), [columns, rows]);
 
+    // On a large table, typing stays fluid: the rows follow the filter a moment later.
+    const deferredFilter = useDeferredValue(filter);
     const shown = useMemo(() => {
-        const query = filter.trim().toLocaleLowerCase();
+        const query = deferredFilter.trim().toLocaleLowerCase();
         const kept = query
             ? records.filter((record) => record.cells.some((cell) => cell.toLocaleLowerCase().includes(query)))
             : records;
@@ -344,11 +367,11 @@ function DataTable({ columns, rows }: { columns: string[]; rows: string[][] }): 
         return [...kept].sort((a, b) => {
             const left = a.cells[sort.column];
             const right = b.cells[sort.column];
-            const order = compareCells(left, right);
+            const order = compareCells(left, right, numeric[sort.column]);
             // Empty cells stay at the bottom whichever way the column is sorted.
             return left.trim() === "" || right.trim() === "" ? order : order * direction;
         });
-    }, [records, filter, sort]);
+    }, [records, deferredFilter, sort, numeric]);
 
     const onSort = (column: number): void =>
         setSort((current) =>
