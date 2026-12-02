@@ -1657,6 +1657,7 @@
         "exit_full_screen": "Quitter le plein écran",
         "full_screen": "Plein écran",
         "preview": "Aperçu",
+        "resize": "Redimensionner la conversation et le document",
         "source": "Source"
     },
     "leveragers_install": {

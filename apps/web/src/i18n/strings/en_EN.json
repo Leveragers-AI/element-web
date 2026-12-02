@@ -1655,6 +1655,7 @@
         "exit_full_screen": "Exit full screen",
         "full_screen": "Full screen",
         "preview": "Preview",
+        "resize": "Resize the conversation and the document",
         "source": "Source"
     },
     "leveragers_install": {
