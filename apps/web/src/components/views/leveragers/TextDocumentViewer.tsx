@@ -8,13 +8,18 @@ Please see LICENSE files in the repository root for full details.
 import React, { type JSX, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { logger } from "matrix-js-sdk/src/logger";
 import { DocumentViewerView, type DocumentViewerStatus } from "@element-hq/web-shared-components";
+import { Button } from "@vector-im/compound-web";
+import InfoIcon from "@vector-im/compound-design-tokens/assets/web/icons/info";
+import DownloadIcon from "@vector-im/compound-design-tokens/assets/web/icons/download";
 
 import { type DocumentMedia } from "../../../@types/document-viewer";
 import { _t } from "../../../languageHandler";
+import { FileDownloader } from "../../../utils/FileDownloader";
 import {
     compareCells,
     decodeText,
     highlightLanguage,
+    htmlHasScripts,
     isNumericColumn,
     jsonTable,
     parseCsv,
@@ -157,7 +162,17 @@ export function TextDocumentViewer({ media }: { media: DocumentMedia }): JSX.Ele
                 body = <DataTable key={loaded.text.length} columns={table!.columns} rows={table!.rows} />;
                 break;
             case "preview":
-                body = <HtmlPreview html={loaded.text} title={media.name ?? ""} />;
+                body = (
+                    <HtmlPreview
+                        html={loaded.text}
+                        title={media.name ?? ""}
+                        onDownload={() =>
+                            void media
+                                .blob()
+                                .then((blob) => new FileDownloader().download({ blob, name: media.name ?? "" }))
+                        }
+                    />
+                );
                 break;
             default: {
                 const language =
@@ -455,16 +470,39 @@ function DataTable({ columns, rows }: { columns: string[]; rows: string[][] }): 
 
 /**
  * An HTML document in a sandboxed frame: no scripts, no same origin, so it can read nothing of the app
- * or the session. Links open in a new tab.
+ * or the session. Links open in a new tab. When the document has code, a line above it says that the
+ * code is off and offers the file, to open outside the app (opening it in a tab from here would give
+ * it the app's origin, and the session with it).
  */
-function HtmlPreview({ html, title }: { html: string; title: string }): JSX.Element {
+function HtmlPreview({
+    html,
+    title,
+    onDownload,
+}: {
+    html: string;
+    title: string;
+    onDownload: () => void;
+}): JSX.Element {
+    const scripts = useMemo(() => htmlHasScripts(html), [html]);
+
     return (
-        <iframe
-            className="mx_LeveragersTextViewer_html"
-            title={title}
-            sandbox="allow-popups allow-popups-to-escape-sandbox"
-            referrerPolicy="no-referrer"
-            srcDoc={`<base target="_blank">${html}`}
-        />
+        <div className="mx_LeveragersTextViewer_htmlWrap">
+            {scripts && (
+                <div className="mx_LeveragersTextViewer_scriptsNotice" role="status">
+                    <InfoIcon width="20" height="20" aria-hidden />
+                    <p>{_t("leveragers_document_viewer|scripts_blocked")}</p>
+                    <Button kind="secondary" size="md" Icon={DownloadIcon} onClick={onDownload}>
+                        {_t("action|download")}
+                    </Button>
+                </div>
+            )}
+            <iframe
+                className="mx_LeveragersTextViewer_html"
+                title={title}
+                sandbox="allow-popups allow-popups-to-escape-sandbox"
+                referrerPolicy="no-referrer"
+                srcDoc={`<base target="_blank">${html}`}
+            />
+        </div>
     );
 }

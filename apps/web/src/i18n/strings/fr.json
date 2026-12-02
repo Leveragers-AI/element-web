@@ -1681,6 +1681,7 @@
         "rows_shown": "%(shown)s lignes sur %(total)s",
         "rows_summary": "%(rows)s lignes, %(columns)s colonnes",
         "rows_truncated": "Seules les %(count)s premières lignes sont affichées : filtrez pour trouver les autres.",
+        "scripts_blocked": "Ce document contient des scripts, désactivés ici pour votre sécurité : l’affichage peut être incomplet. Si vous faites confiance à sa source, téléchargez-le et ouvrez-le dans votre navigateur.",
         "sort_by": "Trier par %(column)s",
         "source": "Source",
         "table": "Tableau",

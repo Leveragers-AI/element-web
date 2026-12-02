@@ -1679,6 +1679,7 @@
         "rows_shown": "%(shown)s of %(total)s rows",
         "rows_summary": "%(rows)s rows, %(columns)s columns",
         "rows_truncated": "Only the first %(count)s rows are shown: filter to find the others.",
+        "scripts_blocked": "This document contains scripts, turned off here for your security, so it may look incomplete. If you trust its source, download it and open it in your browser.",
         "sort_by": "Sort by %(column)s",
         "source": "Source",
         "table": "Table",

@@ -283,3 +283,33 @@ export function jsonTable(value: unknown): JsonTable | null {
         rows: best.records.map((record) => columns.map((column) => cellText(record[column]))),
     };
 }
+
+/** `<script type>` values that hold data, not code: the browser never runs them. */
+const DATA_SCRIPT_TYPE = /json|template|text\/(?!javascript|ecmascript|jscript|livescript)|x-shader/i;
+
+/**
+ * Whether an HTML document has code that the sandboxed preview will not run: script elements, event
+ * handler attributes (`onclick`…) or `javascript:` links. The preview then looks incomplete or dead, so
+ * the reader is told why and offered the file to open outside the app. Parsing with `DOMParser` runs
+ * nothing and loads nothing.
+ */
+export function htmlHasScripts(html: string): boolean {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    for (const script of doc.querySelectorAll("script")) {
+        const type = script.getAttribute("type")?.trim() ?? "";
+        if (!type || !DATA_SCRIPT_TYPE.test(type)) return true;
+    }
+    for (const element of doc.querySelectorAll("*")) {
+        for (const attribute of element.attributes) {
+            const name = attribute.name.toLowerCase();
+            if (name.startsWith("on")) return true;
+            if (
+                (name === "href" || name === "src" || name === "action" || name === "formaction") &&
+                /^\s*javascript:/i.test(attribute.value)
+            ) {
+                return true;
+            }
+        }
+    }
+    return false;
+}

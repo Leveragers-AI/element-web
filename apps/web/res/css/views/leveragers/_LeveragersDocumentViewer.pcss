@@ -421,12 +421,47 @@ Please see LICENSE files in the repository root for full details.
 }
 
 /* HTML, isolated in its frame */
+.mx_LeveragersTextViewer_htmlWrap {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
 .mx_LeveragersTextViewer_html {
     display: block;
+    flex: 1;
+    min-height: 0;
     width: 100%;
-    height: 100%;
     border: 0;
     background: #fff;
+}
+
+/* The document has code the preview does not run: say so, and offer the file. */
+.mx_LeveragersTextViewer_scriptsNotice {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-3x);
+    padding: var(--cpd-space-3x) var(--cpd-space-6x);
+    border-bottom: var(--cpd-border-width-1) solid var(--cpd-color-border-interactive-secondary);
+    background: var(--cpd-color-bg-subtle-secondary);
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-sm-regular);
+
+    > svg {
+        flex: none;
+        color: var(--cpd-color-icon-secondary);
+    }
+
+    > p {
+        flex: 1;
+        margin: 0;
+        max-width: 70ch;
+        text-wrap: pretty;
+    }
+
+    > button {
+        flex: none;
+    }
 }
 
 /* Empty, too large or not text: a short sentence in the middle of the panel, the download button is in the header. */

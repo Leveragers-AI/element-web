@@ -5,12 +5,15 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
+// @vitest-environment happy-dom
+
 import { describe, expect, it } from "vitest";
 
 import {
     compareCells,
     decodeText,
     highlightLanguage,
+    htmlHasScripts,
     isNumericColumn,
     jsonTable,
     numericValue,
@@ -130,5 +133,24 @@ describe("textDocuments", () => {
         });
         expect(jsonTable([{ a: 1 }])?.path).toBe("");
         expect(jsonTable({ a: [1, 2] })).toBeNull();
+    });
+
+    it("spots the code an HTML preview will not run", () => {
+        expect(htmlHasScripts("<h1>Rapport</h1><table><tr><td>1</td></tr></table>")).toBe(false);
+        expect(htmlHasScripts("<body><script>draw()</script></body>")).toBe(true);
+        expect(htmlHasScripts('<script src="https://cdn.example.com/chart.js"></script>')).toBe(true);
+        expect(htmlHasScripts('<script type="module">import "./a.js"</script>')).toBe(true);
+        expect(htmlHasScripts('<script type="text/javascript">x()</script>')).toBe(true);
+        expect(htmlHasScripts('<button onclick="go()">Go</button>')).toBe(true);
+        expect(htmlHasScripts('<img src="x.png" ONERROR="go()">')).toBe(true);
+        expect(htmlHasScripts('<a href=" javascript:go()">Go</a>')).toBe(true);
+        // Data blocks are never run: nothing is missing from the preview.
+        expect(htmlHasScripts('<script type="application/json">{"a": 1}</script>')).toBe(false);
+        expect(htmlHasScripts('<script type="application/ld+json">{}</script>')).toBe(false);
+        expect(htmlHasScripts('<script type="text/template"><p>x</p></script>')).toBe(false);
+        // A word that only looks like code, in text or in an ordinary attribute.
+        expect(htmlHasScripts('<p>Le script de relance</p><a href="https://example.com/javascript:">lien</a>')).toBe(
+            false,
+        );
     });
 });
