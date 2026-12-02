@@ -131,6 +131,8 @@ export default (env: string, argv: Record<string, any>): webpack.Configuration =
             "jitsi": "./src/vector/jitsi/index.ts",
             "usercontent": "./src/usercontent/index.ts",
             "usercontent-pdf": "./src/usercontent/pdf/index.ts",
+            // Leveragers: HTML attachments with their scripts, isolated (src/usercontent/leveragers-html)
+            "usercontent-leveragers-html": "./src/usercontent/leveragers-html/index.ts",
             "serviceworker": {
                 import: "./src/serviceworker/index.ts",
                 filename: "sw.js", // update WebPlatform if this changes
@@ -625,6 +627,7 @@ export default (env: string, argv: Record<string, any>): webpack.Configuration =
                     "mobileguide",
                     "usercontent",
                     "usercontent-pdf",
+                    "usercontent-leveragers-html",
                     "jitsi",
                     "serviceworker",
                     "maplibre.worker",
@@ -680,6 +683,14 @@ export default (env: string, argv: Record<string, any>): webpack.Configuration =
                 filename: "usercontent/pdf/index.html",
                 minify: false,
                 chunks: ["usercontent-pdf"],
+            }),
+
+            // Leveragers: HTML attachments with their scripts, isolated (src/usercontent/leveragers-html)
+            new HtmlWebpackPlugin({
+                template: "./src/usercontent/leveragers-html/index.html",
+                filename: "usercontent/leveragers-html/index.html",
+                minify: false,
+                chunks: ["usercontent-leveragers-html"],
             }),
 
             new HtmlWebpackInjectPreload({

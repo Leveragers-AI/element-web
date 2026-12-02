@@ -15,6 +15,8 @@ import DownloadIcon from "@vector-im/compound-design-tokens/assets/web/icons/dow
 import { type DocumentMedia } from "../../../@types/document-viewer";
 import { _t } from "../../../languageHandler";
 import { FileDownloader } from "../../../utils/FileDownloader";
+import { withPreamble } from "../../../usercontent/leveragers-html/htmlUsercontent";
+import { IsolatedHtmlFrame } from "./IsolatedHtmlFrame";
 import {
     compareCells,
     decodeText,
@@ -469,10 +471,11 @@ function DataTable({ columns, rows }: { columns: string[]; rows: string[][] }): 
 }
 
 /**
- * An HTML document in a sandboxed frame: no scripts, no same origin, so it can read nothing of the app
- * or the session. Links open in a new tab. When the document has code, a line above it says that the
- * code is off and offers the file, to open outside the app (opening it in a tab from here would give
- * it the app's origin, and the session with it).
+ * An HTML document. Without code, it is shown as is in a sandboxed frame (no scripts, no same origin).
+ * With code, its scripts run in an isolated frame with no network (`IsolatedHtmlFrame`); a line above it
+ * says so when the document tried to load something from the internet, or when the isolated frame is
+ * not available and the document is shown without its code. Both offer the file, to open outside the
+ * app (opening it in a tab from here would give it the app's origin, and the session with it).
  */
 function HtmlPreview({
     html,
@@ -484,25 +487,49 @@ function HtmlPreview({
     onDownload: () => void;
 }): JSX.Element {
     const scripts = useMemo(() => htmlHasScripts(html), [html]);
+    const [isolated, setIsolated] = useState(true);
+    const [blocked, setBlocked] = useState(false);
+
+    useEffect(() => {
+        setIsolated(true);
+        setBlocked(false);
+    }, [html]);
+
+    const notice = !scripts
+        ? null
+        : !isolated
+          ? _t("leveragers_document_viewer|scripts_blocked")
+          : blocked
+            ? _t("leveragers_document_viewer|network_blocked")
+            : null;
 
     return (
         <div className="mx_LeveragersTextViewer_htmlWrap">
-            {scripts && (
+            {notice && (
                 <div className="mx_LeveragersTextViewer_scriptsNotice" role="status">
                     <InfoIcon width="20" height="20" aria-hidden />
-                    <p>{_t("leveragers_document_viewer|scripts_blocked")}</p>
+                    <p>{notice}</p>
                     <Button kind="secondary" size="md" Icon={DownloadIcon} onClick={onDownload}>
                         {_t("action|download")}
                     </Button>
                 </div>
             )}
-            <iframe
-                className="mx_LeveragersTextViewer_html"
-                title={title}
-                sandbox="allow-popups allow-popups-to-escape-sandbox"
-                referrerPolicy="no-referrer"
-                srcDoc={`<base target="_blank">${html}`}
-            />
+            {scripts && isolated ? (
+                <IsolatedHtmlFrame
+                    html={html}
+                    title={title}
+                    onBlocked={() => setBlocked(true)}
+                    onUnavailable={() => setIsolated(false)}
+                />
+            ) : (
+                <iframe
+                    className="mx_LeveragersTextViewer_html"
+                    title={title}
+                    sandbox="allow-popups allow-popups-to-escape-sandbox"
+                    referrerPolicy="no-referrer"
+                    srcDoc={withPreamble(html, '<base target="_blank">')}
+                />
+            )}
         </div>
     );
 }

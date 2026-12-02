@@ -1671,6 +1671,7 @@
             "one": "%(count)s key",
             "other": "%(count)s keys"
         },
+        "network_blocked": "This document loads content from the internet, blocked here for your security, so it may look incomplete. If you trust its source, download it and open it in your browser.",
         "not_text": "This file is not readable text. Download it to open it with the right app.",
         "open": "Open document",
         "preview": "Preview",
