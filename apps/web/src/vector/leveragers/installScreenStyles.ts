@@ -155,6 +155,47 @@ a.lvgI-btn{text-decoration:none}
 @keyframes lvg-pop{0%,62%{opacity:0;transform:scale(.4)}68%,96%{opacity:1;transform:scale(1)}100%{opacity:0}}
 .lvgI-stage.s-safari .badge{left:178px;bottom:62px;animation:lvg-bdg 8s infinite}
 
+/* iPad (Safari, Chrome) : Partager, « Sur l'écran d'accueil », Ajouter, puis l'icône sur l'écran d'accueil.
+   Pas de curseur sur iPad : seuls les cercles montrent où toucher. */
+.lvgInstall .lvgI-share{display:inline-block;vertical-align:-2px;margin:0 2px;color:var(--ink)}
+.lvgI-stage.s-ipad .cursor{display:none}
+.lvgI-stage .ipad{position:absolute;left:40px;top:18px;width:400px;height:264px;border:6px solid #1c1c22;border-radius:18px;background:#FAF8F4;overflow:hidden}
+.lvgI-stage .ibar{height:26px;display:flex;align-items:center;justify-content:center;position:relative;border-bottom:1px solid #E5E0D7;background:#fff}
+.lvgI-stage .ibar .url{padding:2px 14px;border-radius:7px;background:#F0EEEA;font-size:10px;color:#555}
+.lvgI-stage .ibar .share{position:absolute;right:10px;top:4px;width:18px;height:18px;border-radius:5px;display:grid;place-items:center;color:#2f6feb}
+.lvgI-stage .ipage{padding:16px;display:grid;gap:9px}
+.lvgI-stage .ipage u{height:14px;border-radius:7px;background:#F0EBE3;width:70%;text-decoration:none}
+.lvgI-stage .ipage u.me{background:#E7EDF6;justify-self:end;width:52%}
+.lvgI-stage .home{position:absolute;inset:0;background:linear-gradient(160deg,#28306b 0%,#3b4a8f 55%,#6f7fc0 100%);display:grid;grid-template-columns:repeat(6,40px);gap:18px 22px;padding:28px 34px;align-content:start;opacity:0}
+.lvgI-stage .home span{width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,.45);position:relative;display:block}
+.lvgI-stage .home .me{background:none}
+.lvgI-stage .home .me img{width:40px;height:40px;border-radius:10px;display:block;box-shadow:0 0 0 2px rgba(44,248,229,.9)}
+.lvgI-stage .home .me b{position:absolute;left:50%;top:44px;transform:translateX(-50%);font-size:9px;font-weight:600;color:#fff;white-space:nowrap}
+.lvgI-stage .sheet{position:absolute;left:250px;top:52px;width:170px;background:rgba(246,246,248,.98);border:1px solid rgba(0,0,0,.12);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.28);padding:4px;opacity:0;transform-origin:top right}
+.lvgI-stage .sheet div{padding:5px 10px;border-radius:6px;white-space:nowrap;display:flex;justify-content:space-between;gap:12px}
+.lvgI-stage.s-ipad .share{animation:lvg-ip-share 8s infinite}
+@keyframes lvg-ip-share{0%,12%{background:transparent;color:#2f6feb}14%,40%{background:#2f6feb;color:#fff}42%,100%{background:transparent;color:#2f6feb}}
+.lvgI-stage.s-ipad .ring{left:0;top:0;border-color:#2f6feb;animation:lvg-ip-ring 8s infinite}
+@keyframes lvg-ip-ring{
+  0%,11%{opacity:0;transform:translate(415px,37px) scale(.4)}
+  13%{opacity:.9;transform:translate(415px,37px) scale(1)}
+  17%{opacity:0;transform:translate(415px,37px) scale(1.4)}
+  18%,28%{opacity:0;transform:translate(335px,92px) scale(.4)}
+  30%{opacity:.9;transform:translate(335px,92px) scale(1)}
+  34%{opacity:0;transform:translate(335px,92px) scale(1.4)}
+  35%,52%{opacity:0;transform:translate(273px,162px) scale(.4)}
+  54%{opacity:.9;transform:translate(273px,162px) scale(1)}
+  58%,100%{opacity:0;transform:translate(273px,162px) scale(1.4)}}
+.lvgI-stage.s-ipad .sheet{animation:lvg-ip-sheet 8s infinite}
+@keyframes lvg-ip-sheet{0%,14%{opacity:0;transform:scale(.96)}16%,40%{opacity:1;transform:scale(1)}42%,100%{opacity:0;transform:scale(.96)}}
+.lvgI-stage.s-ipad .sheet .add{animation:lvg-hls 8s infinite}
+.lvgI-stage.s-ipad .sdialog{animation:lvg-ip-dlg 8s infinite}
+@keyframes lvg-ip-dlg{0%,41%{opacity:0;transform:scale(.96)}44%,60%{opacity:1;transform:scale(1)}62%,100%{opacity:0;transform:scale(.96)}}
+.lvgI-stage.s-ipad .home{animation:lvg-ip-home 8s infinite}
+@keyframes lvg-ip-home{0%,61%{opacity:0}64%,96%{opacity:1}100%{opacity:0}}
+.lvgI-stage.s-ipad .home .me{animation:lvg-pop 8s infinite}
+.lvgI-stage.s-ipad .badge{left:150px;bottom:30px;animation:lvg-bdg 8s infinite}
+
 /* Mockup d'intro : l'app arrive dans le Dock (ou la barre des tâches), une seule fois */
 .lvgI-stage.s-intro-mac .cursor,.lvgI-stage.s-intro-mac .ring,.lvgI-stage.s-intro-win .cursor,.lvgI-stage.s-intro-win .ring{display:none}
 .lvgI-stage[class*="s-intro"] .me{animation:lvg-intro-pop 600ms 300ms cubic-bezier(.2,.7,.2,1) both}
@@ -172,6 +213,8 @@ a.lvgI-btn{text-decoration:none}
   .lvgI-stage.s-win .cursor{transform:translate(268px,202px)}
   .lvgI-stage.s-win .m1 .pin{background:#e5e9f7}
   .lvgI-stage.s-safari .cursor{transform:translate(118px,87px)}
+  .lvgI-stage.s-ipad .sheet{opacity:1;transform:none}
+  .lvgI-stage.s-ipad .sheet .add{background:#2f6feb;color:#fff}
   .lvgInstall .lvgI-btn{transition:none}
 }
 

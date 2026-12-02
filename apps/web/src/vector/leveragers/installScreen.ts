@@ -26,7 +26,8 @@ import type { URLParams } from "../url_utils";
 const DISMISS_COOKIE = "lvg_install_screen_dismissed";
 
 /** Ce que l'écran doit montrer. */
-export type InstallCase = "chromium" | "installed" | "safari" | "firefox";
+/** `ipad` : étapes « Partager → Sur l'écran d'accueil », les mêmes dans Safari et Chrome. */
+export type InstallCase = "chromium" | "installed" | "safari" | "firefox" | "ipad";
 export type InstallOs = "mac" | "win";
 
 /** Évènement de Chrome et Edge, absent des types du DOM. */
@@ -77,11 +78,20 @@ export function skipInstallScreen(env: Omit<InstallEnvironment, "isInstalled">):
     if (env.hasUrlParams) return true;
 
     const ua = env.userAgent;
-    // Téléphones et tablettes : rien (Element X). Un iPad récent se présente comme un Mac tactile.
-    if (/Android|iPhone|iPad|iPod|Mobile/.test(ua)) return true;
-    if (/Macintosh/.test(ua) && env.maxTouchPoints > 1) return true;
+    // iPad : l'app s'ajoute à l'écran d'accueil (Safari, Chrome…).
+    if (isIpad(env)) return false;
+    // Téléphones et tablettes Android : rien (app mobile).
+    if (/Android|iPhone|iPod|Mobile/.test(ua)) return true;
     // The steps are written for macOS and Windows only (Linux, ChromeOS: nothing).
     return !/Macintosh|Windows/.test(ua);
+}
+
+/**
+ * Un iPad, quel que soit son navigateur : il se dit « iPad » en mode site mobile, et se présente
+ * comme un Mac tactile en mode ordinateur (le réglage par défaut de Safari et de Chrome).
+ */
+export function isIpad(env: Pick<InstallEnvironment, "userAgent" | "maxTouchPoints">): boolean {
+    return /iPad/.test(env.userAgent) || (/Macintosh/.test(env.userAgent) && env.maxTouchPoints > 1);
 }
 
 /**
@@ -91,6 +101,10 @@ export function skipInstallScreen(env: Omit<InstallEnvironment, "isInstalled">):
 export function decideInstallCase(env: InstallEnvironment): InstallCase | null {
     if (skipInstallScreen(env)) return null;
 
+    // Aucun navigateur de l'iPad ne sait dire si l'app est déjà sur l'écran d'accueil : on montre les
+    // étapes, « Continuer dans le navigateur » les fait disparaître. Ouverte depuis l'écran d'accueil,
+    // l'app est en mode autonome et l'écran ne s'affiche pas.
+    if (isIpad(env)) return "ipad";
     const ua = env.userAgent;
     if (env.isInstalled) return "installed";
     if (env.hasInstallPrompt) return "chromium";
