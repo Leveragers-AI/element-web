@@ -1675,6 +1675,7 @@
         "open": "Open document",
         "preview": "Preview",
         "raw": "Raw",
+        "resize": "Resize the conversation and the document",
         "rows_shown": "%(shown)s of %(total)s rows",
         "rows_summary": "%(rows)s rows, %(columns)s columns",
         "rows_truncated": "Only the first %(count)s rows are shown: filter to find the others.",

@@ -1677,6 +1677,7 @@
         "open": "Ouvrir le document",
         "preview": "Aperçu",
         "raw": "Brut",
+        "resize": "Redimensionner la conversation et le document",
         "rows_shown": "%(shown)s lignes sur %(total)s",
         "rows_summary": "%(rows)s lignes, %(columns)s colonnes",
         "rows_truncated": "Seules les %(count)s premières lignes sont affichées : filtrez pour trouver les autres.",

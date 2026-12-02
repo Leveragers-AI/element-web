@@ -23,6 +23,7 @@ import { _t } from "../../../languageHandler";
 import { type DocumentFile } from "../../../@types/document-viewer";
 import { useTypedEventEmitter } from "../../../hooks/useEventEmitter";
 import { DocumentViewerHeader } from "../leveragers/DocumentViewerHeader";
+import { DocumentModeResizer } from "../leveragers/DocumentModeResizer";
 import { FileDownloader } from "../../../utils/FileDownloader";
 
 interface Props {
@@ -89,6 +90,7 @@ export function DocumentViewerCard({ mxEvent, file, onClose }: Props): JSX.Eleme
             }
             withoutScrollContainer
         >
+            {!fullScreen && <DocumentModeResizer />}
             <ErrorBoundary>
                 <Suspense fallback={<Spinner />}>
                     <Viewer media={media} />

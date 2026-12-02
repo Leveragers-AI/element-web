@@ -19,9 +19,24 @@ Please see LICENSE files in the repository root for full details.
     }
 
     .mx_MainSplit:has(.mx_LeveragersDocumentViewer) {
+        /* Width chosen with the handle (DocumentModeResizer), within what leaves the document 400px. */
         > .mx_RoomView_body {
-            flex: 0 0 clamp(360px, 30%, 440px) !important;
-            min-width: 0;
+            flex: 0 0 min(var(--lvg-doc-chat-width, clamp(360px, 30%, 440px)), calc(100% - 400px)) !important;
+            min-width: 280px;
+        }
+
+        /* The floating "jump to first unread" and "jump to bottom" buttons sit on the right of the
+           conversation: in this narrow column they covered the messages and their action bar. */
+        .mx_RoomView_MessageList {
+            padding-inline-end: 56px;
+
+            /* A message's action bar hangs off the right of its bubble, under those buttons: in this
+               column, it ends inside the bubble instead. The slot's class comes from a CSS module
+               (shared-components), hence the attribute match. */
+            [class*="_slotActionBar_"] {
+                inset-inline-start: auto;
+                inset-inline-end: var(--event-tile-action-bar-offset, 8px);
+            }
         }
 
         /* The panel fills what the conversation leaves; its own width and 50 % cap no longer apply. */
@@ -35,6 +50,50 @@ Please see LICENSE files in the repository root for full details.
         > .mx_RightPanel_ResizeWrapper .mx_ResizeHandle--horizontal {
             display: none !important;
         }
+    }
+}
+
+/* Handle between the conversation and the document, along the card's left edge. */
+.mx_BaseCard.mx_LeveragersDocumentViewer {
+    position: relative;
+}
+
+.mx_LeveragersDocumentViewer_resizer {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: -4px;
+    width: 8px;
+    z-index: 10;
+    cursor: col-resize;
+    touch-action: none;
+
+    &::after {
+        content: "";
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 3px;
+        width: 2px;
+        background: transparent;
+        transition: background-color 150ms ease-out;
+    }
+
+    &:hover::after,
+    &:focus-visible::after {
+        background: var(--cpd-color-border-interactive-hovered);
+    }
+
+    &:focus-visible {
+        outline: none;
+    }
+}
+
+/* While dragging, the document's frame must not swallow the pointer. */
+.mx_LeveragersDocumentViewer_resizing {
+    cursor: col-resize;
+    user-select: none;
+
+    iframe {
+        pointer-events: none;
     }
 }
 
