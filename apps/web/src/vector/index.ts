@@ -17,6 +17,7 @@ import { shouldPolyfill as shouldPolyFillIntlSegmenter } from "@formatjs/intl-se
 import { parseAppUrl } from "./url_utils";
 import { preloadCryptoIfLoggedIn } from "./preloadCrypto";
 import { showInstallScreenIfNeeded } from "./leveragers/installScreen";
+import { isPhone } from "./leveragers/mobileRedirect";
 import "./modernizr.cjs";
 import { polyfillTouchEvent } from "../@types/polyfill";
 
@@ -150,9 +151,8 @@ async function start(): Promise<void> {
         const preventRedirect = !!parsedUrl.params.threepid || parsedUrl.location.length > 0;
 
         if (!preventRedirect) {
-            const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-            const isAndroid = /Android/.test(navigator.userAgent);
-            if (isIos || isAndroid) {
+            // Leveragers: phones only, tablets open the web app (vector/leveragers/mobileRedirect.ts)
+            if (isPhone(navigator.userAgent)) {
                 if (sessionStorage.getItem("skip_mobile_redirect") !== "true") {
                     window.location.href = "mobile_guide/";
                     return;
