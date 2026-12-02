@@ -8,6 +8,7 @@ Please see LICENSE files in the repository root for full details.
 import React, { type JSX, useEffect, useRef } from "react";
 
 import {
+    type BlockedEffect,
     type HtmlHostMessage,
     parseHtmlUsercontentMessage,
 } from "../../../usercontent/leveragers-html/htmlUsercontent";
@@ -24,8 +25,11 @@ export const READY_TIMEOUT_MS = 10_000;
 interface Props {
     html: string;
     title: string;
-    /** The document tried to load something from the internet and was stopped. */
-    onBlocked: () => void;
+    /**
+     * The document tried to load something from the internet and was stopped: `page` when it cannot
+     * show properly, `partial` when only part of it is missing.
+     */
+    onBlocked: (effect: BlockedEffect) => void;
     /** The isolated page did not answer; the caller falls back to the preview without code. */
     onUnavailable: () => void;
 }
@@ -64,9 +68,8 @@ export function IsolatedHtmlFrame({ html, title, onBlocked, onUnavailable }: Pro
             port = received;
             window.clearTimeout(timeout);
             received.onmessage = (message: MessageEvent): void => {
-                if (!disposed && parseHtmlUsercontentMessage(message.data)?.type === "blocked") {
-                    callbacks.current.onBlocked();
-                }
+                const parsed = parseHtmlUsercontentMessage(message.data);
+                if (!disposed && parsed?.type === "blocked") callbacks.current.onBlocked(parsed.effect);
             };
             const load: HtmlHostMessage = { type: "load", html };
             received.postMessage(load);

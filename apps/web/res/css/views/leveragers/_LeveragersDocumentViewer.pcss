@@ -436,7 +436,32 @@ Please see LICENSE files in the repository root for full details.
     background: #fff;
 }
 
-/* The document has code the preview does not run: say so, and offer the file. */
+/* The document cannot show properly here: a message in its place, and the file. */
+.mx_LeveragersTextViewer_blocked {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--cpd-space-4x);
+    height: 100%;
+    padding: var(--cpd-space-8x) var(--cpd-space-6x);
+    box-sizing: border-box;
+    text-align: center;
+
+    > svg {
+        color: var(--cpd-color-icon-secondary);
+    }
+
+    > p {
+        margin: 0;
+        max-width: 52ch;
+        font: var(--cpd-font-body-md-regular);
+        color: var(--cpd-color-text-secondary);
+        text-wrap: pretty;
+    }
+}
+
+/* Only part of the document is missing (a font, an image): say so above it, and offer the file. */
 .mx_LeveragersTextViewer_scriptsNotice {
     display: flex;
     align-items: center;

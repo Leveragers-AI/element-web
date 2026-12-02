@@ -11,8 +11,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
     BLOCKED_SIGNAL,
+    blockedEffect,
     DOCUMENT_CONTENT_SECURITY_POLICY,
     documentSource,
+    LATE_BLOCK_MS,
     MAX_HTML_CHARS,
     parseHtmlHostMessage,
     parseHtmlUsercontentMessage,
@@ -61,10 +63,27 @@ describe("HTML usercontent", () => {
         expect(parseHtmlHostMessage({ type: "go" })).toBeUndefined();
         expect(parseHtmlHostMessage(null)).toBeUndefined();
 
-        expect(parseHtmlUsercontentMessage({ type: "blocked", extra: 1 })).toEqual({ type: "blocked" });
+        expect(parseHtmlUsercontentMessage({ type: "blocked", effect: "page", extra: 1 })).toEqual({
+            type: "blocked",
+            effect: "page",
+        });
+        expect(parseHtmlUsercontentMessage({ type: "blocked" })).toBeUndefined();
+        expect(parseHtmlUsercontentMessage({ type: "blocked", effect: "all" })).toBeUndefined();
         expect(parseHtmlUsercontentMessage({ type: "loaded" })).toEqual({ type: "loaded" });
         expect(parseHtmlUsercontentMessage({ type: "error" })).toBeUndefined();
         expect(parseHtmlUsercontentMessage("ready")).toBeUndefined();
+    });
+
+    it("tells a page that cannot show from one where only part is missing", () => {
+        // Code or data the document needed while loading: it cannot show properly.
+        expect(blockedEffect("script-src-elem", undefined)).toBe("page");
+        expect(blockedEffect("connect-src", 500)).toBe("page");
+        // Only looks: the content is there.
+        expect(blockedEffect("font-src", undefined)).toBe("partial");
+        expect(blockedEffect("img-src", 0)).toBe("partial");
+        expect(blockedEffect("style-src-elem", undefined)).toBe("partial");
+        // Long after loading, after a click: the page itself showed.
+        expect(blockedEffect("connect-src", LATE_BLOCK_MS + 1)).toBe("partial");
     });
 
     it("puts the preamble after the doctype, so the page keeps its standards mode", () => {
@@ -82,7 +101,7 @@ describe("HTML usercontent", () => {
         expect(DOCUMENT_CONTENT_SECURITY_POLICY).not.toMatch(/https?:|\*/);
     });
 
-    it("locks the page, hands its port to the app's origin, shows one document and reports blocking once", async () => {
+    it("locks the page, hands its port to the app's origin, shows one document and reports each kind of block once", async () => {
         const { win, frame, parentPost, listeners } = embeddedPage();
         startHtmlUsercontent(win);
 
@@ -102,16 +121,25 @@ describe("HTML usercontent", () => {
         await new Promise((resolve) => setTimeout(resolve, 50));
         expect(frame.srcdoc).not.toContain("deux");
 
-        const fromDocument = new MessageEvent("message", { data: BLOCKED_SIGNAL });
-        Object.defineProperty(fromDocument, "source", { value: frame.contentWindow });
-        const received = nextBlocked(app);
-        listeners.message(fromDocument);
-        expect(await received).toEqual({ type: "blocked" });
+        const fromDocument = (directive: string): MessageEvent => {
+            const event = new MessageEvent("message", { data: { s: BLOCKED_SIGNAL, d: directive } });
+            Object.defineProperty(event, "source", { value: frame.contentWindow });
+            return event;
+        };
 
-        const again = nextBlocked(app);
-        listeners.message(fromDocument);
-        const stranger = new MessageEvent("message", { data: BLOCKED_SIGNAL });
-        listeners.message(stranger);
-        expect(await again).toBeUndefined();
+        // Before the document has loaded, a blocked script means the page cannot show.
+        let received = nextBlocked(app);
+        listeners.message(fromDocument("script-src-elem"));
+        expect(await received).toEqual({ type: "blocked", effect: "page" });
+
+        // Each effect is reported once; a font is only partial; a stranger is not heard.
+        received = nextBlocked(app);
+        listeners.message(fromDocument("connect-src"));
+        listeners.message(new MessageEvent("message", { data: { s: BLOCKED_SIGNAL, d: "font-src" } }));
+        expect(await received).toBeUndefined();
+
+        received = nextBlocked(app);
+        listeners.message(fromDocument("font-src"));
+        expect(await received).toEqual({ type: "blocked", effect: "partial" });
     });
 });

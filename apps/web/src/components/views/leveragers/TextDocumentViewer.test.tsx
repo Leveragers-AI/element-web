@@ -61,7 +61,7 @@ describe("TextDocumentViewer, HTML", () => {
         expect(screen.queryByRole("status")).toBeNull();
     });
 
-    it("runs a document with code in the isolated frame, and says when it was kept off the internet", async () => {
+    it("runs a document with code in the isolated frame, and replaces it with a message when it cannot show", async () => {
         const download = vi.spyOn(FileDownloader.prototype, "download").mockResolvedValue(undefined);
         render(<TextDocumentViewer media={htmlMedia(DASHBOARD)} />);
 
@@ -73,13 +73,24 @@ describe("TextDocumentViewer, HTML", () => {
         const port = frameReady(frame);
         expect(port.postMessage).toHaveBeenCalledWith({ type: "load", html: DASHBOARD });
 
-        act(() => port.onmessage?.(new MessageEvent("message", { data: { type: "blocked" } })));
-        expect(await screen.findByText(/loads content from the internet/)).toBeInTheDocument();
+        act(() => port.onmessage?.(new MessageEvent("message", { data: { type: "blocked", effect: "page" } })));
+        expect(await screen.findByText(/needs content from the internet to show/)).toBeInTheDocument();
+        // A half-drawn page would mislead: it is gone.
+        expect(screen.queryByTitle("tableau.html")).toBeNull();
 
         await userEvent.click(screen.getByRole("button", { name: "Download" }));
         await vi.waitFor(() =>
             expect(download).toHaveBeenCalledWith(expect.objectContaining({ name: "tableau.html" })),
         );
+    });
+
+    it("keeps the document when only part of it is missing, with a line above it", async () => {
+        render(<TextDocumentViewer media={htmlMedia(DASHBOARD)} />);
+        const port = frameReady(await screen.findByTitle("tableau.html"));
+
+        act(() => port.onmessage?.(new MessageEvent("message", { data: { type: "blocked", effect: "partial" } })));
+        expect(await screen.findByText(/loads content from the internet/)).toBeInTheDocument();
+        expect(screen.getByTitle("tableau.html")).toHaveAttribute("src", HTML_USERCONTENT_URL);
     });
 
     it("ignores a `ready` that does not come from its own sandboxed frame", async () => {
@@ -90,7 +101,7 @@ describe("TextDocumentViewer, HTML", () => {
         expect(port.postMessage).not.toHaveBeenCalled();
     });
 
-    it("falls back to the preview without code when the isolated frame never answers", async () => {
+    it("says the document cannot show when the isolated frame never answers", async () => {
         vi.useFakeTimers({ shouldAdvanceTime: true });
         render(<TextDocumentViewer media={htmlMedia(DASHBOARD)} />);
         await screen.findByTitle("tableau.html");
@@ -100,9 +111,6 @@ describe("TextDocumentViewer, HTML", () => {
         });
 
         expect(await screen.findByText(/contains scripts, turned off here/)).toBeInTheDocument();
-        expect(screen.getByTitle("tableau.html")).toHaveAttribute(
-            "sandbox",
-            "allow-popups allow-popups-to-escape-sandbox",
-        );
+        expect(screen.queryByTitle("tableau.html")).toBeNull();
     });
 });

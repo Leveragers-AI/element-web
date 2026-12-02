@@ -16,20 +16,38 @@ Please see LICENSE files in the repository root for full details.
  *
  * Protocol: this page posts `ready` to the app, addressed to the origin it was served by, with one end
  * of a MessageChannel. The app sends `load` with the document over it; this page answers `loaded` once
- * the document has loaded, and `blocked` the first time the policy blocks something.
+ * the document has loaded, and `blocked` when the policy blocks something: `page` when the document
+ * cannot show properly (code or data it needed while loading), `partial` when only part of it is
+ * missing (a font, an image, a style, or something asked for later, after a click).
  */
 
 /** Messages the app sends to this page. */
 export type HtmlHostMessage = { type: "load"; html: string };
 
+/** What a block does to the document: it cannot show properly, or only part of it is missing. */
+export type BlockedEffect = "page" | "partial";
+
 /** Messages this page sends to the app. */
-export type HtmlUsercontentMessage = { type: "ready" } | { type: "loaded" } | { type: "blocked" };
+export type HtmlUsercontentMessage =
+    | { type: "ready" }
+    | { type: "loaded" }
+    | { type: "blocked"; effect: BlockedEffect };
 
 /** Cap on the document, the same as the text viewer's (5 MB of text). */
 export const MAX_HTML_CHARS = 5 * 1024 * 1024;
 
-/** What the watcher inside the document posts to this page when the policy blocks something. */
+/** What the watcher inside the document posts to this page, with the directive that blocked. */
 export const BLOCKED_SIGNAL = "io.leveragers.html.blocked";
+
+/**
+ * Directives whose blocks take away the document's code or data: the page is then likely empty or
+ * wrong (a chart without its library, a table without its data). Others (`img-src`, `font-src`,
+ * `style-src`, `media-src`) only take away its looks.
+ */
+const CONTENT_DIRECTIVE = /^(script-src|connect-src|worker-src|frame-src|child-src|object-src|default-src)/;
+
+/** A block this long after the document loaded follows a click or a timer: the page itself showed. */
+export const LATE_BLOCK_MS = 3000;
 
 /**
  * Applied from script once this page's own bundle has loaded (`'self'` means nothing for an opaque
@@ -54,7 +72,7 @@ export const DOCUMENT_CONTENT_SECURITY_POLICY = [
 const PREAMBLE =
     '<base target="_blank">' +
     "<script>document.addEventListener(" +
-    `"securitypolicyviolation",function(){try{parent.postMessage(${JSON.stringify(BLOCKED_SIGNAL)},"*")}catch(e){}}` +
+    `"securitypolicyviolation",function(e){try{parent.postMessage({s:${JSON.stringify(BLOCKED_SIGNAL)},d:String(e.effectiveDirective)},"*")}catch(x){}}` +
     ");</script>";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -71,7 +89,19 @@ export function parseHtmlHostMessage(data: unknown): HtmlHostMessage | undefined
 /** Parse a message received by the app; `undefined` if malformed. */
 export function parseHtmlUsercontentMessage(data: unknown): HtmlUsercontentMessage | undefined {
     if (!isRecord(data)) return;
-    if (data.type === "ready" || data.type === "loaded" || data.type === "blocked") return { type: data.type };
+    if (data.type === "ready" || data.type === "loaded") return { type: data.type };
+    if (data.type === "blocked" && (data.effect === "page" || data.effect === "partial")) {
+        return { type: "blocked", effect: data.effect };
+    }
+}
+
+/**
+ * What a block does to the document, from the directive that blocked and the time since the document
+ * loaded (`undefined` while it is still loading).
+ */
+export function blockedEffect(directive: string, sinceLoad: number | undefined): BlockedEffect {
+    if (!CONTENT_DIRECTIVE.test(directive)) return "partial";
+    return sinceLoad === undefined || sinceLoad < LATE_BLOCK_MS ? "page" : "partial";
 }
 
 /**
@@ -109,21 +139,33 @@ export function startHtmlUsercontent(win: Window = window): void {
     const { port1: port, port2 } = new MessageChannel();
     const post = (message: HtmlUsercontentMessage): void => port.postMessage(message);
     let started = false;
-    let blocked = false;
+    let loadedAt: number | undefined;
+    const reported = new Set<BlockedEffect>();
 
     port.onmessage = (event: MessageEvent): void => {
         const message = parseHtmlHostMessage(event.data);
         if (!message || started) return;
         started = true;
-        frame.addEventListener("load", () => post({ type: "loaded" }), { once: true });
+        frame.addEventListener(
+            "load",
+            () => {
+                loadedAt = Date.now();
+                post({ type: "loaded" });
+            },
+            { once: true },
+        );
         frame.srcdoc = documentSource(message.html);
     };
 
-    // Only the document's own frame reports, and only once: the app needs to know, not to count.
+    // Only the document's own frame reports, each effect once: the app needs to know, not to count.
     win.addEventListener("message", (event: MessageEvent): void => {
-        if (blocked || event.source !== frame.contentWindow || event.data !== BLOCKED_SIGNAL) return;
-        blocked = true;
-        post({ type: "blocked" });
+        if (event.source !== frame.contentWindow || !isRecord(event.data)) return;
+        const { s: signal, d: directive } = event.data;
+        if (signal !== BLOCKED_SIGNAL || typeof directive !== "string") return;
+        const effect = blockedEffect(directive, loadedAt === undefined ? undefined : Date.now() - loadedAt);
+        if (reported.has(effect)) return;
+        reported.add(effect);
+        post({ type: "blocked", effect });
     });
 
     win.addEventListener("pagehide", () => port.close());

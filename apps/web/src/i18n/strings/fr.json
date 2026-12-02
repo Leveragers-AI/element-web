@@ -1656,6 +1656,7 @@
     "leveragers_document_viewer": {
         "code": "Code",
         "column_n": "Colonne %(n)s",
+        "content_blocked": "Ce document a besoin d’éléments chargés depuis internet pour s’afficher. Ils sont bloqués ici pour votre sécurité. Si vous faites confiance à sa source, téléchargez-le et ouvrez-le dans votre navigateur.",
         "empty": "Ce fichier est vide.",
         "exit_full_screen": "Quitter le plein écran",
         "filter_rows": "Filtrer les lignes…",
@@ -1682,7 +1683,7 @@
         "rows_shown": "%(shown)s lignes sur %(total)s",
         "rows_summary": "%(rows)s lignes, %(columns)s colonnes",
         "rows_truncated": "Seules les %(count)s premières lignes sont affichées : filtrez pour trouver les autres.",
-        "scripts_blocked": "Ce document contient des scripts, désactivés ici pour votre sécurité : l’affichage peut être incomplet. Si vous faites confiance à sa source, téléchargez-le et ouvrez-le dans votre navigateur.",
+        "scripts_blocked": "Ce document contient des scripts, désactivés ici pour votre sécurité : il ne peut pas s’afficher correctement dans l’app. Si vous faites confiance à sa source, téléchargez-le et ouvrez-le dans votre navigateur.",
         "sort_by": "Trier par %(column)s",
         "source": "Source",
         "table": "Tableau",

@@ -15,7 +15,7 @@ import DownloadIcon from "@vector-im/compound-design-tokens/assets/web/icons/dow
 import { type DocumentMedia } from "../../../@types/document-viewer";
 import { _t } from "../../../languageHandler";
 import { FileDownloader } from "../../../utils/FileDownloader";
-import { withPreamble } from "../../../usercontent/leveragers-html/htmlUsercontent";
+import { type BlockedEffect, withPreamble } from "../../../usercontent/leveragers-html/htmlUsercontent";
 import { IsolatedHtmlFrame } from "./IsolatedHtmlFrame";
 import {
     compareCells,
@@ -472,10 +472,11 @@ function DataTable({ columns, rows }: { columns: string[]; rows: string[][] }): 
 
 /**
  * An HTML document. Without code, it is shown as is in a sandboxed frame (no scripts, no same origin).
- * With code, its scripts run in an isolated frame with no network (`IsolatedHtmlFrame`); a line above it
- * says so when the document tried to load something from the internet, or when the isolated frame is
- * not available and the document is shown without its code. Both offer the file, to open outside the
- * app (opening it in a tab from here would give it the app's origin, and the session with it).
+ * With code, its scripts run in an isolated frame with no network (`IsolatedHtmlFrame`). When the
+ * document needed code or data from the internet to show, or when the isolated frame is not available,
+ * a message replaces it: a half-drawn page would mislead. When only part of it is missing (a font, an
+ * image), it stays, with a line above it. Both offer the file, to open outside the app (opening it in a
+ * tab from here would give it the app's origin, and the session with it).
  */
 function HtmlPreview({
     html,
@@ -488,37 +489,48 @@ function HtmlPreview({
 }): JSX.Element {
     const scripts = useMemo(() => htmlHasScripts(html), [html]);
     const [isolated, setIsolated] = useState(true);
-    const [blocked, setBlocked] = useState(false);
+    const [blocked, setBlocked] = useState<BlockedEffect | null>(null);
 
     useEffect(() => {
         setIsolated(true);
-        setBlocked(false);
+        setBlocked(null);
     }, [html]);
 
-    const notice = !scripts
-        ? null
-        : !isolated
-          ? _t("leveragers_document_viewer|scripts_blocked")
-          : blocked
-            ? _t("leveragers_document_viewer|network_blocked")
-            : null;
+    const download = (
+        <Button kind="secondary" size="md" Icon={DownloadIcon} onClick={onDownload}>
+            {_t("action|download")}
+        </Button>
+    );
+
+    if (scripts && (!isolated || blocked === "page")) {
+        return (
+            <div className="mx_LeveragersTextViewer_blocked" role="status">
+                <InfoIcon width="24" height="24" aria-hidden />
+                <p>
+                    {isolated
+                        ? _t("leveragers_document_viewer|content_blocked")
+                        : _t("leveragers_document_viewer|scripts_blocked")}
+                </p>
+                {download}
+            </div>
+        );
+    }
 
     return (
         <div className="mx_LeveragersTextViewer_htmlWrap">
-            {notice && (
+            {scripts && blocked === "partial" && (
                 <div className="mx_LeveragersTextViewer_scriptsNotice" role="status">
                     <InfoIcon width="20" height="20" aria-hidden />
-                    <p>{notice}</p>
-                    <Button kind="secondary" size="md" Icon={DownloadIcon} onClick={onDownload}>
-                        {_t("action|download")}
-                    </Button>
+                    <p>{_t("leveragers_document_viewer|network_blocked")}</p>
+                    {download}
                 </div>
             )}
-            {scripts && isolated ? (
+            {scripts ? (
                 <IsolatedHtmlFrame
                     html={html}
                     title={title}
-                    onBlocked={() => setBlocked(true)}
+                    // A page-level block wins over a partial one; a partial one never hides the page.
+                    onBlocked={(effect) => setBlocked((current) => (current === "page" ? current : effect))}
                     onUnavailable={() => setIsolated(false)}
                 />
             ) : (

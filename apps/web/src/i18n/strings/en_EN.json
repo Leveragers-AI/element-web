@@ -1654,6 +1654,7 @@
     "leveragers_document_viewer": {
         "code": "Code",
         "column_n": "Column %(n)s",
+        "content_blocked": "This document needs content from the internet to show. It is blocked here for your security. If you trust its source, download it and open it in your browser.",
         "empty": "This file is empty.",
         "exit_full_screen": "Exit full screen",
         "filter_rows": "Filter rows…",
@@ -1680,7 +1681,7 @@
         "rows_shown": "%(shown)s of %(total)s rows",
         "rows_summary": "%(rows)s rows, %(columns)s columns",
         "rows_truncated": "Only the first %(count)s rows are shown: filter to find the others.",
-        "scripts_blocked": "This document contains scripts, turned off here for your security, so it may look incomplete. If you trust its source, download it and open it in your browser.",
+        "scripts_blocked": "This document contains scripts, turned off here for your security, so it cannot show properly in the app. If you trust its source, download it and open it in your browser.",
         "sort_by": "Sort by %(column)s",
         "source": "Source",
         "table": "Table",
