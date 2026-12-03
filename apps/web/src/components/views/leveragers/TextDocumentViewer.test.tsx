@@ -12,7 +12,8 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "test-utils-rtl";
 import userEvent from "@testing-library/user-event";
 
-import { TextDocumentViewer } from "./TextDocumentViewer";
+import { HTML_PREVIEW_SANDBOX, TextDocumentViewer } from "./TextDocumentViewer";
+import { HTML_PREVIEW_CSP } from "../../../utils/leveragers/textDocuments";
 import { FileDownloader } from "../../../utils/FileDownloader";
 
 const DASHBOARD = "<!doctype html><h1>Pilotage</h1><div id=app></div><script>draw()</script>";
@@ -23,14 +24,35 @@ function htmlMedia(html: string, name = "tableau.html"): { name: string; size: n
 }
 
 describe("TextDocumentViewer, HTML", () => {
-    it("shows a document without code as is, with no notice", async () => {
+    it("shows a document without code in a frame with no scripts, no origin and no network", async () => {
         render(<TextDocumentViewer media={htmlMedia("<!doctype html><h1>Rapport</h1><p>Texte</p>")} />);
 
         const frame = await screen.findByTitle("tableau.html");
-        expect(frame).toHaveAttribute("sandbox", "allow-popups allow-popups-to-escape-sandbox");
-        // The base goes after the doctype, so the page keeps its standards mode.
-        expect(frame.getAttribute("srcdoc")).toMatch(/^<!doctype html><base target="_blank"><h1>/);
+        // Exactly this: never allow-scripts, allow-same-origin, allow-forms or allow-popups-to-escape-sandbox.
+        expect(HTML_PREVIEW_SANDBOX).toBe("allow-popups");
+        expect(frame).toHaveAttribute("sandbox", "allow-popups");
+        expect(frame).toHaveAttribute("referrerpolicy", "no-referrer");
+        // The policy comes first, after the doctype, so nothing the document asks for is ever fetched.
+        expect(frame.getAttribute("srcdoc")).toMatch(
+            /^<!DOCTYPE html><html><head><meta http-equiv="Content-Security-Policy" content="([^"]*)"><base target="_blank">/,
+        );
+        expect(frame.getAttribute("srcdoc")).toContain(`content="${HTML_PREVIEW_CSP}"`);
         expect(screen.queryByRole("status")).toBeNull();
+    });
+
+    it("strips frames from the document and says when internet content is blocked", async () => {
+        render(
+            <TextDocumentViewer
+                media={htmlMedia(
+                    '<h1>Lettre</h1><img src="https://tracker.example/p.gif"><iframe src="https://tracker.example/f"></iframe>',
+                )}
+            />,
+        );
+
+        const frame = await screen.findByTitle("tableau.html");
+        expect(frame.getAttribute("srcdoc")).not.toContain("<iframe");
+        expect(screen.getByRole("status")).toHaveTextContent(/loads content from the internet/);
+        expect(screen.getByRole("button", { name: "Download" })).toBeInTheDocument();
     });
 
     it("never runs a document with code: a message replaces it, with the file to download", async () => {

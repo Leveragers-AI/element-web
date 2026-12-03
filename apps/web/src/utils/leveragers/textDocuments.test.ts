@@ -13,13 +13,14 @@ import {
     compareCells,
     decodeText,
     highlightLanguage,
+    HTML_PREVIEW_CSP,
     htmlHasScripts,
+    htmlPreviewSource,
     isNumericColumn,
     jsonTable,
     numericValue,
     parseCsv,
     textDocumentKind,
-    withPreamble,
 } from "./textDocuments";
 
 describe("textDocuments", () => {
@@ -154,9 +155,60 @@ describe("textDocuments", () => {
             false,
         );
     });
-    it("puts a preamble after the doctype, so the page keeps its standards mode", () => {
-        expect(withPreamble("<!DOCTYPE html>\n<html>", "<base>")).toBe("<!DOCTYPE html><base>\n<html>");
-        expect(withPreamble("\uFEFF <!doctype html><p>", "<base>")).toBe("\uFEFF <!doctype html><base><p>");
-        expect(withPreamble("<p>fragment</p>", "<base>")).toBe("<base><p>fragment</p>");
+
+    describe("htmlPreviewSource", () => {
+        const parse = (srcdoc: string): Document => new DOMParser().parseFromString(srcdoc, "text/html");
+
+        it("puts the policy that fetches nothing, then the link target, first in the head", () => {
+            const doc = parse(htmlPreviewSource("<!doctype html><title>R</title><h1>Rapport</h1>").srcdoc);
+            const [policy, base] = Array.from(doc.head.children);
+            expect(policy.tagName).toBe("META");
+            expect(policy.getAttribute("http-equiv")).toBe("Content-Security-Policy");
+            expect(policy.getAttribute("content")).toBe(HTML_PREVIEW_CSP);
+            expect(HTML_PREVIEW_CSP).toMatch(/^default-src 'none';/);
+            expect(base.outerHTML).toBe('<base target="_blank">');
+            expect(doc.querySelector("h1")?.textContent).toBe("Rapport");
+        });
+
+        it("keeps the doctype as written, and adds none to a page without one", () => {
+            expect(htmlPreviewSource("<!DOCTYPE html><p>x</p>").srcdoc).toMatch(/^<!DOCTYPE html><html><head><meta /);
+            expect(htmlPreviewSource("<p>x</p>").srcdoc).toMatch(/^<html><head><meta /);
+        });
+
+        it("removes frames, objects and refresh redirects, which would reach their address", () => {
+            const { srcdoc } = htmlPreviewSource(
+                '<meta http-equiv="Refresh" content="0;url=https://tracker.example/r">' +
+                    '<iframe src="https://tracker.example/f"></iframe><object data="https://tracker.example/o"></object>' +
+                    '<embed src="https://tracker.example/e"><frameset><frame src="https://tracker.example/fr"></frameset><p>Texte</p>',
+            );
+            expect(srcdoc).not.toContain("tracker.example");
+            expect(parse(srcdoc).querySelector("iframe, object, embed, frame, frameset")).toBeNull();
+        });
+
+        it("opens links with no opener and no referrer, and drops their pings", () => {
+            const doc = parse(
+                htmlPreviewSource('<a href="https://example.org" rel="opener" ping="https://tracker.example/p">x</a>')
+                    .srcdoc,
+            );
+            const link = doc.querySelector("a")!;
+            expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+            expect(link.hasAttribute("ping")).toBe(false);
+        });
+
+        it("says when the document asks for content the policy blocks", () => {
+            expect(htmlPreviewSource("<h1>Rapport</h1><img src='data:image/png;base64,AA=='>").blockedContent).toBe(
+                false,
+            );
+            for (const html of [
+                '<img src="https://tracker.example/p.gif">',
+                '<img srcset="logo.png 2x">',
+                '<link rel="stylesheet" href="https://fonts.example/css">',
+                "<style>@import url(https://fonts.example/css);</style>",
+                '<div style="background: url(https://tracker.example/bg)"></div>',
+                '<video poster="https://tracker.example/v.jpg"></video>',
+            ]) {
+                expect(htmlPreviewSource(html).blockedContent).toBe(true);
+            }
+        });
     });
 });

@@ -23,9 +23,9 @@ import {
     isNumericColumn,
     jsonTable,
     parseCsv,
+    htmlPreviewSource,
     textDocumentKind,
     type TextDocumentKind,
-    withPreamble,
 } from "../../../utils/leveragers/textDocuments";
 
 const loggerText = logger.getChild("TextDocumentViewer");
@@ -470,11 +470,19 @@ function DataTable({ columns, rows }: { columns: string[]; rows: string[][] }): 
 }
 
 /**
+ * The preview frame's sandbox: no scripts, no same origin (so no access to the app or the session), no
+ * forms. Links open in a new tab that keeps these restrictions: the linked page shows without its own
+ * scripts (a link opened from here must not run free of the sandbox).
+ */
+export const HTML_PREVIEW_SANDBOX = "allow-popups";
+
+/**
  * An HTML document, never with its scripts: received files are untrusted, and running their code in the
  * app could not be kept off the network (review of 03/12). Without code, it is shown in a sandboxed frame
- * (no scripts, no same origin). With code, it could only show half-drawn, which would mislead: a message
- * replaces it and offers the file, to open outside the app (opening it in a tab from here would give it
- * the app's origin, and the session with it).
+ * that fetches nothing (`htmlPreviewSource`); when the document asks for content from the internet, a
+ * line above it says why it may look incomplete. With code, it could only show half-drawn, which would
+ * mislead: a message replaces it. Both offer the file, to open outside the app (opening it in a tab from
+ * here would give it the app's origin, and the session with it).
  */
 function HtmlPreview({
     html,
@@ -486,27 +494,39 @@ function HtmlPreview({
     onDownload: () => void;
 }): JSX.Element {
     const scripts = useMemo(() => htmlHasScripts(html), [html]);
+    const preview = useMemo(() => (scripts ? null : htmlPreviewSource(html)), [html, scripts]);
 
-    if (scripts) {
+    const download = (
+        <Button kind="secondary" size="md" Icon={DownloadIcon} onClick={onDownload}>
+            {_t("action|download")}
+        </Button>
+    );
+
+    if (!preview) {
         return (
             <div className="mx_LeveragersTextViewer_blocked" role="status">
                 <InfoIcon width="24" height="24" aria-hidden />
                 <p>{_t("leveragers_document_viewer|scripts_blocked")}</p>
-                <Button kind="secondary" size="md" Icon={DownloadIcon} onClick={onDownload}>
-                    {_t("action|download")}
-                </Button>
+                {download}
             </div>
         );
     }
 
     return (
         <div className="mx_LeveragersTextViewer_htmlWrap">
+            {preview.blockedContent && (
+                <div className="mx_LeveragersTextViewer_scriptsNotice" role="status">
+                    <InfoIcon width="20" height="20" aria-hidden />
+                    <p>{_t("leveragers_document_viewer|network_blocked")}</p>
+                    {download}
+                </div>
+            )}
             <iframe
                 className="mx_LeveragersTextViewer_html"
                 title={title}
-                sandbox="allow-popups allow-popups-to-escape-sandbox"
+                sandbox={HTML_PREVIEW_SANDBOX}
                 referrerPolicy="no-referrer"
-                srcDoc={withPreamble(html, '<base target="_blank">')}
+                srcDoc={preview.srcdoc}
             />
         </div>
     );

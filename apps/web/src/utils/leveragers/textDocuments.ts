@@ -315,11 +315,84 @@ export function htmlHasScripts(html: string): boolean {
 }
 
 /**
- * Inserts `preamble` at the start of an HTML document, after its doctype if it has one: anything before
- * the doctype would switch the page to quirks mode and change its layout.
+ * Policy of the HTML preview, first in its document. Nothing is fetched from anywhere: no image, style,
+ * font, media or frame from the internet (each would tell the sender who read the file, from where and
+ * when), and no form is sent. It adds to the app's own policy, which the preview inherits.
  */
-export function withPreamble(html: string, preamble: string): string {
-    const doctype = /^\uFEFF?\s*<!doctype[^>]*>/i.exec(html);
-    if (!doctype) return preamble + html;
-    return doctype[0] + preamble + html.slice(doctype[0].length);
+export const HTML_PREVIEW_CSP =
+    "default-src 'none'; style-src 'unsafe-inline' data:; img-src data:; font-src data:; media-src data:; form-action 'none'";
+
+/** Elements that load another document: Chrome connects to their address before the policy blocks it. */
+const EMBEDDING_ELEMENTS = "iframe, frame, frameset, object, embed, portal, fencedframe";
+
+/** Attributes that make an element load something, and the elements that carry them. */
+const RESOURCE_ATTRIBUTES: [selector: string, attribute: string][] = [
+    ["img, input, video, audio, source, track, script", "src"],
+    ["img, source", "srcset"],
+    ["video", "poster"],
+    ["link", "href"],
+    ["image, use, feImage", "href"],
+    ["image, use, feImage", "xlink:href"],
+    ["body, table, td, th", "background"],
+];
+const CSS_FETCH = /url\(\s*['"]?(?!\s*data:)|@import/i;
+
+function loadsSomething(value: string | null): boolean {
+    const url = value?.trim();
+    return !!url && !url.startsWith("#") && !/^data:/i.test(url);
+}
+
+/** The DOCTYPE of a parsed document as written, or nothing: without one the page stays in quirks mode. */
+function doctypeOf(doc: Document): string {
+    const type = doc.doctype;
+    if (!type) return "";
+    const publicId = type.publicId ? ` PUBLIC "${type.publicId}"` : "";
+    const systemId = type.systemId ? `${type.publicId ? "" : " SYSTEM"} "${type.systemId}"` : "";
+    return `<!DOCTYPE ${type.name}${publicId}${systemId}>`;
+}
+
+/** An HTML document made ready for the preview frame, and whether some of it will be missing. */
+export interface HtmlPreviewSource {
+    /** The frame's `srcdoc`: the policy and the link target first, frames and redirects removed. */
+    srcdoc: string;
+    /** The document asks for content (images, styles, fonts…) that the policy blocks. */
+    blockedContent: boolean;
+}
+
+/**
+ * Prepares an HTML document without code for the preview frame. Parsing with `DOMParser` runs nothing
+ * and loads nothing. Frames, objects and refresh redirects go; links open in a new tab, with no opener
+ * and no referrer; the policy (`HTML_PREVIEW_CSP`) and `<base target="_blank">` go first in the head.
+ */
+export function htmlPreviewSource(html: string): HtmlPreviewSource {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+
+    for (const element of doc.querySelectorAll(EMBEDDING_ELEMENTS)) element.remove();
+    for (const meta of doc.querySelectorAll("meta")) {
+        if (meta.getAttribute("http-equiv")?.trim().toLowerCase() === "refresh") meta.remove();
+    }
+    for (const link of doc.querySelectorAll("a, area")) {
+        link.setAttribute("rel", "noopener noreferrer");
+        link.removeAttribute("ping");
+    }
+
+    const blockedContent =
+        RESOURCE_ATTRIBUTES.some(([selector, attribute]) =>
+            Array.from(doc.querySelectorAll(selector)).some((element) =>
+                loadsSomething(element.getAttribute(attribute)),
+            ),
+        ) ||
+        Array.from(doc.querySelectorAll("style")).some((style) => CSS_FETCH.test(style.textContent ?? "")) ||
+        Array.from(doc.querySelectorAll("[style]")).some((element) =>
+            CSS_FETCH.test(element.getAttribute("style") ?? ""),
+        );
+
+    const policy = doc.createElement("meta");
+    policy.setAttribute("http-equiv", "Content-Security-Policy");
+    policy.setAttribute("content", HTML_PREVIEW_CSP);
+    const base = doc.createElement("base");
+    base.setAttribute("target", "_blank");
+    doc.head.prepend(policy, base);
+
+    return { srcdoc: doctypeOf(doc) + doc.documentElement.outerHTML, blockedContent };
 }
