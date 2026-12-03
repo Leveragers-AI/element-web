@@ -51,6 +51,7 @@ export function DocumentViewerHeader({ title, fullScreen, onToggleFullScreen, on
                     kind="secondary"
                     tooltip={fullScreenLabel}
                     onClick={onToggleFullScreen}
+                    className="mx_LeveragersDocumentViewer_fullScreenButton"
                     data-testid="document-viewer-full-screen"
                 >
                     {fullScreen ? <ExitFullScreenIcon /> : <FullScreenIcon />}
