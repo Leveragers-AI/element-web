@@ -120,6 +120,12 @@ p {
     align-items: flex-start;
 }
 
+/* Leveragers: a step's text and buttons stay beside its number, as Element's shorter texts and badges did. */
+.mx_HomePage_row > div:last-child {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
 .mx_HomePage_container {
     margin: 10px 20px;
 }
