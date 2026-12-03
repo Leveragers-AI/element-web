@@ -1651,11 +1651,43 @@
         "space_rejoin_warning_restricted": "This space is restricted and cannot be rejoined unless you are in one of its authorised spaces or invited."
     },
     "leveragers_document_viewer": {
+        "code": "Code",
+        "column_n": "Column %(n)s",
+        "empty": "This file is empty.",
         "exit_full_screen": "Exit full screen",
+        "filter_rows": "Filter rows…",
         "full_screen": "Full screen",
+        "invalid_json": "This file is not valid JSON: it is shown as is.",
+        "more_items": {
+            "one": "… and %(count)s more",
+            "other": "… and %(count)s more"
+        },
+        "n_items": {
+            "one": "%(count)s item",
+            "other": "%(count)s items"
+        },
+        "n_keys": {
+            "one": "%(count)s key",
+            "other": "%(count)s keys"
+        },
+        "network_blocked": "This document loads content from the internet, blocked here for your security, so it may look incomplete. If you trust its source, download it and open it in your browser.",
+        "not_text": "This file is not readable text. Download it to open it with the right app.",
+        "open": "Open document",
+        "open_anyway": "Open anyway",
         "preview": "Preview",
+        "raw": "Raw",
+        "reopen_held": "This document did not finish showing the last time it was opened, and the app may have stopped responding. You can open it again, or download it.",
         "resize": "Resize the conversation and the document",
-        "source": "Source"
+        "rows_shown": "%(shown)s of %(total)s rows",
+        "rows_summary": "%(rows)s rows, %(columns)s columns",
+        "rows_truncated": "Only the first %(count)s rows are shown: filter to find the others.",
+        "scripts_blocked": "This document contains scripts, turned off here for your security, so it cannot show properly in the app. If you trust its source, download it and open it in your browser.",
+        "sort_by": "Sort by %(column)s",
+        "source": "Source",
+        "table": "Table",
+        "table_too_large": "Too large to show as a table, so it is shown as text. Download it to open it in a spreadsheet.",
+        "too_large": "This file is larger than 5 MB, the preview limit. Download it to open it.",
+        "tree": "Tree"
     },
     "leveragers_install": {
         "address_copied": "Address copied",

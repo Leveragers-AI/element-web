@@ -25,6 +25,7 @@ import { type DocumentFile } from "../../../@types/document-viewer";
 import { useTypedEventEmitter } from "../../../hooks/useEventEmitter";
 import { DocumentViewerHeader } from "../leveragers/DocumentViewerHeader";
 import { DocumentModeResizer } from "../leveragers/DocumentModeResizer";
+import { ReopenGuardNotice, useReopenGuard } from "../leveragers/DocumentReopenGuard";
 import { FileDownloader } from "../../../utils/FileDownloader";
 
 interface Props {
@@ -56,6 +57,8 @@ export function DocumentViewerCard({ mxEvent, file, onClose }: Props): JSX.Eleme
         () => (mxEvent ? documentMediaForEvent(mxEvent) : file && documentMediaForFile(file)),
         [mxEvent, file],
     );
+    // Leveragers: a document whose last showing hung or crashed the tab waits for a click after a reload.
+    const reopenGuard = useReopenGuard(media?.uri);
 
     // The store only opens the card for an event a viewer can handle, but the event can stop being
     // one while the card is open, e.g. when the attachment is redacted. A file can also have a mimetype
@@ -97,9 +100,13 @@ export function DocumentViewerCard({ mxEvent, file, onClose }: Props): JSX.Eleme
         >
             {!fullScreen && <DocumentModeResizer />}
             <ErrorBoundary>
-                <Suspense fallback={<Spinner />}>
-                    <Viewer media={media} />
-                </Suspense>
+                {reopenGuard.held ? (
+                    <ReopenGuardNotice onOpen={reopenGuard.release} />
+                ) : (
+                    <Suspense fallback={<Spinner />}>
+                        <Viewer media={media} />
+                    </Suspense>
+                )}
             </ErrorBoundary>
         </BaseCard>
     );
