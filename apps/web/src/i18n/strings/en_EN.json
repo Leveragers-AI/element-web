@@ -1335,7 +1335,6 @@
         "description": "%(brand)s uses some browser features which are not available in your current browser. %(detail)s",
         "detail_can_continue": "If you continue, some features may stop working and there is a risk that you may lose data in the future.",
         "detail_no_continue": "Try updating this browser if you're not using the latest version and try again.",
-        "learn_more": "Learn more",
         "linux": "Linux",
         "macos": "Mac",
         "supported_browsers": "For the best experience, use <Chrome>Chrome</Chrome>, <Firefox>Firefox</Firefox>, <Edge>Edge</Edge>, or <Safari>Safari</Safari>.",

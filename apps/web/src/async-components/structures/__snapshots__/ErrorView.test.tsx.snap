@@ -6,10 +6,10 @@ exports[`<ErrorView /> > should match snapshot 1`] = `
     class="mx_ErrorView cpd-theme-light"
   >
     <img
-      alt="Element"
+      alt="Agents by Leveragers"
       class="mx_ErrorView_logo"
       height="160"
-      src="themes/element/img/logos/element-app-logo.png"
+      src="vector-icons/1024.png"
     />
     <div
       class="mx_ErrorView_container"
@@ -40,10 +40,10 @@ exports[`<UnsupportedBrowserView /> > should match snapshot 1`] = `
     class="mx_ErrorView cpd-theme-light"
   >
     <img
-      alt="Element"
+      alt="Agents by Leveragers"
       class="mx_ErrorView_logo"
       height="160"
-      src="themes/element/img/logos/element-app-logo.png"
+      src="vector-icons/1024.png"
     />
     <div
       class="mx_ErrorView_container"
@@ -97,35 +97,6 @@ exports[`<UnsupportedBrowserView /> > should match snapshot 1`] = `
           .
         </span>
       </p>
-      <div
-        class="_flex mx_ErrorView_flexContainer mx_ErrorView_buttons"
-        style="--mx-flex-display: flex; --mx-flex-direction: row; --mx-flex-align: start; --mx-flex-justify: start; --mx-flex-gap: var(--cpd-space-4x); --mx-flex-wrap: nowrap;"
-      >
-        <button
-          class="_button _has-icon"
-          data-kind="secondary"
-          data-size="md"
-          role="button"
-          tabindex="0"
-        >
-          <svg
-            aria-hidden="true"
-            fill="currentColor"
-            height="20"
-            viewBox="0 0 24 24"
-            width="20"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <path
-              d="M5 3h6a1 1 0 1 1 0 2H5v14h14v-6a1 1 0 1 1 2 0v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2"
-            />
-            <path
-              d="M15 3h5a1 1 0 0 1 1 1v5a1 1 0 1 1-2 0V6.414l-6.293 6.293a1 1 0 0 1-1.414-1.414L17.586 5H15a1 1 0 1 1 0-2"
-            />
-          </svg>
-          Learn more
-        </button>
-      </div>
     </div>
     <div
       class="_separator"

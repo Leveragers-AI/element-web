@@ -7,7 +7,6 @@ Please see LICENSE files in the repository root for full details.
 
 import React, { type JSX, type ReactNode } from "react";
 import { Text, Heading, Button, Separator } from "@vector-im/compound-web";
-import PopOutIcon from "@vector-im/compound-design-tokens/assets/web/icons/pop-out";
 import { Flex } from "@element-hq/web-shared-components";
 import { LinuxIcon, MacIcon, WindowsIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 
@@ -191,16 +190,14 @@ export const UnsupportedBrowserView: React.FC<{
                 )}
             </Text>
 
-            <Flex gap="var(--cpd-space-4x)" className="mx_ErrorView_flexContainer mx_ErrorView_buttons">
-                <Button Icon={PopOutIcon} kind="secondary" size="md">
-                    {_t("incompatible_browser|learn_more")}
-                </Button>
-                {onAccept && (
+            {/* Leveragers: no "Learn more" button, it had no link or action. */}
+            {onAccept && (
+                <Flex gap="var(--cpd-space-4x)" className="mx_ErrorView_flexContainer mx_ErrorView_buttons">
                     <Button kind="primary" size="md" onClick={onAccept}>
                         {_t("incompatible_browser|continue")}
                     </Button>
-                )}
-            </Flex>
+                </Flex>
+            )}
         </ErrorView>
     );
 };
