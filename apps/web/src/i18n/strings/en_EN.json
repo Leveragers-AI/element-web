@@ -1684,6 +1684,7 @@
         "sort_by": "Sort by %(column)s",
         "source": "Source",
         "table": "Table",
+        "table_too_large": "Too large to show as a table, so it is shown as text. Download it to open it in a spreadsheet.",
         "too_large": "This file is larger than 5 MB, the preview limit. Download it to open it.",
         "tree": "Tree"
     },

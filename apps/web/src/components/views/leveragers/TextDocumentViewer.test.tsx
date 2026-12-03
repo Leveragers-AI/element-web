@@ -69,3 +69,36 @@ describe("TextDocumentViewer, HTML", () => {
         download.mockRestore();
     });
 });
+
+function textMedia(text: string, name: string): { name: string; size: number; blob: () => Promise<Blob> } {
+    const blob = new Blob([text]);
+    return { name, size: blob.size, blob: () => Promise.resolve(blob) };
+}
+
+describe("TextDocumentViewer, tables", () => {
+    it("opens a JSON on its tree, and says when its records are too many columns for a table", async () => {
+        const records = Array.from({ length: 300 }, (_, i) => ({ [`jour-${i}`]: i }));
+        render(<TextDocumentViewer media={textMedia(JSON.stringify(records), "serie.json")} />);
+
+        expect(await screen.findByRole("button", { name: "Tree", pressed: true })).toBeInTheDocument();
+        expect(screen.queryByText(/Too large to show as a table/)).toBeNull();
+
+        await userEvent.click(screen.getByRole("button", { name: "Table" }));
+        expect(await screen.findByText(/Too large to show as a table/)).toBeInTheDocument();
+        expect(document.querySelector("table")).toBeNull();
+    });
+
+    it("shows a CSV with one very wide row as text, with a notice", async () => {
+        render(<TextDocumentViewer media={textMedia("a,b\n1,2\n" + ",".repeat(5000) + "\n", "export.csv")} />);
+
+        expect(await screen.findByText(/Too large to show as a table/)).toBeInTheDocument();
+        expect(document.querySelector("table")).toBeNull();
+    });
+
+    it("shows an ordinary CSV as a table", async () => {
+        render(<TextDocumentViewer media={textMedia("ville;montant\nLyon;1 200\nNice;80\n", "chantiers.csv")} />);
+
+        expect(await screen.findByRole("columnheader", { name: /montant/ })).toBeInTheDocument();
+        expect(screen.getByText("2 rows, 2 columns")).toBeInTheDocument();
+    });
+});

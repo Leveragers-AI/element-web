@@ -11,13 +11,17 @@ import { describe, expect, it } from "vitest";
 
 import {
     compareCells,
+    csvTable,
     decodeText,
     highlightLanguage,
     HTML_PREVIEW_CSP,
     htmlHasScripts,
     htmlPreviewSource,
     isNumericColumn,
+    jsonRecordList,
     jsonTable,
+    MAX_TABLE_CELLS,
+    MAX_TABLE_COLUMNS,
     numericValue,
     parseCsv,
     textDocumentKind,
@@ -133,7 +137,7 @@ describe("textDocuments", () => {
                 ["2", "", "5000", '{"nom":"Léa"}'],
             ],
         });
-        expect(jsonTable([{ a: 1 }])?.path).toBe("");
+        expect(jsonTable([{ a: 1 }])).toMatchObject({ path: "" });
         expect(jsonTable({ a: [1, 2] })).toBeNull();
     });
 
@@ -209,6 +213,44 @@ describe("textDocuments", () => {
             ]) {
                 expect(htmlPreviewSource(html).blockedContent).toBe(true);
             }
+        });
+    });
+
+    describe("table caps", () => {
+        const title = (i: number): string => `Column ${i + 1}`;
+
+        it("reads a long, narrow CSV, past where a spread of its rows overflowed the stack", () => {
+            const table = csvTable("a,b\n" + "1,2\n".repeat(300_000), title);
+            expect(table).not.toBe("too_large");
+            expect((table as Exclude<typeof table, "too_large">).rows).toHaveLength(300_000);
+        });
+
+        it("gives up on a CSV too wide or too large once padded, instead of building it", () => {
+            expect(csvTable("a\n" + ",".repeat(MAX_TABLE_COLUMNS) + "\n", title)).toBe("too_large");
+            const header = Array.from({ length: MAX_TABLE_COLUMNS }, (_, i) => `c${i}`).join(",");
+            const rows = Math.ceil(MAX_TABLE_CELLS / MAX_TABLE_COLUMNS) + 1;
+            expect(csvTable(header + "\n" + "x\n".repeat(rows), title)).toBe("too_large");
+            expect(csvTable("a,b\n1\n", title)).toEqual({ columns: ["a", "b"], rows: [["1", ""]] });
+        });
+
+        it("gives up on records that each bring their own key, without comparing every key with every other", () => {
+            const records = Array.from({ length: 50_000 }, (_, i) => ({ [`2026-01-${i}`]: i }));
+            expect(jsonRecordList(records)?.records).toHaveLength(50_000);
+            expect(jsonTable(records)).toBe("too_large");
+            expect(jsonTable({ data: [{ a: 1 }, { b: 2 }] })).toEqual({
+                path: "data",
+                columns: ["a", "b"],
+                rows: [
+                    ["1", ""],
+                    ["", "2"],
+                ],
+            });
+        });
+
+        it("gives up on a list of records too long for its columns", () => {
+            const wide = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`k${i}`, i]));
+            const records = Array.from({ length: Math.ceil(MAX_TABLE_CELLS / 100) + 1 }, () => wide);
+            expect(jsonTable(records)).toBe("too_large");
         });
     });
 });

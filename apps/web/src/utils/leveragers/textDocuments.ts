@@ -258,11 +258,44 @@ function cellText(value: unknown): string {
     return typeof value === "string" ? value : JSON.stringify(value);
 }
 
+/** More columns than this is not a table anyone reads: the text is shown instead. */
+export const MAX_TABLE_COLUMNS = 200;
+/**
+ * Cells a table may hold, every row padded to the widest. A 5 MB file of short, full rows stays under it;
+ * a file with one very wide row, or records that each bring their own key, would otherwise ask for
+ * hundreds of millions of cells and take the tab down.
+ */
+export const MAX_TABLE_CELLS = 3_000_000;
+
+/** A table ready to show: the column titles, and rows exactly as wide. */
+export interface TableData {
+    columns: string[];
+    rows: string[][];
+}
+
+/** What a table builder gives: the table, or `"too_large"` when it would pass the caps. */
+export type TableResult = TableData | "too_large";
+
+/**
+ * A CSV or TSV file as a table: the first row gives the titles (`columnTitle` names an empty or missing
+ * one), and a row longer than the header keeps its extra cells, under a column of their own.
+ */
+export function csvTable(text: string, columnTitle: (index: number) => string): TableResult {
+    const [header = [], ...rows] = parseCsv(text);
+    // A loop, not Math.max(...rows): spreading a few hundred thousand rows overflows the stack.
+    let width = header.length;
+    for (const row of rows) if (row.length > width) width = row.length;
+    if (width > MAX_TABLE_COLUMNS || width * rows.length > MAX_TABLE_CELLS) return "too_large";
+
+    const columns = Array.from({ length: width }, (_, i) => header[i]?.trim() || columnTitle(i));
+    return { columns, rows: rows.map((row) => columns.map((_, i) => row[i] ?? "")) };
+}
+
 /**
  * The list of records worth showing as a table: the document itself if it is one, otherwise the
  * largest such list among its top-level fields. `null` when there is none.
  */
-export function jsonTable(value: unknown): JsonTable | null {
+export function jsonRecordList(value: unknown): { path: string; records: Record<string, unknown>[] } | null {
     const candidates: [string, unknown][] = [["", value]];
     if (isRecord(value)) candidates.push(...Object.entries(value));
 
@@ -271,12 +304,27 @@ export function jsonTable(value: unknown): JsonTable | null {
         if (!Array.isArray(candidate) || candidate.length === 0 || !candidate.every(isRecord)) continue;
         if (!best || candidate.length > best.records.length) best = { path, records: candidate };
     }
+    return best;
+}
+
+/**
+ * The records of {@link jsonRecordList} as a table, one column per key in order of appearance; `null`
+ * when the document has no list of records, `"too_large"` past the caps.
+ */
+export function jsonTable(value: unknown): JsonTable | "too_large" | null {
+    const best = jsonRecordList(value);
     if (!best) return null;
 
-    const columns: string[] = [];
+    const keys = new Set<string>();
     for (const record of best.records) {
-        for (const key of Object.keys(record)) if (!columns.includes(key)) columns.push(key);
+        for (const key of Object.keys(record)) {
+            keys.add(key);
+            if (keys.size > MAX_TABLE_COLUMNS) return "too_large";
+        }
     }
+    const columns = [...keys];
+    if (columns.length * best.records.length > MAX_TABLE_CELLS) return "too_large";
+
     return {
         path: best.path,
         columns,

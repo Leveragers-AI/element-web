@@ -17,13 +17,15 @@ import { _t } from "../../../languageHandler";
 import { FileDownloader } from "../../../utils/FileDownloader";
 import {
     compareCells,
+    csvTable,
     decodeText,
     highlightLanguage,
     htmlHasScripts,
-    isNumericColumn,
-    jsonTable,
-    parseCsv,
     htmlPreviewSource,
+    isNumericColumn,
+    jsonRecordList,
+    jsonTable,
+    type TableResult,
     textDocumentKind,
     type TextDocumentKind,
 } from "../../../utils/leveragers/textDocuments";
@@ -108,36 +110,32 @@ export function TextDocumentViewer({ media }: { media: DocumentMedia }): JSX.Ele
         };
     }, [media]);
 
-    const table = useMemo(() => {
-        if (!loaded) return null;
-        if (loaded.kind === "csv") {
-            const [header = [], ...rows] = parseCsv(loaded.text);
-            // A row longer than the header keeps its extra cells, under a column of their own.
-            const width = Math.max(header.length, ...rows.map((row) => row.length));
-            const columns = Array.from(
-                { length: width },
-                (_, i) => header[i]?.trim() || _t("leveragers_document_viewer|column_n", { n: i + 1 }),
-            );
-            return { columns, rows: rows.map((row) => columns.map((_, i) => row[i] ?? "")) };
-        }
-        if (loaded.json) return jsonTable(loaded.json.value);
-        return null;
-    }, [loaded]);
+    // Whether a JSON document has a list of records, so a Table view to offer; the table itself is only
+    // built when that view is chosen (a JSON opens on its tree).
+    const hasJsonTable = useMemo(() => (loaded?.json ? jsonRecordList(loaded.json.value) !== null : false), [loaded]);
 
     const views = useMemo<View[]>(() => {
         if (!loaded || loaded.problem || loaded.text.trim() === "") return [];
         switch (loaded.kind) {
             case "json":
-                return loaded.json ? (table ? ["tree", "table", "raw"] : ["tree", "raw"]) : ["raw"];
+                return loaded.json ? (hasJsonTable ? ["tree", "table", "raw"] : ["tree", "raw"]) : ["raw"];
             case "csv":
-                return table && table.columns.length ? ["table", "raw"] : ["raw"];
+                return ["table", "raw"];
             case "html":
                 return ["preview", "code"];
             default:
                 return ["code"];
         }
-    }, [loaded, table]);
+    }, [loaded, hasJsonTable]);
     const current = view && views.includes(view) ? view : views[0];
+
+    const table = useMemo<TableResult | null>(() => {
+        if (!loaded || current !== "table") return null;
+        if (loaded.kind === "csv") {
+            return csvTable(loaded.text, (i) => _t("leveragers_document_viewer|column_n", { n: i + 1 }));
+        }
+        return loaded.json ? jsonTable(loaded.json.value) : null;
+    }, [loaded, current]);
 
     let body: JSX.Element | null = null;
     if (loaded?.problem || loaded?.text.trim() === "") {
@@ -160,7 +158,17 @@ export function TextDocumentViewer({ media }: { media: DocumentMedia }): JSX.Ele
                 );
                 break;
             case "table":
-                body = <DataTable key={loaded.text.length} columns={table!.columns} rows={table!.rows} />;
+                body =
+                    table === "too_large" ? (
+                        <div className="mx_LeveragersTextViewer_scroll">
+                            <p className="mx_LeveragersTextViewer_notice">
+                                {_t("leveragers_document_viewer|table_too_large")}
+                            </p>
+                            <CodeView text={loaded.text} />
+                        </div>
+                    ) : table ? (
+                        <DataTable key={loaded.text.length} columns={table.columns} rows={table.rows} />
+                    ) : null;
                 break;
             case "preview":
                 body = (

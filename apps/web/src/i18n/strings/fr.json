@@ -1686,6 +1686,7 @@
         "sort_by": "Trier par %(column)s",
         "source": "Source",
         "table": "Tableau",
+        "table_too_large": "Trop grand pour s’afficher en tableau : il est affiché en texte. Téléchargez-le pour l’ouvrir dans un tableur.",
         "too_large": "Ce fichier dépasse 5 Mo, la limite de l'aperçu. Téléchargez-le pour l'ouvrir.",
         "tree": "Arbre"
     },
