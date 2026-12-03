@@ -5,11 +5,14 @@
 <!--
   Leveragers (fix/ecran-connexion-identique) : copie de la page de connexion « e-mail d'abord » servie par
   chat.leveragers.com (dépôt openclaw-monitor, services/chat-server/sso-choice/login-email.html, telle que servie
-  le 30/11/2026 avec CONNEXION_MOT_DE_PASSE=1). Balisage et CSS inchangés ; seules différences :
+  le 30/11/2026 avec CONNEXION_MOT_DE_PASSE=1, textes repris le 03/12/2026 après le commit 15a0d19 du 02/12 qui
+  retire « Element » des pages de connexion). Balisage et CSS inchangés ; seules différences :
   - fonts.css du serveur est recopié tel quel dans le premier <style> ; signInScreen.ts remplace ses adresses
     /_leveragers/assets/fonts/… par les polices du build (res/fonts/Leveragers/chat/), aucune requête au serveur ;
   - le champ est dans l'état où le script du serveur le met (type="text", autocomplete="username") ;
-  - ni script (signInScreen.ts branche le formulaire), ni champs de mot de passe, ni <noscript>.
+  - ni script (signInScreen.ts branche le formulaire), ni champs de mot de passe, ni <noscript> ;
+  - du 02/12, ni l'œil du mot de passe (sa CSS .secret / .reveal comprise : rien ici n'a de mot de passe), ni le bouton
+    « Recommencer » (il remplace l'impasse d'une demande de connexion expirée, qui n'existe pas dans l'app).
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
@@ -315,7 +318,7 @@
     </div>
     <div>
       <h1>Parlez à vos agents en toute confiance</h1>
-      <p class="pitch">Vos agents vous répondent dans Element, sur ordinateur et mobile. Pendant qu'ils travaillent, l'équipe Leveragers veille sur votre sécurité.</p>
+      <p class="pitch">Vos agents vous répondent sur ordinateur et sur mobile. Pendant qu'ils travaillent, l'équipe Leveragers veille sur votre sécurité.</p>
     </div>
     <ul>
       <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 L19 6 V13 C19 16.5 16 19.5 12 21 C8 19.5 5 16.5 5 13 V6 Z"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg>Messages chiffrés de bout en bout</li>
@@ -338,7 +341,7 @@
       <form id="login" novalidate>
         <div>
           <h2 id="title">Connexion</h2>
-          <p class="lead" id="lead">Accédez à vos agents dans Element.</p>
+          <p class="lead" id="lead">Accédez à vos agents.</p>
         </div>
         <label class="ask">
           <span id="email-label">E-mail</span>
