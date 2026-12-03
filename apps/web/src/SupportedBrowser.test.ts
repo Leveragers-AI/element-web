@@ -106,7 +106,10 @@ describe("SupportedBrowser", () => {
     it.each([
         // Safari 16 on an iPad in mobile-site mode
         "Mozilla/5.0 (iPad; CPU OS 16_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1",
-    ])("should warn for outdated browsers on tablets", testUserAgentFactory("Browser unsupported, unsupported user agent"));
+    ])(
+        "should warn for outdated browsers on tablets",
+        testUserAgentFactory("Browser unsupported, unsupported user agent"),
+    );
 
     it.each([
         // Element Nightly on macOS
