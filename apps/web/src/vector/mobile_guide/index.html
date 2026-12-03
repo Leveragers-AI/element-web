@@ -1,28 +1,28 @@
 <!doctype html>
 <!--
-    Please note: This page is similar to the one at mobile.element.io so any changes made here can potentially
-    be applied to that site as well. They still share the mobile-apps.ts file for updating the app metadata.
+    Leveragers: the page the web app sends phones to (vector/index.ts, vector/leveragers/mobileRedirect.ts), with
+    the install links of the Agents apps read from their update file (agentsApps.ts). Element's page layout and
+    CSS are kept; only the branding, the texts and the links are ours. French by default, English by index.ts.
 -->
-<html lang="en">
+<html lang="fr">
     <head>
-        <title>Element Mobile Guide</title>
+        <title>Agents by Leveragers</title>
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <meta name="apple-itunes-app" content="app-id=id1631335820" />
     </head>
 
     <body>
-        <div class="mx_HomePage_errorContainer">
-            <!-- populated by JS if needed -->
-        </div>
-
         <div class="mx_HomePage_container">
             <header>
                 <div class="mx_HomePage_header">
-                    <div>
-                        <img src="./assets/element-logo.svg" alt="Element Logo" width="148px" height="32px" />
+                    <div class="mx_Lockup">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width="40" height="40" fill="none" aria-hidden="true"><path d="M25.4887 0H2.51132C1.12436 0 0 1.12436 0 2.51132V25.4887C0 26.8756 1.12436 28 2.51132 28H25.4887C26.8756 28 28 26.8756 28 25.4887V2.51132C28 1.12436 26.8756 0 25.4887 0Z" fill="#2CF8E5"/><path d="M10.6581 5.47342C11.1541 4.97743 12.0029 5.32902 12.0029 6.03093V20.4271C12.0029 21.1692 12.9333 21.4994 13.4017 20.9243L19.7955 13.0689C20.2639 12.4938 21.1943 12.8253 21.1943 13.5662V21.9866C21.1943 22.4223 20.8415 22.7752 20.4058 22.7752H7.35569C6.91998 22.7752 6.56714 22.4223 6.56714 21.9866V10.7849C6.56714 10.6041 6.62992 10.4283 6.74419 10.2876L10.6581 5.47342Z" fill="#0A082B"/><path d="M19.2042 9.68116C20.4345 9.68116 21.4318 8.68386 21.4318 7.45362C21.4318 6.22338 20.4345 5.22607 19.2042 5.22607C17.974 5.22607 16.9767 6.22338 16.9767 7.45362C16.9767 8.68386 17.974 9.68116 19.2042 9.68116Z" fill="#0A082B"/></svg>
+                        <div>
+                            <b>Agents</b>
+                            <span>by Leveragers</span>
+                        </div>
                     </div>
                     <div>
-                        <p id="header_title">Join Element.</p>
+                        <p id="header_title" data-t="header">Rejoignez vos agents.</p>
                     </div>
                 </div>
                 <hr />
@@ -31,8 +31,10 @@
             <main>
                 <div class="mx_HomePage_col mx_Spacer">
                     <p>
-                        The <a id="back_to_element_button" href="#" class="mx_DesktopLink">desktop site</a> does
-                        <b>not</b> work on mobile, please download the app.
+                        <span data-t="intro1">Le </span
+                        ><a id="back_to_web_button" href="../" class="mx_DesktopLink" data-t="intro_link">site web</a
+                        ><span data-t="intro2"> ne fonctionne </span><b data-t="intro3">pas</b
+                        ><span data-t="intro4"> sur téléphone : installez l'app.</span>
                     </p>
                 </div>
                 <div class="mx_HomePage_col mx_Spacer">
@@ -41,57 +43,20 @@
                             <span>1</span>
                         </div>
                         <div>
-                            <h1 id="step1_heading">Download Element</h1>
-                            <div class="mx_StoreLinks">
-                                <a
-                                    href="https://apps.apple.com/app/element-x-secure-chat-call/id1631335820"
-                                    target="_blank"
-                                    class="mx_StoreBadge"
-                                    id="app_store_link"
-                                >
-                                    <img
-                                        src="./assets/app-store-badge.svg"
-                                        alt="Download on the App Store."
-                                        width="120px"
-                                        height="40px"
-                                    />
-                                </a>
-                                <a
-                                    href="https://play.google.com/store/apps/details?id=io.element.android.x"
-                                    target="_blank"
-                                    class="mx_StoreBadge"
-                                    id="play_store_link"
-                                >
-                                    <img
-                                        src="./assets/google-play-badge.svg"
-                                        alt="Get it on Google Play."
-                                        width="135px"
-                                        height="40px"
-                                    />
-                                </a>
-                            </div>
-                            <p id="f_droid_section">
-                                Also available on
-                                <a
-                                    href="https://f-droid.org/packages/io.element.android.x"
-                                    target="_blank"
-                                    class="mx_ClearDecoration"
-                                    id="f_droid_link"
-                                    >F-Droid</a
-                                >
-                            </p>
+                            <h1 id="step1_heading" data-t="step1">Installez l'app Agents</h1>
+                            <!-- Filled by index.ts from the apps' update file: a button, or « bientôt disponible ». -->
+                            <div class="mx_StoreLinks" id="store_links"></div>
                         </div>
                     </div>
                 </div>
-                <div id="step2_container" class="mx_HomePage_col mx_Spacer" style="display: none">
+                <div id="step2_container" class="mx_HomePage_col mx_Spacer">
                     <div class="mx_HomePage_row">
                         <div class="mx_HomePage_step_number">
                             <span>2</span>
                         </div>
                         <div>
-                            <h1>Come back here to sign in</h1>
-                            <p id="step2_description">This will set up your app</p>
-                            <a class="mx_Button" id="deep_link_button" href="#">Sign in</a>
+                            <h1 data-t="step2">Connectez-vous dans l'app</h1>
+                            <p id="step2_description" data-t="step2_body">Avec votre adresse e-mail professionnelle.</p>
                         </div>
                     </div>
                 </div>

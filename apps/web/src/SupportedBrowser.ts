@@ -15,6 +15,7 @@ import ToastStore from "./stores/ToastStore";
 import { GenericToast } from "@element-hq/web-shared-components";
 import { _t } from "./languageHandler";
 import SdkConfig from "./SdkConfig";
+import { isPhone } from "./vector/leveragers/mobileRedirect";
 
 export const LOCAL_STORAGE_KEY = "mx_accepts_unsupported_browser";
 const TOAST_KEY = "unsupportedbrowser";
@@ -33,8 +34,12 @@ function onDismissClick(): void {
 }
 
 function getBrowserNameVersion(browser: string): [name: string, version: number] {
-    const [browserName, browserVersion] = browser.split(" ");
-    const browserNameLc = browserName.toLowerCase();
+    // Leveragers: a name can have several words ("Mobile Safari 18.1", Safari on an iPad in mobile-site
+    // mode): the version is the last word, and a browser's mobile edition has the browser's minimum version.
+    const lastSpace = browser.lastIndexOf(" ");
+    const browserName = lastSpace === -1 ? browser : browser.slice(0, lastSpace);
+    const browserVersion = lastSpace === -1 ? "" : browser.slice(lastSpace + 1);
+    const browserNameLc = browserName.toLowerCase().replace(/^mobile /, "");
     return [browserNameLc, parseInt(browserVersion, 10)];
 }
 
@@ -46,14 +51,20 @@ function calculateBrowserSupport(): boolean {
         return false;
     }
 
-    if (!SUPPORTED_DEVICE_TYPES.includes(details.deviceType)) {
-        logger.warn("Browser unsupported, unsupported device type", details.deviceType);
+    // Leveragers: tablets open the web app (vector/leveragers/mobileRedirect.ts), so only a phone is the
+    // "mobile" device left unsupported; an Android tablet (which the parser counts as mobile) is checked
+    // like a computer's browser.
+    const deviceType =
+        details.deviceType === DeviceType.Mobile && !isPhone(navigator.userAgent) ? DeviceType.Web : details.deviceType;
+
+    if (!SUPPORTED_DEVICE_TYPES.includes(deviceType)) {
+        logger.warn("Browser unsupported, unsupported device type", deviceType);
         return false;
     }
 
     // We don't care about the browser version for desktop devices
     // We ship our own browser (electron) for desktop devices
-    if (details.deviceType === DeviceType.Desktop) {
+    if (deviceType === DeviceType.Desktop) {
         return true;
     }
 
