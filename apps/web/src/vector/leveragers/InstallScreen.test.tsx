@@ -80,6 +80,16 @@ describe("InstallScreen other screens", () => {
         const { container } = render(<InstallScreen initialCase="safari" os="mac" onContinue={vi.fn()} />);
         expect(container.querySelector(".s-safari")).not.toBeNull();
     });
+
+    it("shows the iPad steps and their animation, with a way to stay in the browser", () => {
+        const onContinue = vi.fn();
+        const { container } = render(<InstallScreen initialCase="ipad" os="mac" onContinue={onContinue} />);
+        expect(container.querySelector(".s-ipad")).not.toBeNull();
+        expect(container.querySelectorAll(".lvgI-steps li")).toHaveLength(3);
+        expect(container.querySelector(".lvgI-steps .lvgI-share")).not.toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "Continue in the browser" }));
+        expect(onContinue).toHaveBeenCalled();
+    });
 });
 
 describe("renderInstallScreen", () => {

@@ -38,11 +38,18 @@ const IPHONE =
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
 const ANDROID_CHROME =
     "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36";
+const ANDROID_TABLET =
+    "Mozilla/5.0 (Linux; Android 15; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
+const IPAD_MOBILE_SITE =
+    "Mozilla/5.0 (iPad; CPU OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
+const CHROME_IPAD =
+    "Mozilla/5.0 (iPad; CPU OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/141.0.7390.41 Mobile/15E148 Safari/604.1";
 
 function env(overrides: Partial<InstallEnvironment>): InstallEnvironment {
     return {
         userAgent: CHROME_MAC,
         maxTouchPoints: 0,
+        screenShortSide: 1024,
         isElectron: false,
         isStandalone: false,
         isDismissed: false,
@@ -76,13 +83,33 @@ describe("decideInstallCase", () => {
     });
 
     it.each([
+        ["Safari, desktop site (looks like a touch Mac)", { userAgent: SAFARI_MAC, maxTouchPoints: 5 }],
+        ["Safari, mobile site", { userAgent: IPAD_MOBILE_SITE, maxTouchPoints: 5 }],
+        ["Chrome", { userAgent: CHROME_IPAD, maxTouchPoints: 5 }],
+    ])("shows the Home Screen steps on an iPad (%s)", (_label, overrides) => {
+        expect(decideInstallCase(env({ hasInstallPrompt: false, isInstalled: null, ...overrides }))).toBe("ipad");
+    });
+
+    it.each([
         ["inside the installed app", { isStandalone: true }],
         ["in the desktop app", { isElectron: true }],
         ["after « continue in the browser »", { isDismissed: true }],
         ["when coming back from a login or an invite link", { hasUrlParams: true }],
         ["on an iPhone", { userAgent: IPHONE, hasInstallPrompt: false }],
         ["on Android", { userAgent: ANDROID_CHROME }],
-        ["on an iPad that looks like a Mac", { userAgent: SAFARI_MAC, maxTouchPoints: 5, hasInstallPrompt: false }],
+        ["on an Android tablet", { userAgent: ANDROID_TABLET }],
+        [
+            "on an iPad opened from its Home Screen",
+            { userAgent: IPAD_MOBILE_SITE, maxTouchPoints: 5, isStandalone: true },
+        ],
+        [
+            "on an iPad after « continue in the browser »",
+            { userAgent: SAFARI_MAC, maxTouchPoints: 5, isDismissed: true },
+        ],
+        [
+            "on an iPhone asking for the desktop site (looks like a touch Mac, but phone-sized)",
+            { userAgent: SAFARI_MAC, maxTouchPoints: 5, screenShortSide: 430, hasInstallPrompt: false },
+        ],
         ["on Linux", { userAgent: CHROME_LINUX }],
         ["on ChromeOS", { userAgent: CHROMEOS }],
         ["on Safari 16, which has no « Add to Dock »", { userAgent: SAFARI_16_MAC, hasInstallPrompt: false }],

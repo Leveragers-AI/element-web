@@ -28,6 +28,28 @@ export const OPEN_APP_URL = "web+leveragers:open";
 
 const kbd = (sub: string): JSX.Element => <kbd>{sub}</kbd>;
 
+/** Icône « Partager » d'iPadOS (carré et flèche vers le haut), la même dans Safari et Chrome. */
+function ShareGlyph({ size = 14 }: { size?: number }): JSX.Element {
+    return (
+        <svg
+            className="lvgI-share"
+            width={size}
+            height={size}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+        >
+            <path d="M12 3v12" />
+            <path d="M8 7l4-4 4 4" />
+            <path d="M7 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1" />
+        </svg>
+    );
+}
+
 function Icon({ name, size = 16 }: { name: "shield" | "lock" | "check"; size?: number }): JSX.Element {
     const paths: Record<typeof name, JSX.Element> = {
         shield: (
@@ -141,7 +163,7 @@ function AppWindow({
     );
 }
 
-type Scene = "mac" | "win" | "safari" | "intro-mac" | "intro-win";
+type Scene = "mac" | "win" | "safari" | "ipad" | "intro-mac" | "intro-win";
 
 /** Illustration : mockup du bureau avec l'app dans le Dock (intro) ou animation du geste à faire. Décorative. */
 function Stage({ scene }: { scene: Scene }): JSX.Element {
@@ -239,6 +261,51 @@ function Stage({ scene }: { scene: Scene }): JSX.Element {
                     <div>✕ {_t("leveragers_install|demo|close_window")}</div>
                 </div>
                 <div className="badge">✓ {_t("leveragers_install|demo|stays_in_taskbar")}</div>
+            </>
+        );
+    } else if (scene === "ipad") {
+        content = (
+            <>
+                <div className="ipad">
+                    <div className="ibar">
+                        <span className="url">{window.location.host}</span>
+                        <span className="share">
+                            <ShareGlyph size={13} />
+                        </span>
+                    </div>
+                    <div className="ipage">
+                        <u />
+                        <u className="me" />
+                        <u />
+                    </div>
+                    <div className="home">
+                        <span />
+                        <span />
+                        <span />
+                        <span />
+                        <span />
+                        <span className="me">
+                            <img src={ICON} alt="" />
+                            <b>Agents</b>
+                        </span>
+                    </div>
+                </div>
+                <div className="sheet">
+                    <div>{_t("leveragers_install|demo|copy")}</div>
+                    <div className="add">
+                        {_t("leveragers_install|demo|add_to_home")} <span>＋</span>
+                    </div>
+                    <div>{_t("leveragers_install|demo|add_bookmark")}</div>
+                </div>
+                <div className="sdialog">
+                    <img src={ICON} alt="" />
+                    <div>{_t("leveragers_install|demo|add_to_home_title")}</div>
+                    <div className="bt">
+                        <span>{_t("leveragers_install|demo|cancel")}</span>
+                        <span className="go">{_t("leveragers_install|demo|add")}</span>
+                    </div>
+                </div>
+                <div className="badge">✓ {_t("leveragers_install|demo|on_home")}</div>
             </>
         );
     } else {
@@ -358,7 +425,11 @@ export function InstallScreen({ initialCase, os, onContinue }: Props): JSX.Eleme
     // À droite, sous les consignes : avant installation le mockup du bureau avec l'app dans le Dock,
     // après installation l'animation du geste pour l'y garder. Safari : l'animation de ses 2 étapes.
     const scene: Scene =
-        screen === "success" || screen === "installed" ? os : screen === "safari" ? "safari" : `intro-${os}`;
+        screen === "success" || screen === "installed"
+            ? os
+            : screen === "safari" || screen === "ipad"
+              ? screen
+              : `intro-${os}`;
 
     const continueLink = (label: string, onClick: () => void): JSX.Element => (
         <p className="lvgI-more">
@@ -455,6 +526,39 @@ export function InstallScreen({ initialCase, os, onContinue }: Props): JSX.Eleme
                 {continueLink(_t("leveragers_install|continue_browser"), dismiss)}
             </>
         );
+    } else if (screen === "ipad") {
+        const share = <ShareGlyph />;
+        main = (
+            <>
+                <h1 id="lvgI-title">{_t("leveragers_install|ipad_title")}</h1>
+                <p className="lvgI-lead">{_t("leveragers_install|ipad_lead")}</p>
+                <ol className="lvgI-steps">
+                    <li>
+                        <span className="lvgI-n">1</span>
+                        <div>
+                            <strong>{_t("leveragers_install|ipad_step1_title")}</strong>
+                            <span className="lvgI-d">{_t("leveragers_install|ipad_step1_body", { share })}</span>
+                        </div>
+                    </li>
+                    <li>
+                        <span className="lvgI-n">2</span>
+                        <div>
+                            <strong>{_t("leveragers_install|ipad_step2_title")}</strong>
+                            <span className="lvgI-d">{_t("leveragers_install|ipad_step2_body", {}, { kbd })}</span>
+                        </div>
+                    </li>
+                    <li>
+                        <span className="lvgI-n">3</span>
+                        <div>
+                            <strong>{_t("leveragers_install|ipad_step3_title")}</strong>
+                            <span className="lvgI-d">{_t("leveragers_install|ipad_step3_body")}</span>
+                        </div>
+                    </li>
+                </ol>
+                <p className="lvgI-note">{_t("leveragers_install|ipad_requirement")}</p>
+                {continueLink(_t("leveragers_install|continue_browser"), dismiss)}
+            </>
+        );
     } else {
         main = (
             <>
@@ -482,7 +586,11 @@ export function InstallScreen({ initialCase, os, onContinue }: Props): JSX.Eleme
                 </div>
                 <div className="lvgI-pitch">
                     <h2>{_t("leveragers_install|hero_title")}</h2>
-                    <p>{_t("leveragers_install|brand_pitch")}</p>
+                    <p>
+                        {screen === "ipad"
+                            ? _t("leveragers_install|brand_pitch_ipad")
+                            : _t("leveragers_install|brand_pitch")}
+                    </p>
                 </div>
                 <ul>
                     <li>
