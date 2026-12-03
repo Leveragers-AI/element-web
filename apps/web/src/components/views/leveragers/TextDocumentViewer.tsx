@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type JSX, useDeferredValue, useEffect, useMemo, useState } from "react";
+import React, { type JSX, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { logger } from "matrix-js-sdk/src/logger";
 import { DocumentViewerView, type DocumentViewerStatus } from "@element-hq/web-shared-components";
 import { Button } from "@vector-im/compound-web";
@@ -20,11 +20,13 @@ import {
     csvTable,
     decodeText,
     highlightLanguage,
+    htmlFitLayout,
     htmlHasScripts,
     htmlPreviewSource,
     isNumericColumn,
     jsonRecordList,
     jsonTable,
+    neededHtmlWidth,
     type TableResult,
     textDocumentKind,
     type TextDocumentKind,
@@ -61,11 +63,16 @@ export function TextDocumentViewer({ media }: { media: DocumentMedia }): JSX.Ele
     const [status, setStatus] = useState<DocumentViewerStatus>("loading");
     const [loaded, setLoaded] = useState<Loaded | null>(null);
     const [view, setView] = useState<View | null>(null);
+    /** HTML preview: shrink a page wider than the panel to its width (the default), or show its real size. */
+    const [fit, setFit] = useState(true);
+    const [htmlFit, setHtmlFit] = useState<HtmlFit | null>(null);
 
     useEffect(() => {
         setStatus("loading");
         setLoaded(null);
         setView(null);
+        setFit(true);
+        setHtmlFit(null);
         let disposed = false;
 
         const show = (value: Loaded): void => {
@@ -175,6 +182,8 @@ export function TextDocumentViewer({ media }: { media: DocumentMedia }): JSX.Ele
                     <HtmlPreview
                         html={loaded.text}
                         title={media.name ?? ""}
+                        fit={fit}
+                        onFit={setHtmlFit}
                         onDownload={() =>
                             void media
                                 .blob()
@@ -206,13 +215,34 @@ export function TextDocumentViewer({ media }: { media: DocumentMedia }): JSX.Ele
         }
     }
 
-    const toolbar =
+    const viewToggle =
         views.length > 1 ? (
             <ViewToggle
                 options={views.map((option) => ({ value: option, label: viewLabel(option) }))}
                 value={current}
                 onChange={(value) => setView(value as View)}
             />
+        ) : null;
+    // Only offered when fitting the page changes something visible: otherwise both sizes are the same.
+    const fitPercent = htmlFit?.overflow ? Math.round(htmlFit.scale * 100) : 100;
+    const zoomToggle =
+        current === "preview" && fitPercent < 100 ? (
+            <ViewToggle
+                label={_t("leveragers_document_viewer|zoom")}
+                options={[
+                    { value: "fit", label: _t("leveragers_document_viewer|fit_percent", { percent: fitPercent }) },
+                    { value: "actual", label: _t("leveragers_document_viewer|actual_size") },
+                ]}
+                value={fit ? "fit" : "actual"}
+                onChange={(value) => setFit(value === "fit")}
+            />
+        ) : null;
+    const toolbar =
+        viewToggle || zoomToggle ? (
+            <>
+                {viewToggle}
+                {zoomToggle}
+            </>
         ) : undefined;
 
     return (
@@ -242,13 +272,16 @@ export function ViewToggle({
     options,
     value,
     onChange,
+    label,
 }: {
     options: { value: string; label: string }[];
     value: string;
     onChange: (value: string) => void;
+    /** Names the group when the toolbar holds more than one. */
+    label?: string;
 }): JSX.Element {
     return (
-        <div className="mx_LeveragersMarkdownViewer_toolbar" role="group">
+        <div className="mx_LeveragersMarkdownViewer_toolbar" role="group" aria-label={label}>
             {options.map((option) => (
                 <button
                     key={option.value}
@@ -485,24 +518,84 @@ function DataTable({ columns, rows }: { columns: string[]; rows: string[][] }): 
 export const HTML_PREVIEW_SANDBOX = "allow-popups";
 
 /**
+ * A frame that only measures the page, never shown nor reachable: same `srcdoc`, so the same policy (no
+ * network) and no scripts, but the same origin as the app, so the app can read how wide the page lays
+ * itself out. The shown frame keeps `HTML_PREVIEW_SANDBOX`, which the app cannot read.
+ */
+export const HTML_MEASURE_SANDBOX = "allow-same-origin";
+
+/** How the page fits its panel: is it wider, and how much fitting shrinks it (1: not at all). */
+export interface HtmlFit {
+    overflow: boolean;
+    scale: number;
+}
+
+/**
  * An HTML document, never with its scripts: received files are untrusted, and running their code in the
  * app could not be kept off the network (review of 03/12). Without code, it is shown in a sandboxed frame
  * that fetches nothing (`htmlPreviewSource`); when the document asks for content from the internet, a
  * line above it says why it may look incomplete. With code, it could only show half-drawn, which would
  * mislead: a message replaces it. Both offer the file, to open outside the app (opening it in a tab from
  * here would give it the app's origin, and the session with it).
+ *
+ * A page wider than the panel (a dashboard built for 1440 px) is laid out at the width it needs and
+ * shrunk to the panel (`fit`), so it shows whole without scrolling sideways; its width is read from a
+ * second, hidden frame (`HTML_MEASURE_SANDBOX`).
  */
 function HtmlPreview({
     html,
     title,
+    fit,
+    onFit,
     onDownload,
 }: {
     html: string;
     title: string;
+    fit: boolean;
+    onFit: (fit: HtmlFit | null) => void;
     onDownload: () => void;
 }): JSX.Element {
     const scripts = useMemo(() => htmlHasScripts(html), [html]);
     const preview = useMemo(() => (scripts ? null : htmlPreviewSource(html)), [html, scripts]);
+    const stageRef = useRef<HTMLDivElement>(null);
+    const measureRef = useRef<HTMLIFrameElement>(null);
+    const [panel, setPanel] = useState({ width: 0, height: 0 });
+    const [needed, setNeeded] = useState(0);
+
+    const measure = useCallback((): void => {
+        const stage = stageRef.current;
+        const frame = measureRef.current;
+        if (!stage) return;
+        setPanel((current) =>
+            current.width === stage.clientWidth && current.height === stage.clientHeight
+                ? current
+                : { width: stage.clientWidth, height: stage.clientHeight },
+        );
+        const page = frame?.contentDocument?.documentElement;
+        if (!frame || !page) return;
+        const content = Math.max(page.scrollWidth, frame.contentDocument?.body?.scrollWidth ?? 0);
+        setNeeded(neededHtmlWidth(content, page.clientWidth, frame.clientWidth));
+    }, []);
+
+    useEffect(() => {
+        setNeeded(0);
+        onFit(null);
+    }, [html, onFit]);
+
+    // The panel changes width with the handle, full screen or the window: the page is measured again.
+    useEffect(() => {
+        const stage = stageRef.current;
+        if (!stage || typeof ResizeObserver === "undefined") return;
+        const observer = new ResizeObserver(() => measure());
+        observer.observe(stage);
+        return () => observer.disconnect();
+    }, [measure, preview]);
+
+    const layout = htmlFitLayout(needed, panel.width, panel.height, fit);
+    const fitted = htmlFitLayout(needed, panel.width, panel.height, true);
+    useEffect(() => {
+        if (preview) onFit({ overflow: fitted.overflow, scale: fitted.scale });
+    }, [preview, fitted.overflow, fitted.scale, onFit]);
 
     const download = (
         <Button kind="secondary" size="md" Icon={DownloadIcon} onClick={onDownload}>
@@ -529,13 +622,38 @@ function HtmlPreview({
                     {download}
                 </div>
             )}
-            <iframe
-                className="mx_LeveragersTextViewer_html"
-                title={title}
-                sandbox={HTML_PREVIEW_SANDBOX}
-                referrerPolicy="no-referrer"
-                srcDoc={preview.srcdoc}
-            />
+            <div className="mx_LeveragersTextViewer_htmlStage" ref={stageRef}>
+                <iframe
+                    className="mx_LeveragersTextViewer_html"
+                    title={title}
+                    sandbox={HTML_PREVIEW_SANDBOX}
+                    referrerPolicy="no-referrer"
+                    srcDoc={preview.srcdoc}
+                    style={
+                        layout.scale === 1
+                            ? undefined
+                            : {
+                                  width: `${layout.width}px`,
+                                  height: `${layout.height}px`,
+                                  transform: `scale(${layout.scale})`,
+                                  transformOrigin: "0 0",
+                              }
+                    }
+                />
+                <iframe
+                    ref={measureRef}
+                    className="mx_LeveragersTextViewer_htmlMeasure"
+                    // Never announced (aria-hidden, inert); only there for the linter and devtools.
+                    title="measure"
+                    sandbox={HTML_MEASURE_SANDBOX}
+                    referrerPolicy="no-referrer"
+                    srcDoc={preview.srcdoc}
+                    onLoad={measure}
+                    aria-hidden
+                    tabIndex={-1}
+                    inert
+                />
+            </div>
         </div>
     );
 }

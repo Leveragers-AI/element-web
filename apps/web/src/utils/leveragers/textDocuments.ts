@@ -444,3 +444,38 @@ export function htmlPreviewSource(html: string): HtmlPreviewSource {
 
     return { srcdoc: doctypeOf(doc) + doc.documentElement.outerHTML, blockedContent };
 }
+
+/** The widest an HTML page is laid out to fit it: a page whose content grows with its window stops here. */
+export const MAX_HTML_WIDTH = 4096;
+
+/**
+ * The width an HTML page needs, from the width its content takes (`content`) and the width it was given
+ * (`client`) in a frame `frameWidth` wide; 0 when it fits. The frame's scrollbar is counted in, so the
+ * page is not squeezed by it once laid out that wide.
+ */
+export function neededHtmlWidth(content: number, client: number, frameWidth: number): number {
+    if (!(content > client + 1)) return 0;
+    const scrollbar = Math.max(0, frameWidth - client);
+    return Math.min(MAX_HTML_WIDTH, Math.ceil(content + scrollbar));
+}
+
+/** How the preview frame sits in its panel. `width` and `height` `null`: the panel's own. */
+export interface HtmlFitLayout {
+    width: number | null;
+    height: number | null;
+    /** 1: real size. */
+    scale: number;
+    /** The page is wider than the panel, fitted or not. */
+    overflow: boolean;
+}
+
+/**
+ * Fitted, a page wider than its panel is laid out at the width it needs (`needed`), then shrunk to the
+ * panel's width and made as tall as the panel once shrunk; otherwise it fills the panel at real size.
+ */
+export function htmlFitLayout(needed: number, panelWidth: number, panelHeight: number, fit: boolean): HtmlFitLayout {
+    const overflow = panelWidth > 0 && needed > panelWidth;
+    if (!fit || !overflow) return { width: null, height: null, scale: 1, overflow };
+    const scale = panelWidth / needed;
+    return { width: needed, height: Math.ceil(panelHeight / scale), scale, overflow };
+}

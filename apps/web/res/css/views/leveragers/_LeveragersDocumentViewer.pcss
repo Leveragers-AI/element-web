@@ -451,13 +451,35 @@ Please see LICENSE files in the repository root for full details.
     height: 100%;
 }
 
-.mx_LeveragersTextViewer_html {
-    display: block;
+/* The preview fills its stage; a page wider than the panel is laid out wider and shrunk (inline style). */
+.mx_LeveragersTextViewer_htmlStage {
+    position: relative;
     flex: 1;
     min-height: 0;
+    overflow: hidden;
+}
+
+.mx_LeveragersTextViewer_html {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: block;
     width: 100%;
+    height: 100%;
     border: 0;
     background: #fff;
+}
+
+/* Only measures the page: laid out like the preview, never seen nor reached. */
+.mx_LeveragersTextViewer_htmlMeasure {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    visibility: hidden;
+    pointer-events: none;
 }
 
 /* The document cannot show properly here: a message in its place, and the file. */

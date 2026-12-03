@@ -9,10 +9,10 @@ Please see LICENSE files in the repository root for full details.
 
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "test-utils-rtl";
+import { act, fireEvent, render, screen } from "test-utils-rtl";
 import userEvent from "@testing-library/user-event";
 
-import { HTML_PREVIEW_SANDBOX, TextDocumentViewer } from "./TextDocumentViewer";
+import { HTML_MEASURE_SANDBOX, HTML_PREVIEW_SANDBOX, TextDocumentViewer } from "./TextDocumentViewer";
 import { HTML_PREVIEW_CSP } from "../../../utils/leveragers/textDocuments";
 import { FileDownloader } from "../../../utils/FileDownloader";
 
@@ -38,6 +38,55 @@ describe("TextDocumentViewer, HTML", () => {
         );
         expect(frame.getAttribute("srcdoc")).toContain(`content="${HTML_PREVIEW_CSP}"`);
         expect(screen.queryByRole("status")).toBeNull();
+    });
+
+    it("measures the page in a hidden frame that runs nothing, fetches nothing and cannot be reached", async () => {
+        const { container } = render(<TextDocumentViewer media={htmlMedia("<!doctype html><h1>Rapport</h1>")} />);
+        const frame = await screen.findByTitle("tableau.html");
+
+        const measure = container.querySelector<HTMLIFrameElement>(".mx_LeveragersTextViewer_htmlMeasure")!;
+        // Exactly this: the app reads its layout, and it gets nothing else (no scripts, popups or forms).
+        expect(HTML_MEASURE_SANDBOX).toBe("allow-same-origin");
+        expect(measure).toHaveAttribute("sandbox", "allow-same-origin");
+        // The same document as the shown frame, so the same policy first: nothing is fetched.
+        expect(measure.getAttribute("srcdoc")).toBe(frame.getAttribute("srcdoc"));
+        expect(measure).toHaveAttribute("referrerpolicy", "no-referrer");
+        expect(measure).toHaveAttribute("aria-hidden", "true");
+        expect(measure).toHaveAttribute("tabindex", "-1");
+        expect(measure).toHaveAttribute("inert");
+        expect(measure).toHaveAttribute("title", "measure");
+    });
+
+    it("shrinks a page wider than the panel to its width, and shows its real size when asked", async () => {
+        const { container } = render(<TextDocumentViewer media={htmlMedia("<!doctype html><h1>Tableau</h1>")} />);
+        const frame = await screen.findByTitle("tableau.html");
+        expect(screen.queryByRole("group", { name: "Zoom" })).toBeNull();
+
+        // An 800 x 600 panel; the page needs 1440 px, with a 15 px scrollbar.
+        const stage = container.querySelector<HTMLElement>(".mx_LeveragersTextViewer_htmlStage")!;
+        Object.defineProperty(stage, "clientWidth", { value: 800 });
+        Object.defineProperty(stage, "clientHeight", { value: 600 });
+        const measure = container.querySelector<HTMLIFrameElement>(".mx_LeveragersTextViewer_htmlMeasure")!;
+        Object.defineProperty(measure, "clientWidth", { value: 800 });
+        Object.defineProperty(measure, "contentDocument", {
+            value: { documentElement: { scrollWidth: 1440, clientWidth: 785 }, body: { scrollWidth: 1440 } },
+        });
+        act(() => {
+            fireEvent.load(measure);
+        });
+
+        expect(await screen.findByRole("group", { name: "Zoom" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Fit · 55%" })).toHaveAttribute("aria-pressed", "true");
+        expect(frame.style.width).toBe("1455px");
+        expect(frame.style.transform).toBe(`scale(${800 / 1455})`);
+        // The shown frame keeps its sandbox: the measure needs nothing from it.
+        expect(frame).toHaveAttribute("sandbox", HTML_PREVIEW_SANDBOX);
+
+        await userEvent.click(screen.getByRole("button", { name: "100%" }));
+        expect(frame.style.transform).toBe("");
+        expect(frame.style.width).toBe("");
+        // Still offered, to go back.
+        expect(screen.getByRole("button", { name: "Fit · 55%" })).toHaveAttribute("aria-pressed", "false");
     });
 
     it("strips frames from the document and says when internet content is blocked", async () => {
