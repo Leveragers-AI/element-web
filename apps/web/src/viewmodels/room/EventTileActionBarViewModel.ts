@@ -175,9 +175,8 @@ export class EventTileActionBarViewModel
         if (eventState.showCancel) {
             actions.push(ActionBarAction.Cancel);
         }
-        if (eventState.showExpandCollapse) {
-            actions.push(ActionBarAction.Expand);
-        }
+        // Leveragers: no "Expand quotes" button (Arnaud, 2026-12-01): it is of little use here and,
+        // on a short quote, does nothing visible. Shift + click on a quote still expands it.
 
         actions.push(ActionBarAction.Options);
 
