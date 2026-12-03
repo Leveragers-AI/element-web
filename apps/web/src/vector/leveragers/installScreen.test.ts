@@ -49,6 +49,7 @@ function env(overrides: Partial<InstallEnvironment>): InstallEnvironment {
     return {
         userAgent: CHROME_MAC,
         maxTouchPoints: 0,
+        screenShortSide: 1024,
         isElectron: false,
         isStandalone: false,
         isDismissed: false,
@@ -104,6 +105,10 @@ describe("decideInstallCase", () => {
         [
             "on an iPad after « continue in the browser »",
             { userAgent: SAFARI_MAC, maxTouchPoints: 5, isDismissed: true },
+        ],
+        [
+            "on an iPhone asking for the desktop site (looks like a touch Mac, but phone-sized)",
+            { userAgent: SAFARI_MAC, maxTouchPoints: 5, screenShortSide: 430, hasInstallPrompt: false },
         ],
         ["on Linux", { userAgent: CHROME_LINUX }],
         ["on ChromeOS", { userAgent: CHROMEOS }],

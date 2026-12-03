@@ -587,11 +587,9 @@ export function InstallScreen({ initialCase, os, onContinue }: Props): JSX.Eleme
                 <div className="lvgI-pitch">
                     <h2>{_t("leveragers_install|hero_title")}</h2>
                     <p>
-                        {_t(
-                            screen === "ipad"
-                                ? "leveragers_install|brand_pitch_ipad"
-                                : "leveragers_install|brand_pitch",
-                        )}
+                        {screen === "ipad"
+                            ? _t("leveragers_install|brand_pitch_ipad")
+                            : _t("leveragers_install|brand_pitch")}
                     </p>
                 </div>
                 <ul>

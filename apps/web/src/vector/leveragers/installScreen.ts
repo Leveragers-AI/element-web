@@ -58,6 +58,11 @@ export function clearDeferredPrompt(): void {
 export interface InstallEnvironment {
     userAgent: string;
     maxTouchPoints: number;
+    /**
+     * Shorter side of the screen in CSS pixels: tells an iPad (744 at least) from an iPhone (440 at most)
+     * when both present themselves as a touch Mac.
+     */
+    screenShortSide: number;
     isElectron: boolean;
     isStandalone: boolean;
     isDismissed: boolean;
@@ -80,18 +85,26 @@ export function skipInstallScreen(env: Omit<InstallEnvironment, "isInstalled">):
     const ua = env.userAgent;
     // iPad : l'app s'ajoute à l'écran d'accueil (Safari, Chrome…).
     if (isIpad(env)) return false;
+    // Mac tactile qui n'a pas la taille d'un iPad : un iPhone en mode « site pour ordinateur ». Rien.
+    if (/Macintosh/.test(ua) && env.maxTouchPoints > 1) return true;
     // Téléphones et tablettes Android : rien (app mobile).
     if (/Android|iPhone|iPod|Mobile/.test(ua)) return true;
     // The steps are written for macOS and Windows only (Linux, ChromeOS: nothing).
     return !/Macintosh|Windows/.test(ua);
 }
 
+/** Shorter screen side from which a touch Mac is an iPad: iPhones stop at 440, the iPad mini starts at 744. */
+export const IPAD_MIN_SHORT_SIDE = 600;
+
 /**
  * Un iPad, quel que soit son navigateur : il se dit « iPad » en mode site mobile, et se présente
- * comme un Mac tactile en mode ordinateur (le réglage par défaut de Safari et de Chrome).
+ * comme un Mac tactile en mode ordinateur (le réglage par défaut de Safari et de Chrome). Un iPhone
+ * qui demande le site pour ordinateur se présente aussi comme un Mac tactile : la taille de l'écran
+ * les sépare.
  */
-export function isIpad(env: Pick<InstallEnvironment, "userAgent" | "maxTouchPoints">): boolean {
-    return /iPad/.test(env.userAgent) || (/Macintosh/.test(env.userAgent) && env.maxTouchPoints > 1);
+export function isIpad(env: Pick<InstallEnvironment, "userAgent" | "maxTouchPoints" | "screenShortSide">): boolean {
+    if (/iPad/.test(env.userAgent)) return true;
+    return /Macintosh/.test(env.userAgent) && env.maxTouchPoints > 1 && env.screenShortSide >= IPAD_MIN_SHORT_SIDE;
 }
 
 /**
@@ -164,6 +177,7 @@ export async function showInstallScreenIfNeeded(parsedUrl: { location: string; p
         const cheapEnv = {
             userAgent: navigator.userAgent,
             maxTouchPoints: navigator.maxTouchPoints ?? 0,
+            screenShortSide: Math.min(window.screen?.width ?? 0, window.screen?.height ?? 0),
             isElectron: Boolean(window.electron),
             isStandalone:
                 window.matchMedia?.("(display-mode: standalone)").matches ||
