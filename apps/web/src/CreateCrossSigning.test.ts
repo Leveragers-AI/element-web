@@ -12,7 +12,7 @@ import { vi, describe, it, expect, beforeEach } from "vitest";
 import { HTTPError, type MatrixClient, MatrixError } from "matrix-js-sdk/src/matrix";
 import { createTestClient } from "test-utils";
 
-import { createCrossSigning } from "./CreateCrossSigning";
+import { createCrossSigning, uiAuthCallback } from "./CreateCrossSigning";
 import Modal from "./Modal";
 
 vi.mock("./Modal");
@@ -95,5 +95,27 @@ describe("CreateCrossSigning", () => {
         const makeRequest = vi.fn().mockRejectedValue(error);
         await expect(authUploadDeviceSigningKeys!(makeRequest)).rejects.toThrow(error);
         expect(makeRequest).not.toHaveBeenCalledWith();
+    });
+
+    it("should prefer SSO for key upload when the server also offers password authentication", async () => {
+        const createDialog = vi.spyOn(Modal, "createDialog").mockReturnValue({
+            finished: Promise.resolve([true]),
+            close: vi.fn(),
+        });
+        const ssoFlow = { stages: ["m.login.sso"] };
+        const challenge = {
+            session: "uia-session",
+            flows: [{ stages: ["m.login.password"] }, ssoFlow],
+            params: { "m.login.sso": { identity_providers: [{ id: "keycloak" }] } },
+        };
+        const makeRequest = vi.fn().mockRejectedValueOnce(new MatrixError(challenge));
+
+        await uiAuthCallback(client, makeRequest);
+
+        expect(makeRequest).toHaveBeenCalledExactlyOnceWith(null);
+        expect(createDialog).toHaveBeenLastCalledWith(
+            expect.anything(),
+            expect.objectContaining({ authData: { ...challenge, flows: [ssoFlow] } }),
+        );
     });
 });

@@ -8,6 +8,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import { type AuthDict, type MatrixClient, MatrixError } from "matrix-js-sdk/src/matrix";
+import { type IAuthData } from "matrix-js-sdk/src/interactive-auth";
 
 import { SSOAuthEntry } from "./components/views/auth/InteractiveAuthEntryComponents";
 import Modal from "./Modal";
@@ -48,6 +49,14 @@ export async function uiAuthCallback(
             throw error;
         }
 
+        const authData: IAuthData = { ...error.data, flows: error.data.flows };
+        // A server can offer password UIA to an account even when its login page is SSO-only.
+        const ssoFlows = authData.flows?.filter(
+            ({ stages }) =>
+                stages.length === 1 &&
+                (stages[0] === SSOAuthEntry.LOGIN_TYPE || stages[0] === SSOAuthEntry.UNSTABLE_LOGIN_TYPE),
+        );
+
         const dialogAesthetics = {
             [SSOAuthEntry.PHASE_PREAUTH]: {
                 title: _t("auth|uia|sso_title"),
@@ -66,6 +75,7 @@ export async function uiAuthCallback(
         const { finished } = Modal.createDialog(InteractiveAuthDialog, {
             title: "",
             matrixClient,
+            authData: ssoFlows?.length ? { ...authData, flows: ssoFlows } : authData,
             makeRequest,
             aestheticsForStagePhases: {
                 [SSOAuthEntry.LOGIN_TYPE]: dialogAesthetics,
