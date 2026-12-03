@@ -10,22 +10,13 @@ Please see LICENSE files in the repository root for full details.
 
 import { describe, it, expect, beforeEach, beforeAll } from "vitest";
 import { waitFor } from "@testing-library/dom";
-import fetchMock from "@fetch-mock/vitest";
-
-import { APPS_FILE_URL } from "./agentsApps";
 
 describe("mobile guide page", () => {
     beforeAll(async () => {
         document.body.innerHTML = `
-            <p id="header_title" data-t="header">Rejoignez vos agents.</p>
-            <a id="back_to_web_button" href="../" data-t="intro_link">site web</a>
-            <h1 data-t="step1">Installez l'app Agents</h1>
-            <div id="store_links"></div>`;
-        fetchMock.get(APPS_FILE_URL, {
-            v: 1,
-            ios: { update_url: "https://testflight.apple.com/join/zMWdSWBu" },
-            android: { min_build: 0 },
-        });
+            <a id="back_to_web_button" href="../" data-t="intro_link">version web</a>
+            <h1 data-t="step1">Ouvrez l'app mobile Agents</h1>
+            <p id="step1_description" data-t="step1_body"></p>`;
         await import("./index.ts");
     });
 
@@ -33,14 +24,9 @@ describe("mobile guide page", () => {
         sessionStorage.clear();
     });
 
-    it("shows the iPhone button from the update file, and « bientôt disponible » for Android", async () => {
-        await waitFor(() =>
-            expect(document.getElementById("ios_link")?.getAttribute("href")).toBe(
-                "https://testflight.apple.com/join/zMWdSWBu",
-            ),
-        );
-        expect(document.getElementById("android_link")).toBeNull();
-        expect(document.getElementById("android_soon")).not.toBeNull();
+    it("sends the visitor to the app the team sent them, without any install link", () => {
+        expect(document.getElementById("step1_description")?.textContent).toMatch(/Leveragers/);
+        expect(document.querySelector("a[href^='http']")).toBeNull();
     });
 
     it("lets the visitor go on to the web app, which then stops sending them here", async () => {

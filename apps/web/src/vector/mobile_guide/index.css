@@ -7,16 +7,23 @@ Please see LICENSE files in the repository root for full details.
 
 @import url("@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.css");
 
+/* Leveragers: the app's colours (cream page, navy ink) instead of Element's green and its bottom wave. */
+:root {
+    --lvg-page: #faf8f4;
+    --lvg-ink: #0f1627;
+}
+
 html {
     min-height: 100%;
     position: relative;
+    background: var(--lvg-page);
 }
 
 body {
-    background: var(--cpd-color-bg-canvas-default);
+    background: var(--lvg-page);
     max-width: 680px;
     margin: var(--cpd-space-0x) auto;
-    padding-bottom: 178px; /* Match the height of mx_BottomGradient */
+    padding-bottom: var(--cpd-space-12x);
     font-family: var(--cpd-font-family-sans);
     font-size: var(--cpd-font-size-body-lg); /* Design says 16px, this is 17px */
     color: var(--cpd-color-text-primary);
@@ -43,28 +50,12 @@ p {
     border: 0;
     border-radius: 100px;
     min-width: 80px;
-    background-color: var(--cpd-color-bg-action-primary-rest);
+    background-color: var(--lvg-ink);
     color: var(--cpd-color-text-on-solid-primary);
     cursor: pointer;
     padding: 12px 22px;
     word-break: break-word;
     text-decoration: none;
-}
-
-.mx_StoreLinks {
-    margin: 15px 0 12px 0;
-}
-
-/* Leveragers: one button per app (no store badge: the iPhone link is TestFlight), as the page's buttons. */
-.mx_StoreLinks .mx_Button {
-    display: inline-block;
-    margin: 4px 12px 12px 0;
-    box-sizing: border-box;
-}
-
-/* Leveragers: a platform without an install link yet. */
-.mx_ComingSoon {
-    color: var(--cpd-color-text-secondary);
 }
 
 .mx_HomePage_header {
@@ -96,11 +87,6 @@ p {
     display: block;
     font-size: var(--cpd-font-size-body-sm);
     color: var(--cpd-color-text-secondary);
-}
-
-.mx_HomePage_header #header_title {
-    margin-top: 8px;
-    margin-bottom: 0px;
 }
 
 .mx_HomePage h3 {
@@ -145,9 +131,10 @@ p {
 }
 
 .mx_DesktopLink {
-    color: var(--cpd-color-text-action-accent);
+    color: var(--lvg-ink);
     font-weight: var(--cpd-font-weight-semibold);
-    text-decoration: none;
+    text-decoration: underline;
+    text-underline-offset: 2px;
 }
 
 /*
@@ -156,6 +143,7 @@ p {
  * in which case it will be pinned to the bottom of the content.
  */
 .mx_BottomGradient {
+    display: none; /* Leveragers: Element's wave, not ours. */
     position: absolute;
     bottom: 0;
     left: 0;
@@ -188,6 +176,7 @@ p {
     font-size: var(--cpd-font-size-body-md); /* Design says 14px, this is 15px */
 }
 
+#step1_description,
 #step2_description {
     color: var(--cpd-color-text-secondary);
 }
