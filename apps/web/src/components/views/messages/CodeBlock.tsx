@@ -14,6 +14,7 @@ import { CollapseIcon, CopyIcon, ExpandIcon } from "@vector-im/compound-design-t
 import { useSettingValue } from "../../../hooks/useSettings.ts";
 import { CopyTextButton } from "../elements/CopyableText.tsx";
 import AccessibleButton from "../elements/AccessibleButton.tsx";
+import { isDraftCodeBlock } from "../../../utils/leveragers/codeBlockDraft.ts";
 import { _t } from "../../../i18n";
 
 const MAX_HIGHLIGHT_LENGTH = 4096;
@@ -46,9 +47,12 @@ const CodeBlock: React.FC<Props> = ({ preNode }) => {
     const [expanded, setExpanded] = useState(expandCodeByDefault);
 
     const text = textContent(preNode);
+    // Leveragers: a draft (an email, a message to send) reads like a message: never folded, no line numbers,
+    // no colours.
+    const draft = isDraftCodeBlock(preNode, text);
 
     let expandCollapseButton: JSX.Element | undefined;
-    if (text.split("\n").length >= MAX_LINES_BEFORE_COLLAPSE) {
+    if (!draft && text.split("\n").length >= MAX_LINES_BEFORE_COLLAPSE) {
         expandCollapseButton = (
             <ExpandCollapseButton
                 expanded={expanded}
@@ -61,7 +65,7 @@ const CodeBlock: React.FC<Props> = ({ preNode }) => {
 
     const innerHTML = getInnerHTML(preNode);
     let lineNumbers: JSX.Element | undefined;
-    if (showCodeLineNumbers) {
+    if (showCodeLineNumbers && !draft) {
         // Calculate number of lines in pre
         const number = innerHTML.replace(/\n(<\/code>)?$/, "").split(/\n/).length;
         // Iterate through lines starting with 1 (number of the first line is 1)
@@ -76,7 +80,7 @@ const CodeBlock: React.FC<Props> = ({ preNode }) => {
 
     async function highlightCode(div: HTMLElement | null): Promise<void> {
         const code = div?.getElementsByTagName("code")[0];
-        if (!code) return;
+        if (!code || draft) return;
         const { default: highlight } = await import("highlight.js");
 
         if (code.textContent && code.textContent.length > MAX_HIGHLIGHT_LENGTH) {
@@ -125,10 +129,10 @@ const CodeBlock: React.FC<Props> = ({ preNode }) => {
     }
 
     return (
-        <div className="mx_EventTile_pre_container">
+        <div className={classNames("mx_EventTile_pre_container", { mx_EventTile_draft: draft })}>
             <pre
                 className={classNames({
-                    mx_EventTile_collapsedCodeBlock: !expanded,
+                    mx_EventTile_collapsedCodeBlock: !expanded && !draft,
                 })}
             >
                 {lineNumbers}
