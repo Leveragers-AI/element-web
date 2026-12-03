@@ -5,8 +5,10 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial
 Please see LICENSE in the repository root for full details.
 */
 
-import React, { type JSX, Suspense, useMemo, useReducer } from "react";
+import React, { type JSX, Suspense, useMemo, useReducer, useState } from "react";
+import classNames from "classnames";
 import { type MatrixEvent, MatrixEventEvent } from "matrix-js-sdk/src/matrix";
+import { logger } from "matrix-js-sdk/src/logger";
 import { DocumentViewerView } from "@element-hq/web-shared-components";
 
 import BaseCard from "./BaseCard";
@@ -21,6 +23,9 @@ import {
 import { _t } from "../../../languageHandler";
 import { type DocumentFile } from "../../../@types/document-viewer";
 import { useTypedEventEmitter } from "../../../hooks/useEventEmitter";
+import { DocumentViewerHeader } from "../leveragers/DocumentViewerHeader";
+import { DocumentModeResizer } from "../leveragers/DocumentModeResizer";
+import { FileDownloader } from "../../../utils/FileDownloader";
 
 interface Props {
     /** The event whose attachment to show. Takes precedence over `file`. */
@@ -41,6 +46,8 @@ export function DocumentViewerCard({ mxEvent, file, onClose }: Props): JSX.Eleme
     // scheduled here, and the render runs once the content has gone.
     const [, forceUpdate] = useReducer((count: number) => count + 1, 0);
     useTypedEventEmitter(mxEvent, MatrixEventEvent.BeforeRedaction, forceUpdate);
+    // Leveragers: full screen.
+    const [fullScreen, setFullScreen] = useState(false);
 
     // Not memoised, so it is checked again after a redaction. It is a lookup in a fixed list, so the
     // viewer's component stays the same between renders.
@@ -62,10 +69,33 @@ export function DocumentViewerCard({ mxEvent, file, onClose }: Props): JSX.Eleme
     }
 
     const Viewer = viewer.Component;
+    const title = media.name ?? _t("document_viewer|title");
 
     return (
         // Name the card after the file being read; BaseCard ellipsizes a title too long to fit.
-        <BaseCard onClose={onClose} header={media.name ?? _t("document_viewer|title")} withoutScrollContainer>
+        // Leveragers: the classes drive the document mode layout (res/css/views/leveragers).
+        <BaseCard
+            onClose={onClose}
+            className={classNames("mx_LeveragersDocumentViewer", {
+                "mx_LeveragersDocumentViewer--fullScreen": fullScreen,
+            })}
+            header={
+                <DocumentViewerHeader
+                    title={title}
+                    fullScreen={fullScreen}
+                    onToggleFullScreen={() => setFullScreen((value) => !value)}
+                    onDownload={() =>
+                        void media
+                            .blob()
+                            .then((blob) => new FileDownloader().download({ blob, name: title }))
+                            // Leveragers: a failed download (network, decryption) is logged, not left unhandled.
+                            .catch((error: unknown) => logger.error("Unable to download the document", error))
+                    }
+                />
+            }
+            withoutScrollContainer
+        >
+            {!fullScreen && <DocumentModeResizer />}
             <ErrorBoundary>
                 <Suspense fallback={<Spinner />}>
                     <Viewer media={media} />

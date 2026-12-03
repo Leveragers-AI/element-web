@@ -12,3 +12,76 @@
         gap: var(--cpd-space-2x);
     }
 }
+
+/*
+ * Leveragers: a file tile reacts to a click anywhere on it. A transparent button covers the tile;
+ * the tile's own buttons (download) sit above it, and with `buttonsOnHover` only show while the
+ * tile is hovered or holds the focus. Screens without hover keep them visible.
+ */
+.tileClickable {
+    position: relative;
+    transition: box-shadow 120ms ease-out;
+
+    &:hover {
+        box-shadow: 0 4px 14px rgb(15 22 39 / 8%);
+    }
+
+    .cover ~ * {
+        position: relative;
+    }
+}
+
+.cover {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: inherit;
+    background: none;
+    cursor: pointer;
+
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: -2px;
+    }
+}
+
+@media (hover: hover) {
+    .tileButtonsOnHover .cover ~ * {
+        opacity: 0;
+        transition: opacity 120ms ease-out;
+    }
+
+    .tileButtonsOnHover:hover .cover ~ *,
+    .tileButtonsOnHover:focus-within .cover ~ * {
+        opacity: 1;
+    }
+}
+
+/*
+ * Leveragers: a tile is a white card with a large radius and a soft shadow (Grok-like, Arnaud's
+ * choice of 2026-12-01), in the timeline as in the upload dialog.
+ */
+.tile {
+    color: var(--cpd-color-text-primary);
+    background: var(--cpd-color-bg-canvas-default);
+    border-color: var(--cpd-color-alpha-gray-300);
+    border-radius: 20px;
+    box-shadow: 0 1px 2px rgb(15 22 39 / 4%);
+}
+
+.tileWithoutAbove,
+.tileWithAbove {
+    .below {
+        margin: 14px var(--cpd-space-4x);
+        align-items: center;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tileClickable,
+    .tileButtonsOnHover .cover ~ * {
+        transition: none;
+    }
+}

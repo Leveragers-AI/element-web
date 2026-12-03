@@ -15,7 +15,7 @@ import {
 import { MediaPreviewGroupViewModel } from "./MediaPreviewGroupViewModel";
 import { type MatrixEvent } from "matrix-js-sdk/src/matrix";
 import { type MediaEventHelper } from "../../utils/MediaEventHelper";
-import { DownloadIcon, ExpandIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
+import { DownloadIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 import { type MediaEventContent } from "matrix-js-sdk/src/types";
 import { FileDownloader } from "../../utils/FileDownloader";
 import { fileSize } from "../../utils/FileUtils";
@@ -32,21 +32,23 @@ export class MBodyTileViewModel extends MediaPreviewGroupViewModel {
         const size = content.info?.size;
         const viewer = documentViewerForEvent(mxEvent);
         // includes the download buttonn if mediaEventHelper is not undefined
+        const download = async (): Promise<void> => {
+            await downloader.download({
+                blob: await mediaEventHelper.sourceBlob.value, // decrypts transparently if E2EE
+                name: mediaEventHelper.fileName || _t("common|attachment"),
+            });
+        };
+        // Leveragers: the whole tile is clickable. A file we can display opens in the viewer (no more
+        // "expand" button) and shows its download button on hover only; any other file downloads,
+        // with its download button always shown.
         const buttons: MediaPreviewEntryButton[] | undefined = mediaEventHelper && [
-            ...(viewer
-                ? [{ label: viewer.openLabel(), icon: <ExpandIcon />, onClick: () => openDocumentViewer(mxEvent) }]
-                : []),
-            {
-                label: _t("action|download"),
-                icon: <DownloadIcon />,
-                onClick: async () => {
-                    await downloader.download({
-                        blob: await mediaEventHelper.sourceBlob.value, // decrypts transparently if E2EE
-                        name: mediaEventHelper.fileName || _t("common|attachment"),
-                    });
-                },
-            },
+            { label: _t("action|download"), icon: <DownloadIcon />, onClick: download },
         ];
+        const tileClick = !mediaEventHelper
+            ? {}
+            : viewer
+              ? { onClick: () => openDocumentViewer(mxEvent), clickLabel: viewer.openLabel(), buttonsOnHover: true }
+              : { onClick: download, clickLabel: _t("action|download") };
 
         return {
             entries: [
@@ -56,7 +58,8 @@ export class MBodyTileViewModel extends MediaPreviewGroupViewModel {
                     header: mediaEventHelper.fileName,
                     body: size === undefined ? _t("timeline|m.file|size_unknown") : fileSize(size),
                     buttons,
-                    ...attachmentIcon(content.info?.mimetype),
+                    ...attachmentIcon(content.info?.mimetype, mediaEventHelper.fileName),
+                    ...tileClick,
                 },
             ],
         } satisfies MediaPreviewGroupSnapshot;

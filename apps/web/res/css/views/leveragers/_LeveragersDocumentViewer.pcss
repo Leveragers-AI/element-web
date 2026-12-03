@@ -1,0 +1,214 @@
+/*
+Copyright 2026 Leveragers.
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/*
+ * Document mode (Leveragers): while the document viewer card is open in the right panel, the room
+ * list folds away, the conversation becomes a column on the left and the document takes the rest of
+ * the room. Driven by the card's classes only (`:has`), so Element's layout code is untouched and
+ * closing the card restores everything, including the room list width the user chose.
+ */
+.mx_MatrixChat:has(.mx_LeveragersDocumentViewer) {
+    /* The room list's resizable panel (its inline flex keeps the width otherwise) and its separator. */
+    [data-panel]:has(.mx_LeftPanel_outerWrapper),
+    .mx_Separator {
+        display: none !important;
+    }
+
+    .mx_MainSplit:has(.mx_LeveragersDocumentViewer) {
+        /* Width chosen with the handle (DocumentModeResizer), within what leaves the document 400px. */
+        > .mx_RoomView_body {
+            flex: 0 0 min(var(--lvg-doc-chat-width, clamp(360px, 30%, 440px)), calc(100% - 400px)) !important;
+            min-width: 280px;
+        }
+
+        /* The floating "jump to first unread" and "jump to bottom" buttons sit on the right of the
+           conversation: in this narrow column they covered the messages and their action bar. */
+        .mx_RoomView_MessageList {
+            padding-inline-end: 56px;
+
+            /* A message's action bar hangs off the right of its bubble, under those buttons: in this
+               column, it ends inside the bubble instead. The slot's class comes from a CSS module
+               (shared-components), hence the attribute match. */
+            [class*="_slotActionBar_"] {
+                inset-inline-start: auto;
+                inset-inline-end: var(--event-tile-action-bar-offset, 8px);
+            }
+        }
+
+        /* The panel fills what the conversation leaves; its own width and 50 % cap no longer apply. */
+        > .mx_RightPanel_ResizeWrapper {
+            flex: 1 1 0 !important;
+            width: auto !important;
+            min-width: 0 !important;
+            max-width: none !important;
+        }
+
+        > .mx_RightPanel_ResizeWrapper .mx_ResizeHandle--horizontal {
+            display: none !important;
+        }
+    }
+}
+
+/* Handle between the conversation and the document, along the card's left edge. */
+.mx_BaseCard.mx_LeveragersDocumentViewer {
+    position: relative;
+}
+
+.mx_LeveragersDocumentViewer_resizer {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: -4px;
+    width: 8px;
+    z-index: 10;
+    cursor: col-resize;
+    touch-action: none;
+
+    &::after {
+        content: "";
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 3px;
+        width: 2px;
+        background: transparent;
+        transition: background-color 150ms ease-out;
+    }
+
+    &:hover::after,
+    &:focus-visible::after {
+        background: var(--cpd-color-border-interactive-hovered);
+    }
+
+    &:focus-visible {
+        outline: none;
+    }
+}
+
+/* While dragging, the document's frame must not swallow the pointer. */
+.mx_LeveragersDocumentViewer_resizing {
+    cursor: col-resize;
+    user-select: none;
+
+    iframe {
+        pointer-events: none;
+    }
+}
+
+/* Full screen: the document alone. */
+.mx_MatrixChat:has(.mx_LeveragersDocumentViewer--fullScreen) {
+    .mx_SpacePanel {
+        display: none !important;
+    }
+
+    .mx_MainSplit:has(.mx_LeveragersDocumentViewer--fullScreen) > .mx_RoomView_body {
+        display: none !important;
+    }
+}
+
+/*
+ * Narrow window (a phone, a small window): the conversation (280px at least) and the document (400px at
+ * least) cannot both fit beside the 68px space bar, so the document takes the whole window, as in full
+ * screen; closing it brings the conversation back. Same minimums as DocumentModeResizer.tsx.
+ */
+@media (max-width: 760px) {
+    .mx_MatrixChat:has(.mx_LeveragersDocumentViewer) {
+        .mx_SpacePanel {
+            display: none !important;
+        }
+
+        .mx_MainSplit:has(.mx_LeveragersDocumentViewer) > .mx_RoomView_body {
+            display: none !important;
+        }
+    }
+
+    .mx_LeveragersDocumentViewer_resizer,
+    /* A class, not the data-testid: the production build strips data-testid from the app's own components. */
+    .mx_LeveragersDocumentViewer_fullScreenButton {
+        display: none;
+    }
+}
+
+/*
+ * Header: same height and same separator as the room header next to it, so both lines meet.
+ * The Leveragers theme sets the room header to 52px with a 10 % black rule (config.json).
+ */
+.mx_BaseCard.mx_LeveragersDocumentViewer .mx_BaseCard_header {
+    height: 52px;
+    padding-block: 0;
+    border-bottom: 1px solid rgb(0 0 0 / 10%);
+}
+
+/* The icon buttons sit between the title and BaseCard's close button. */
+.mx_LeveragersDocumentViewer_actions {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-1x);
+    margin-inline-end: var(--cpd-space-1x);
+}
+
+/* Markdown: « Aperçu | Source » above the document, and a readable line length on a wide panel. */
+.mx_LeveragersMarkdownViewer {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+
+    > :last-child {
+        flex: 1;
+        min-height: 0;
+    }
+
+    [data-testid="markdown-content"] {
+        padding-inline: max(var(--cpd-space-6x), calc((100% - 760px) / 2));
+        padding-block: var(--cpd-space-6x);
+    }
+
+    /* A skill's front matter (name, description…): keys on one line, in a muted column. */
+    [data-testid="markdown-content"] tbody th {
+        white-space: nowrap;
+        vertical-align: top;
+        color: var(--cpd-color-text-secondary);
+        font-weight: var(--cpd-font-weight-medium);
+    }
+}
+
+.mx_LeveragersMarkdownViewer_toolbar {
+    display: inline-flex;
+    align-self: flex-start;
+    gap: 2px;
+    margin: var(--cpd-space-2x) var(--cpd-space-4x) 0;
+    padding: 2px;
+    border-radius: var(--cpd-space-2x);
+    background: var(--cpd-color-bg-subtle-secondary);
+
+    button {
+        padding: var(--cpd-space-1x) var(--cpd-space-3x);
+        border: 0;
+        border-radius: calc(var(--cpd-space-2x) - 2px);
+        background: none;
+        color: var(--cpd-color-text-secondary);
+        font: var(--cpd-font-body-sm-medium);
+        cursor: pointer;
+    }
+
+    button[aria-pressed="true"] {
+        background: var(--cpd-color-bg-canvas-default);
+        color: var(--cpd-color-text-primary);
+        box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+    }
+
+    button:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: 1px;
+    }
+}
+
+.mx_LeveragersMarkdownViewer_source {
+    white-space: pre-wrap;
+    font-family: var(--cpd-font-family-mono);
+    font-size: 0.875rem;
+    line-height: 1.6;
+}

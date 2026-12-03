@@ -24,20 +24,40 @@ import {
     Video,
 } from "../MediaPreviewComponents/MediaPreviewComponents";
 import classNames from "classnames";
+import { useI18n } from "../../../../../core/i18n/i18nContext";
 
 export interface MediaPreviewTileProps extends MediaPreviewGroupEntryBase {
     children?: JSX.Element;
 }
 
 export function MediaPreviewTile(props: MediaPreviewTileProps): JSX.Element {
+    const { translate: _t } = useI18n();
+    // Leveragers: a tile with nothing above its row (a file) reacts to a click anywhere on it, as in
+    // other chat apps and on mobile; its buttons stay on top, optionally only on hover (see the CSS).
+    const wholeTileClick = !props.children && props.onClick ? props.onClick : undefined;
     return (
-        <div className={classNames(styles.tile, props.children ? styles.tileWithAbove : styles.tileWithoutAbove)}>
+        <div
+            className={classNames(
+                styles.tile,
+                props.children ? styles.tileWithAbove : styles.tileWithoutAbove,
+                wholeTileClick && styles.tileClickable,
+                wholeTileClick && props.buttonsOnHover && styles.tileButtonsOnHover,
+            )}
+        >
             {props.children}
             <div className={styles.below}>
                 <LeftGroup>
-                    <Icon {...props} />
+                    <Icon {...props} onClick={wholeTileClick ? undefined : props.onClick} />
                     <TextContent {...props} />
                 </LeftGroup>
+                {wholeTileClick && (
+                    <button
+                        type="button"
+                        className={styles.cover}
+                        aria-label={`${props.clickLabel ?? _t("timeline|url_preview|view_file")}, ${props.header}`}
+                        onClick={wholeTileClick}
+                    />
+                )}
                 {props.buttons && props.buttons.length !== 0 && <Buttons buttons={props.buttons} />}
             </div>
         </div>

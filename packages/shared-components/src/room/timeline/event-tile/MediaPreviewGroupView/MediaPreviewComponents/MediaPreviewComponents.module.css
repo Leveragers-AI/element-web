@@ -116,3 +116,29 @@
     max-height: 300px;
     object-fit: contain;
 }
+
+/*
+ * Leveragers: a file icon that names its type (a sheet with a coloured band, see icons.tsx) has no
+ * frame of its own, and the file name is set in a regular weight next to it.
+ */
+.icon:has(svg[data-file-type]) {
+    aspect-ratio: auto;
+    height: 48px;
+    width: 40px;
+    border: none;
+    background: none;
+
+    svg {
+        height: 100%;
+        width: 100%;
+    }
+}
+
+.leftGroup:has(svg[data-file-type]) {
+    align-items: center;
+
+    .header {
+        font-weight: 500;
+        font-size: var(--cpd-font-size-body-lg);
+    }
+}

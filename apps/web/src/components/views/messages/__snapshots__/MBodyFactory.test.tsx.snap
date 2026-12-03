@@ -87,7 +87,7 @@ exports[`MBodyFactory > renderMBody shows the preview tile for m.file in File 1`
       class="_container"
     >
       <div
-        class="_tile"
+        class="_tile _tileWithoutAbove _tileClickable"
       >
         <div
           class="_below"
@@ -99,16 +99,51 @@ exports[`MBodyFactory > renderMBody shows the preview tile for m.file in File 1`
               class="_icon"
             >
               <svg
-                fill="currentColor"
-                height="1em"
-                style="color: var(--cpd-color-text-decorative-4);"
-                viewBox="0 0 24 24"
-                width="1em"
-                xmlns="http://www.w3.org/2000/svg"
+                aria-hidden="true"
+                data-file-type="TXT"
+                viewBox="0 0 40 48"
               >
                 <path
-                  d="M9 18h6q.424 0 .713-.288A.97.97 0 0 0 16 17a.97.97 0 0 0-.287-.712A.97.97 0 0 0 15 16H9a.97.97 0 0 0-.713.288A.97.97 0 0 0 8 17q0 .424.287.712Q8.576 18 9 18m0-4h6q.424 0 .713-.287A.97.97 0 0 0 16 13a.97.97 0 0 0-.287-.713A.97.97 0 0 0 15 12H9a.97.97 0 0 0-.713.287A.97.97 0 0 0 8 13q0 .424.287.713Q8.576 14 9 14m-3 8q-.824 0-1.412-.587A1.93 1.93 0 0 1 4 20V4q0-.824.588-1.412A1.93 1.93 0 0 1 6 2h7.175a1.98 1.98 0 0 1 1.4.575l4.85 4.85q.275.275.425.638.15.361.15.762V20q0 .824-.587 1.413A1.93 1.93 0 0 1 18 22zm7-14V4H6v16h12V9h-4a.97.97 0 0 1-.713-.287A.97.97 0 0 1 13 8"
+                  d="M6 .5h20.3L39.5 13.7V41a6.5 6.5 0 0 1-6.5 6.5H6A5.5 5.5 0 0 1 .5 42V6A5.5 5.5 0 0 1 6 .5Z"
+                  fill="var(--cpd-color-bg-canvas-default)"
+                  stroke="var(--cpd-color-border-interactive-secondary)"
                 />
+                <path
+                  d="M26 .5V9a4.5 4.5 0 0 0 4.5 4.5h9"
+                  fill="var(--cpd-color-bg-subtle-secondary)"
+                  stroke="var(--cpd-color-border-interactive-secondary)"
+                />
+                <rect
+                  fill="var(--cpd-color-gray-500)"
+                  height="3"
+                  rx="1.5"
+                  width="16"
+                  x="7"
+                  y="18"
+                />
+                <rect
+                  fill="var(--cpd-color-gray-400)"
+                  height="3"
+                  rx="1.5"
+                  width="22"
+                  x="7"
+                  y="24"
+                />
+                <path
+                  d="M0 34h40v8a6 6 0 0 1-6 6H6a6 6 0 0 1-6-6v-8Z"
+                  fill="#5E6470"
+                />
+                <text
+                  fill="#fff"
+                  font-size="8"
+                  font-weight="700"
+                  letter-spacing=".04em"
+                  text-anchor="middle"
+                  x="20"
+                  y="44"
+                >
+                  TXT
+                </text>
               </svg>
             </div>
             <div
@@ -126,6 +161,11 @@ exports[`MBodyFactory > renderMBody shows the preview tile for m.file in File 1`
               </p>
             </div>
           </div>
+          <button
+            aria-label="Download, test-file.txt"
+            class="_cover"
+            type="button"
+          />
           <div
             class="_buttonGroup"
           >
@@ -163,7 +203,7 @@ exports[`MBodyFactory > renderMBody shows the preview tile for m.file in Room 1`
       class="_container"
     >
       <div
-        class="_tile"
+        class="_tile _tileWithoutAbove _tileClickable"
       >
         <div
           class="_below"
@@ -175,16 +215,51 @@ exports[`MBodyFactory > renderMBody shows the preview tile for m.file in Room 1`
               class="_icon"
             >
               <svg
-                fill="currentColor"
-                height="1em"
-                style="color: var(--cpd-color-text-decorative-4);"
-                viewBox="0 0 24 24"
-                width="1em"
-                xmlns="http://www.w3.org/2000/svg"
+                aria-hidden="true"
+                data-file-type="TXT"
+                viewBox="0 0 40 48"
               >
                 <path
-                  d="M9 18h6q.424 0 .713-.288A.97.97 0 0 0 16 17a.97.97 0 0 0-.287-.712A.97.97 0 0 0 15 16H9a.97.97 0 0 0-.713.288A.97.97 0 0 0 8 17q0 .424.287.712Q8.576 18 9 18m0-4h6q.424 0 .713-.287A.97.97 0 0 0 16 13a.97.97 0 0 0-.287-.713A.97.97 0 0 0 15 12H9a.97.97 0 0 0-.713.287A.97.97 0 0 0 8 13q0 .424.287.713Q8.576 14 9 14m-3 8q-.824 0-1.412-.587A1.93 1.93 0 0 1 4 20V4q0-.824.588-1.412A1.93 1.93 0 0 1 6 2h7.175a1.98 1.98 0 0 1 1.4.575l4.85 4.85q.275.275.425.638.15.361.15.762V20q0 .824-.587 1.413A1.93 1.93 0 0 1 18 22zm7-14V4H6v16h12V9h-4a.97.97 0 0 1-.713-.287A.97.97 0 0 1 13 8"
+                  d="M6 .5h20.3L39.5 13.7V41a6.5 6.5 0 0 1-6.5 6.5H6A5.5 5.5 0 0 1 .5 42V6A5.5 5.5 0 0 1 6 .5Z"
+                  fill="var(--cpd-color-bg-canvas-default)"
+                  stroke="var(--cpd-color-border-interactive-secondary)"
                 />
+                <path
+                  d="M26 .5V9a4.5 4.5 0 0 0 4.5 4.5h9"
+                  fill="var(--cpd-color-bg-subtle-secondary)"
+                  stroke="var(--cpd-color-border-interactive-secondary)"
+                />
+                <rect
+                  fill="var(--cpd-color-gray-500)"
+                  height="3"
+                  rx="1.5"
+                  width="16"
+                  x="7"
+                  y="18"
+                />
+                <rect
+                  fill="var(--cpd-color-gray-400)"
+                  height="3"
+                  rx="1.5"
+                  width="22"
+                  x="7"
+                  y="24"
+                />
+                <path
+                  d="M0 34h40v8a6 6 0 0 1-6 6H6a6 6 0 0 1-6-6v-8Z"
+                  fill="#5E6470"
+                />
+                <text
+                  fill="#fff"
+                  font-size="8"
+                  font-weight="700"
+                  letter-spacing=".04em"
+                  text-anchor="middle"
+                  x="20"
+                  y="44"
+                >
+                  TXT
+                </text>
               </svg>
             </div>
             <div
@@ -202,6 +277,11 @@ exports[`MBodyFactory > renderMBody shows the preview tile for m.file in Room 1`
               </p>
             </div>
           </div>
+          <button
+            aria-label="Download, test-file.txt"
+            class="_cover"
+            type="button"
+          />
           <div
             class="_buttonGroup"
           >

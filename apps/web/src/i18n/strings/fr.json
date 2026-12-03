@@ -1653,6 +1653,13 @@
         "space_rejoin_warning": "Cet espace est privé et l'accès est impossible sans invitation.",
         "space_rejoin_warning_restricted": "Cet espace est réservé et vous ne pourrez y accéder uniquement si vous êtes dans un espace autorisé ou si vous y êtes invité."
     },
+    "leveragers_document_viewer": {
+        "exit_full_screen": "Quitter le plein écran",
+        "full_screen": "Plein écran",
+        "preview": "Aperçu",
+        "resize": "Redimensionner la conversation et le document",
+        "source": "Source"
+    },
     "leveragers_install": {
         "address_copied": "Adresse copiée",
         "brand_encrypted": "Messages chiffrés de bout en bout",

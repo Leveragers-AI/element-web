@@ -96,7 +96,7 @@ class UploadPreviewViewModel extends MediaPreviewGroupViewModel {
             id: file.name,
             header: file.name,
             body: fileSize(file.size),
-            ...attachmentIcon(mimeType),
+            ...attachmentIcon(mimeType, file.name),
             ...computePreviewContent(mimeType, file.name, objectUrl),
         };
 

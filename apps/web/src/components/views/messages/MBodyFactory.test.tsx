@@ -191,7 +191,24 @@ describe("MBodyFactory", () => {
                 TimelineRenderingType.Room,
             );
 
-            expect(screen.getByRole("button", { name: openLabel })).toBeInTheDocument();
+            // The whole tile opens the viewer; downloading stays a button.
+            expect(screen.getByRole("button", { name: `${openLabel}, ${body}` })).toBeInTheDocument();
+            expect(screen.getByRole("button", { name: "Download" })).toBeInTheDocument();
+        });
+
+        it("downloads a file it cannot display from a click on its tile", () => {
+            const mediaEvent = mkEvent("m.file", { body: "archive.zip", info: { mimetype: "application/zip" } });
+
+            renderInRoomContext(
+                renderMBody(
+                    { ...props, mxEvent: mediaEvent, mediaEventHelper: new MediaEventHelper(mediaEvent) },
+                    FileBodyFactory,
+                ),
+                TimelineRenderingType.Room,
+            );
+
+            expect(screen.getByRole("button", { name: "Download, archive.zip" })).toBeInTheDocument();
+            expect(screen.getByRole("button", { name: "Download" })).toBeInTheDocument();
         });
     });
 
