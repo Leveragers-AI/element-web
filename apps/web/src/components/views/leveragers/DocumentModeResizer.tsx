@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type JSX, useCallback, useEffect, useRef } from "react";
+import React, { type JSX, useCallback, useEffect, useRef, useState } from "react";
 
 import { _t } from "../../../languageHandler";
 
@@ -15,14 +15,21 @@ export const CHAT_WIDTH_VAR = "--lvg-doc-chat-width";
 export const CHAT_WIDTH_KEY = "lvg_doc_chat_width";
 /** The conversation column never goes below this. */
 export const MIN_CHAT_WIDTH = 280;
-/** The document never goes below this. */
+/**
+ * The document never goes below this. In a window too narrow for both minimums (280 + 400px beside the
+ * 68px space bar), the CSS gives the whole window to the document instead (`@media (max-width: 760px)`).
+ */
 export const MIN_DOCUMENT_WIDTH = 400;
 const KEY_STEP = 24;
 
+/** The widest the conversation may be in a room this wide, leaving the document its minimum. */
+function maxChatWidth(roomWidth: number): number {
+    return Math.max(MIN_CHAT_WIDTH, roomWidth - MIN_DOCUMENT_WIDTH);
+}
+
 /** Clamps a conversation width so that both columns stay usable in a room this wide. */
 export function clampChatWidth(width: number, roomWidth: number): number {
-    const max = Math.max(MIN_CHAT_WIDTH, roomWidth - MIN_DOCUMENT_WIDTH);
-    return Math.round(Math.min(Math.max(width, MIN_CHAT_WIDTH), max));
+    return Math.round(Math.min(Math.max(width, MIN_CHAT_WIDTH), maxChatWidth(roomWidth)));
 }
 
 function readSaved(): number | null {
@@ -51,19 +58,43 @@ function save(width: number | null): void {
  */
 export function DocumentModeResizer(): JSX.Element {
     const handle = useRef<HTMLDivElement>(null);
+    // The separator's value for assistive technologies: the conversation width and its range, in px.
+    const [value, setValue] = useState({ now: MIN_CHAT_WIDTH, max: MIN_CHAT_WIDTH });
 
     const split = (): HTMLElement | null => handle.current?.closest<HTMLElement>(".mx_MainSplit") ?? null;
 
-    const apply = useCallback((width: number | null): void => {
-        const el = split();
+    /** Reads the conversation width back for the separator's value; `applied` is the width just set. */
+    const measure = useCallback((applied?: number): void => {
+        const el = handle.current?.closest<HTMLElement>(".mx_MainSplit");
         if (!el) return;
-        if (width === null) el.style.removeProperty(CHAT_WIDTH_VAR);
-        else el.style.setProperty(CHAT_WIDTH_VAR, `${clampChatWidth(width, el.clientWidth)}px`);
+        const max = maxChatWidth(el.clientWidth);
+        const chat = el.querySelector<HTMLElement>(":scope > .mx_RoomView_body");
+        const now = applied ?? chat?.getBoundingClientRect().width ?? MIN_CHAT_WIDTH;
+        setValue({ now: Math.round(Math.min(Math.max(now, MIN_CHAT_WIDTH), max)), max });
     }, []);
 
+    const apply = useCallback(
+        (width: number | null): void => {
+            const el = handle.current?.closest<HTMLElement>(".mx_MainSplit");
+            if (!el) return;
+            if (width === null) {
+                el.style.removeProperty(CHAT_WIDTH_VAR);
+                measure();
+            } else {
+                const clamped = clampChatWidth(width, el.clientWidth);
+                el.style.setProperty(CHAT_WIDTH_VAR, `${clamped}px`);
+                measure(clamped);
+            }
+        },
+        [measure],
+    );
+
     useEffect(() => {
-        const saved = readSaved();
-        if (saved !== null) apply(saved);
+        apply(readSaved());
+        // The window changes size: the remembered width is clamped again for the new room width.
+        const onResize = (): void => apply(readSaved());
+        window.addEventListener("resize", onResize);
+        return () => window.removeEventListener("resize", onResize);
     }, [apply]);
 
     const currentWidth = (): number => {
@@ -89,16 +120,25 @@ export function DocumentModeResizer(): JSX.Element {
         // The document's frame would otherwise swallow the pointer while it crosses it.
         document.body.classList.add("mx_LeveragersDocumentViewer_resizing");
         const onMove = (ev: PointerEvent): void => apply(ev.clientX - left);
-        const onUp = (ev: PointerEvent): void => {
+        const finish = (): void => {
             target.removeEventListener("pointermove", onMove);
             target.removeEventListener("pointerup", onUp);
-            target.removeEventListener("pointercancel", onUp);
+            target.removeEventListener("pointercancel", onCancel);
             document.body.classList.remove("mx_LeveragersDocumentViewer_resizing");
+        };
+        const onUp = (ev: PointerEvent): void => {
+            finish();
             setWidth(ev.clientX - left);
+        };
+        // A cancelled drag (the browser took the pointer, a touch turned into a scroll) carries no
+        // meaningful position: the width goes back to what it was, and nothing is saved.
+        const onCancel = (): void => {
+            finish();
+            apply(readSaved());
         };
         target.addEventListener("pointermove", onMove);
         target.addEventListener("pointerup", onUp);
-        target.addEventListener("pointercancel", onUp);
+        target.addEventListener("pointercancel", onCancel);
     };
 
     const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>): void => {
@@ -119,6 +159,9 @@ export function DocumentModeResizer(): JSX.Element {
             role="separator"
             aria-orientation="vertical"
             aria-label={_t("leveragers_document_viewer|resize")}
+            aria-valuenow={value.now}
+            aria-valuemin={MIN_CHAT_WIDTH}
+            aria-valuemax={value.max}
             tabIndex={0}
             onPointerDown={onPointerDown}
             onKeyDown={onKeyDown}

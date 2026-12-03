@@ -7,7 +7,7 @@ Please see LICENSE in the repository root for full details.
 
 import { type MediaPreviewIcon } from "./MediaPreviewGroupView";
 import { DocumentIcon, LinkIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
-import React from "react";
+import React, { type JSX } from "react";
 
 /*
  * Leveragers: a file is shown as a small sheet whose coloured band names its type (PDF, MD, CSV…),

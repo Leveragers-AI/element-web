@@ -75,4 +75,34 @@ describe("DocumentModeResizer", () => {
         expect(split.style.getPropertyValue(CHAT_WIDTH_VAR)).toBe("");
         expect(localStorage.getItem(CHAT_WIDTH_KEY)).toBeNull();
     });
+
+    it("tells assistive technologies the conversation width and its range", () => {
+        renderInSplit();
+        const handle = screen.getByRole("separator");
+
+        fireEvent.keyDown(handle, { key: "ArrowRight" });
+        expect(handle).toHaveAttribute("aria-valuenow", "424");
+        expect(handle).toHaveAttribute("aria-valuemin", String(MIN_CHAT_WIDTH));
+        expect(handle).toHaveAttribute("aria-valuemax", String(1400 - MIN_DOCUMENT_WIDTH));
+    });
+
+    it("saves the width where a drag ends, and nothing when the drag is cancelled", () => {
+        const split = renderInSplit();
+        const handle = screen.getByRole("separator");
+        handle.setPointerCapture = () => {};
+
+        fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 400 });
+        fireEvent.pointerMove(handle, { pointerId: 1, clientX: 600 });
+        expect(split.style.getPropertyValue(CHAT_WIDTH_VAR)).toBe("600px");
+        fireEvent.pointerUp(handle, { pointerId: 1, clientX: 640 });
+        expect(localStorage.getItem(CHAT_WIDTH_KEY)).toBe("640");
+
+        fireEvent.pointerDown(handle, { button: 0, pointerId: 2, clientX: 640 });
+        fireEvent.pointerMove(handle, { pointerId: 2, clientX: 300 });
+        fireEvent.pointerCancel(handle, { pointerId: 2, clientX: 0 });
+        // Back to the saved width, which stays as it was.
+        expect(split.style.getPropertyValue(CHAT_WIDTH_VAR)).toBe("640px");
+        expect(localStorage.getItem(CHAT_WIDTH_KEY)).toBe("640");
+        expect(document.body).not.toHaveClass("mx_LeveragersDocumentViewer_resizing");
+    });
 });

@@ -8,6 +8,7 @@ Please see LICENSE in the repository root for full details.
 import React, { type JSX, Suspense, useMemo, useReducer, useState } from "react";
 import classNames from "classnames";
 import { type MatrixEvent, MatrixEventEvent } from "matrix-js-sdk/src/matrix";
+import { logger } from "matrix-js-sdk/src/logger";
 import { DocumentViewerView } from "@element-hq/web-shared-components";
 
 import BaseCard from "./BaseCard";
@@ -84,7 +85,11 @@ export function DocumentViewerCard({ mxEvent, file, onClose }: Props): JSX.Eleme
                     fullScreen={fullScreen}
                     onToggleFullScreen={() => setFullScreen((value) => !value)}
                     onDownload={() =>
-                        void media.blob().then((blob) => new FileDownloader().download({ blob, name: title }))
+                        void media
+                            .blob()
+                            .then((blob) => new FileDownloader().download({ blob, name: title }))
+                            // Leveragers: a failed download (network, decryption) is logged, not left unhandled.
+                            .catch((error: unknown) => logger.error("Unable to download the document", error))
                     }
                 />
             }

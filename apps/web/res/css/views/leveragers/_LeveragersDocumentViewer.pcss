@@ -109,6 +109,28 @@ Please see LICENSE files in the repository root for full details.
 }
 
 /*
+ * Narrow window (a phone, a small window): the conversation (280px at least) and the document (400px at
+ * least) cannot both fit beside the 68px space bar, so the document takes the whole window, as in full
+ * screen; closing it brings the conversation back. Same minimums as DocumentModeResizer.tsx.
+ */
+@media (max-width: 760px) {
+    .mx_MatrixChat:has(.mx_LeveragersDocumentViewer) {
+        .mx_SpacePanel {
+            display: none !important;
+        }
+
+        .mx_MainSplit:has(.mx_LeveragersDocumentViewer) > .mx_RoomView_body {
+            display: none !important;
+        }
+    }
+
+    .mx_LeveragersDocumentViewer_resizer,
+    .mx_LeveragersDocumentViewer [data-testid="document-viewer-full-screen"] {
+        display: none;
+    }
+}
+
+/*
  * Header: same height and same separator as the room header next to it, so both lines meet.
  * The Leveragers theme sets the room header to 52px with a 10 % black rule (config.json).
  */
