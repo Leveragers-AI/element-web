@@ -313,3 +313,13 @@ export function htmlHasScripts(html: string): boolean {
     }
     return false;
 }
+
+/**
+ * Inserts `preamble` at the start of an HTML document, after its doctype if it has one: anything before
+ * the doctype would switch the page to quirks mode and change its layout.
+ */
+export function withPreamble(html: string, preamble: string): string {
+    const doctype = /^\uFEFF?\s*<!doctype[^>]*>/i.exec(html);
+    if (!doctype) return preamble + html;
+    return doctype[0] + preamble + html.slice(doctype[0].length);
+}

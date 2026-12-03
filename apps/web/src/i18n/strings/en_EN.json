@@ -1654,7 +1654,6 @@
     "leveragers_document_viewer": {
         "code": "Code",
         "column_n": "Column %(n)s",
-        "content_blocked": "This document needs content from the internet to show. It is blocked here for your security. If you trust its source, download it and open it in your browser.",
         "empty": "This file is empty.",
         "exit_full_screen": "Exit full screen",
         "filter_rows": "Filter rows…",

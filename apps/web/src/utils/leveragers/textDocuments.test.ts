@@ -19,6 +19,7 @@ import {
     numericValue,
     parseCsv,
     textDocumentKind,
+    withPreamble,
 } from "./textDocuments";
 
 describe("textDocuments", () => {
@@ -152,5 +153,10 @@ describe("textDocuments", () => {
         expect(htmlHasScripts('<p>Le script de relance</p><a href="https://example.com/javascript:">lien</a>')).toBe(
             false,
         );
+    });
+    it("puts a preamble after the doctype, so the page keeps its standards mode", () => {
+        expect(withPreamble("<!DOCTYPE html>\n<html>", "<base>")).toBe("<!DOCTYPE html><base>\n<html>");
+        expect(withPreamble("\uFEFF <!doctype html><p>", "<base>")).toBe("\uFEFF <!doctype html><base><p>");
+        expect(withPreamble("<p>fragment</p>", "<base>")).toBe("<base><p>fragment</p>");
     });
 });

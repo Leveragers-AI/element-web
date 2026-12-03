@@ -15,8 +15,6 @@ import DownloadIcon from "@vector-im/compound-design-tokens/assets/web/icons/dow
 import { type DocumentMedia } from "../../../@types/document-viewer";
 import { _t } from "../../../languageHandler";
 import { FileDownloader } from "../../../utils/FileDownloader";
-import { type BlockedEffect, withPreamble } from "../../../usercontent/leveragers-html/htmlUsercontent";
-import { IsolatedHtmlFrame } from "./IsolatedHtmlFrame";
 import {
     compareCells,
     decodeText,
@@ -27,6 +25,7 @@ import {
     parseCsv,
     textDocumentKind,
     type TextDocumentKind,
+    withPreamble,
 } from "../../../utils/leveragers/textDocuments";
 
 const loggerText = logger.getChild("TextDocumentViewer");
@@ -471,12 +470,11 @@ function DataTable({ columns, rows }: { columns: string[]; rows: string[][] }): 
 }
 
 /**
- * An HTML document. Without code, it is shown as is in a sandboxed frame (no scripts, no same origin).
- * With code, its scripts run in an isolated frame with no network (`IsolatedHtmlFrame`). When the
- * document needed code or data from the internet to show, or when the isolated frame is not available,
- * a message replaces it: a half-drawn page would mislead. When only part of it is missing (a font, an
- * image), it stays, with a line above it. Both offer the file, to open outside the app (opening it in a
- * tab from here would give it the app's origin, and the session with it).
+ * An HTML document, never with its scripts: received files are untrusted, and running their code in the
+ * app could not be kept off the network (review of 03/12). Without code, it is shown in a sandboxed frame
+ * (no scripts, no same origin). With code, it could only show half-drawn, which would mislead: a message
+ * replaces it and offers the file, to open outside the app (opening it in a tab from here would give it
+ * the app's origin, and the session with it).
  */
 function HtmlPreview({
     html,
@@ -488,60 +486,28 @@ function HtmlPreview({
     onDownload: () => void;
 }): JSX.Element {
     const scripts = useMemo(() => htmlHasScripts(html), [html]);
-    const [isolated, setIsolated] = useState(true);
-    const [blocked, setBlocked] = useState<BlockedEffect | null>(null);
 
-    useEffect(() => {
-        setIsolated(true);
-        setBlocked(null);
-    }, [html]);
-
-    const download = (
-        <Button kind="secondary" size="md" Icon={DownloadIcon} onClick={onDownload}>
-            {_t("action|download")}
-        </Button>
-    );
-
-    if (scripts && (!isolated || blocked === "page")) {
+    if (scripts) {
         return (
             <div className="mx_LeveragersTextViewer_blocked" role="status">
                 <InfoIcon width="24" height="24" aria-hidden />
-                <p>
-                    {isolated
-                        ? _t("leveragers_document_viewer|content_blocked")
-                        : _t("leveragers_document_viewer|scripts_blocked")}
-                </p>
-                {download}
+                <p>{_t("leveragers_document_viewer|scripts_blocked")}</p>
+                <Button kind="secondary" size="md" Icon={DownloadIcon} onClick={onDownload}>
+                    {_t("action|download")}
+                </Button>
             </div>
         );
     }
 
     return (
         <div className="mx_LeveragersTextViewer_htmlWrap">
-            {scripts && blocked === "partial" && (
-                <div className="mx_LeveragersTextViewer_scriptsNotice" role="status">
-                    <InfoIcon width="20" height="20" aria-hidden />
-                    <p>{_t("leveragers_document_viewer|network_blocked")}</p>
-                    {download}
-                </div>
-            )}
-            {scripts ? (
-                <IsolatedHtmlFrame
-                    html={html}
-                    title={title}
-                    // A page-level block wins over a partial one; a partial one never hides the page.
-                    onBlocked={(effect) => setBlocked((current) => (current === "page" ? current : effect))}
-                    onUnavailable={() => setIsolated(false)}
-                />
-            ) : (
-                <iframe
-                    className="mx_LeveragersTextViewer_html"
-                    title={title}
-                    sandbox="allow-popups allow-popups-to-escape-sandbox"
-                    referrerPolicy="no-referrer"
-                    srcDoc={withPreamble(html, '<base target="_blank">')}
-                />
-            )}
+            <iframe
+                className="mx_LeveragersTextViewer_html"
+                title={title}
+                sandbox="allow-popups allow-popups-to-escape-sandbox"
+                referrerPolicy="no-referrer"
+                srcDoc={withPreamble(html, '<base target="_blank">')}
+            />
         </div>
     );
 }

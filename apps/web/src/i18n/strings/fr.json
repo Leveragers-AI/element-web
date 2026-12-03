@@ -1656,7 +1656,6 @@
     "leveragers_document_viewer": {
         "code": "Code",
         "column_n": "Colonne %(n)s",
-        "content_blocked": "Ce document a besoin d’éléments chargés depuis internet pour s’afficher. Ils sont bloqués ici pour votre sécurité. Si vous faites confiance à sa source, téléchargez-le et ouvrez-le dans votre navigateur.",
         "empty": "Ce fichier est vide.",
         "exit_full_screen": "Quitter le plein écran",
         "filter_rows": "Filtrer les lignes…",
