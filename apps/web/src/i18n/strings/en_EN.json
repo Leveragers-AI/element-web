@@ -1337,7 +1337,7 @@
         "detail_no_continue": "Try updating this browser if you're not using the latest version and try again.",
         "linux": "Linux",
         "macos": "Mac",
-        "supported_browsers": "For the best experience, use <Chrome>Chrome</Chrome>, <Firefox>Firefox</Firefox>, <Edge>Edge</Edge>, or <Safari>Safari</Safari>.",
+        "supported_browsers": "For the best experience, use <Chrome>Chrome</Chrome>, <Firefox>Firefox</Firefox>, <Edge>Edge</Edge>, <Safari>Safari</Safari>, or <Brave>Brave</Brave>.",
         "title": "%(brand)s does not support this browser",
         "use_desktop_heading": "Use %(brand)s Desktop instead",
         "use_mobile_heading": "Use %(brand)s on mobile instead",

@@ -10,10 +10,16 @@ Please see LICENSE files in the repository root for full details.
  * we need to, hopefully, unbrick user's devices by geting rid of unnecessary data.
  * */
 
-if (window.localStorage) {
-    Object.keys(window.localStorage).forEach((key) => {
-        if (key.startsWith("loglevel:")) {
-            window.localStorage.removeItem(key);
-        }
-    });
+// Leveragers: reading `window.localStorage` throws when the browser blocks the site's storage (Brave's shield
+// on "block all cookies"); vector/leveragers/storageBlocked.ts then explains it, the import must not crash.
+try {
+    if (window.localStorage) {
+        Object.keys(window.localStorage).forEach((key) => {
+            if (key.startsWith("loglevel:")) {
+                window.localStorage.removeItem(key);
+            }
+        });
+    }
+} catch {
+    // storage blocked: nothing to clean up
 }

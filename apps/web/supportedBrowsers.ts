@@ -12,7 +12,9 @@ import browserslist from "browserslist";
  * See https://github.com/element-hq/element-web#supported-environments
  */
 const SUPPORTED_BROWSER_QUERY =
-    "last 2 Chrome versions, last 2 Firefox versions, last 2 Safari versions, last 2 Edge versions";
+    // Leveragers: 6 versions instead of 2 (about six months), so that a browser a few weeks behind (Brave not yet
+    // restarted, an update waiting) no longer gets the "update your browser" banner.
+    "last 6 Chrome versions, last 6 Firefox versions, last 6 Safari versions, last 6 Edge versions";
 
 /**
  * Works out the oldest supported major version of each browser in {@link SUPPORTED_BROWSER_QUERY}, keyed by
