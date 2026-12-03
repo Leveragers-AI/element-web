@@ -37,6 +37,7 @@ import {
 import { filterBoolean } from "../../utils/arrays";
 import SettingsStore from "../../settings/SettingsStore";
 import { getKatex, loadKatex } from "../../utils/katex";
+import { inlineCodeCopyRenderer } from "../../utils/leveragers/inlineCodeCopy.tsx";
 
 /**
  * Options for configuring which renderers to apply.
@@ -165,6 +166,8 @@ const createReplacer = (props: EventContentBodyViewModelProps): Replacer => {
             : undefined,
         options.renderSpoilers ? spoilerRenderer : undefined,
         options.renderCodeBlocks ? codeBlockRenderer : undefined,
+        // Leveragers: a click on inline code copies it (passwords, identifiers), as in Telegram.
+        options.renderCodeBlocks ? inlineCodeCopyRenderer : undefined,
     ]);
 
     return combineRenderers(...replacers)({
