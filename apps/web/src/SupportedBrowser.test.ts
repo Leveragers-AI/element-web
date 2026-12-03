@@ -90,6 +90,27 @@ describe("SupportedBrowser", () => {
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
     ])("should not warn for supported browsers", testUserAgentFactory());
 
+    // Leveragers: tablets open the web app (vector/leveragers/mobileRedirect.ts), so their browsers are checked
+    // like a computer's, by version.
+    it.each([
+        // Chrome on an Android tablet (the parser counts every Android device as mobile)
+        "Mozilla/5.0 (Linux; Android 15; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+        // Firefox on an Android tablet
+        "Mozilla/5.0 (Android 15; Tablet; rv:159.0) Gecko/159.0 Firefox/159.0",
+        // Safari on an iPad in mobile-site mode ("Mobile Safari")
+        "Mozilla/5.0 (iPad; CPU OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1",
+        // Chrome on an iPad
+        "Mozilla/5.0 (iPad; CPU OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/156.0.7390.41 Mobile/15E148 Safari/604.1",
+    ])("should not warn for current browsers on tablets", testUserAgentFactory());
+
+    it.each([
+        // Safari 16 on an iPad in mobile-site mode
+        "Mozilla/5.0 (iPad; CPU OS 16_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1",
+    ])(
+        "should warn for outdated browsers on tablets",
+        testUserAgentFactory("Browser unsupported, unsupported user agent"),
+    );
+
     it.each([
         // Element Nightly on macOS
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) ElementNightly/2024072501 Chrome/126.0.6478.127 Electron/31.2.1 Safari/537.36",
