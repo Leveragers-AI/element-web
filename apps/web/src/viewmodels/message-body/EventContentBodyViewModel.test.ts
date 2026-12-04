@@ -26,6 +26,7 @@ import PlatformPeg from "../../PlatformPeg";
 import type BasePlatform from "../../BasePlatform";
 import SettingsStore from "../../settings/SettingsStore";
 import { getKatex, loadKatex } from "../../utils/katex";
+import { inlineCodeCopyRenderer } from "../../utils/leveragers/inlineCodeCopy.tsx";
 
 vi.mock("../../HtmlUtils", async () => ({
     ...(await vi.importActual("../../HtmlUtils")),
@@ -466,6 +467,7 @@ describe("EventContentBodyViewModel", () => {
             ambiguousLinkTooltipRenderer,
             spoilerRenderer,
             codeBlockRenderer,
+            inlineCodeCopyRenderer,
         );
     });
 

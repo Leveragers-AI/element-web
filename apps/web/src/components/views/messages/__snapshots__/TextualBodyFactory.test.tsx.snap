@@ -31,7 +31,12 @@ exports[`<TextualBody /> > renders formatted m.text correctly > linkification is
 >
   <p>
     Visit 
-    <code>
+    <code
+      aria-label="Copy https://matrix.org/"
+      class="mx_LeveragersCopyableCode"
+      role="button"
+      tabindex="0"
+    >
       https://matrix.org/
     </code>
   </p>
@@ -266,7 +271,12 @@ exports[`<TextualBody /> > renders formatted m.text correctly > pills do not app
   dir="auto"
 >
   <p>
-    <code>
+    <code
+      aria-label="Copy @room"
+      class="mx_LeveragersCopyableCode"
+      role="button"
+      tabindex="0"
+    >
       @room
     </code>
   </p>

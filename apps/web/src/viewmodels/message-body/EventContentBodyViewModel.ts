@@ -38,6 +38,7 @@ import { filterBoolean } from "../../utils/arrays";
 import SettingsStore from "../../settings/SettingsStore";
 import { getKatex, loadKatex } from "../../utils/katex";
 import { tableLabelsRenderer } from "../../utils/leveragers/tableLabels.ts";
+import { inlineCodeCopyRenderer } from "../../utils/leveragers/inlineCodeCopy.tsx";
 
 /**
  * Options for configuring which renderers to apply.
@@ -168,6 +169,8 @@ const createReplacer = (props: EventContentBodyViewModelProps): Replacer => {
         options.renderCodeBlocks ? codeBlockRenderer : undefined,
         // Leveragers: column names on table cells, for the card layout of narrow conversations.
         isHtml ? tableLabelsRenderer : undefined,
+        // Leveragers: a click on inline code copies it (passwords, identifiers), as in Telegram.
+        options.renderCodeBlocks ? inlineCodeCopyRenderer : undefined,
     ]);
 
     return combineRenderers(...replacers)({

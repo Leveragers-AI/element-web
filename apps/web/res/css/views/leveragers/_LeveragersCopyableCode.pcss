@@ -1,0 +1,21 @@
+/*
+Copyright 2026 Leveragers.
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/* Leveragers: inline code that copies itself on a click (CopyableInlineCode). */
+.mx_EventTile_content .markdown-body code.mx_LeveragersCopyableCode {
+    cursor: pointer;
+    transition: background-color 120ms ease-out;
+
+    &:hover {
+        background-color: rgba(15, 22, 39, 0.12) !important;
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: 1px;
+    }
+}
