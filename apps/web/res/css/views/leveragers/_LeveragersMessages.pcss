@@ -1,0 +1,124 @@
+/*
+Copyright 2026 Leveragers.
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/*
+ * Leveragers: nothing in a message scrolls sideways, as in the iOS app (Leveragers-AI/element-x-ios, PR #11).
+ * Code blocks wrap their lines, drafts read like messages, tables fit the message's width. This file is
+ * imported before rooms/_EventTile.pcss: its selectors are more specific and `!important` on purpose,
+ * to win over Element's rules and over the theme injected by the config.
+ */
+
+.mx_EventTile_content .markdown-body .mx_EventTile_pre_container {
+    > pre {
+        overflow-x: hidden !important;
+
+        /* Lines wrap; line breaks and indentation are kept. */
+        code {
+            white-space: pre-wrap !important;
+            overflow-wrap: anywhere !important;
+        }
+    }
+
+    /* A draft (an email, a message to send) in the messages' font, with room for its copy button. */
+    &.mx_EventTile_draft {
+        > pre {
+            padding-bottom: var(--cpd-space-10x) !important;
+        }
+
+        > pre,
+        > pre code {
+            font: var(--cpd-font-body-md-regular) !important;
+            font-family: inherit !important;
+            line-height: 1.55 !important;
+            letter-spacing: normal !important;
+        }
+
+        .mx_EventTile_copyButton {
+            top: auto;
+            bottom: var(--cpd-space-2x);
+        }
+    }
+
+    /* No hover on a touch screen: the copy button stays visible, and code keeps it clear of its text. */
+    @media (hover: none) {
+        .mx_EventTile_button {
+            visibility: visible !important;
+        }
+
+        &:not(.mx_EventTile_draft) > pre {
+            padding-inline-end: var(--cpd-space-10x) !important;
+        }
+    }
+}
+
+/* Tables stay within the message: as wide as their content, never wider than the message. Short columns
+   keep their width, long ones wrap between words. The scroll left in place only kicks in when even
+   breaking between words cannot fit (many columns of long words): content is never cut off. */
+.mx_EventTile_content .markdown-body table {
+    display: block !important;
+    width: fit-content !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+
+    :is(th, td) {
+        overflow-wrap: break-word !important;
+    }
+
+    /* Code and links have no spaces to break at: they may break anywhere. */
+    :is(code, a) {
+        white-space: pre-wrap !important;
+        overflow-wrap: anywhere !important;
+    }
+}
+
+/* A narrow conversation (small window, side panel open). */
+@container roomview (width < 640px) {
+    /* Two columns still fit: words may break if they must, and cells give back some padding. */
+    .mx_EventTile_content .markdown-body table :is(th, td) {
+        overflow-wrap: anywhere !important;
+        min-width: 0 !important;
+        padding-inline: var(--cpd-space-2x) !important;
+    }
+
+    /* Three columns or more: each row becomes a card of « column: value » lines (column names set on
+       the cells by utils/leveragers/tableLabels.ts). */
+    .mx_EventTile_content .markdown-body table:has(td[data-label]):has(tr > :nth-child(3)) {
+        width: 100% !important;
+
+        :is(thead, tbody, tfoot, tr, td) {
+            display: block !important;
+        }
+
+        /* The column names now sit in each card. */
+        thead,
+        tr:has(> th) {
+            display: none !important;
+        }
+
+        tr {
+            padding: var(--cpd-space-2x) 0 !important;
+            border-bottom: 1px solid rgba(15, 22, 39, 0.07) !important;
+
+            &:last-child {
+                border-bottom: 0 !important;
+            }
+        }
+
+        td {
+            border: 0 !important;
+            padding: var(--cpd-space-1x) var(--cpd-space-3x) !important;
+            overflow-wrap: break-word !important;
+
+            &[data-label]::before {
+                content: attr(data-label);
+                display: block;
+                font: var(--cpd-font-body-xs-semibold);
+                color: var(--cpd-color-text-secondary);
+            }
+        }
+    }
+}

@@ -457,7 +457,8 @@ describe("<TextualBody />", () => {
                 "<p><code>@room</code></p>\n<pre><code>@room\n</code></pre>\n",
             );
             const { container } = getComponent({ mxEvent: ev });
-            expect(container).toHaveTextContent("@room 1@room");
+            // Leveragers: a block of prose without a language is a draft, shown without line numbers.
+            expect(container).toHaveTextContent("@room @room");
             const content = container.querySelector(".mx_EventTile_body");
             expect(content).toMatchSnapshot();
         });

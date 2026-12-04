@@ -37,6 +37,7 @@ import {
 import { filterBoolean } from "../../utils/arrays";
 import SettingsStore from "../../settings/SettingsStore";
 import { getKatex, loadKatex } from "../../utils/katex";
+import { tableLabelsRenderer } from "../../utils/leveragers/tableLabels.ts";
 
 /**
  * Options for configuring which renderers to apply.
@@ -165,6 +166,8 @@ const createReplacer = (props: EventContentBodyViewModelProps): Replacer => {
             : undefined,
         options.renderSpoilers ? spoilerRenderer : undefined,
         options.renderCodeBlocks ? codeBlockRenderer : undefined,
+        // Leveragers: column names on table cells, for the card layout of narrow conversations.
+        isHtml ? tableLabelsRenderer : undefined,
     ]);
 
     return combineRenderers(...replacers)({

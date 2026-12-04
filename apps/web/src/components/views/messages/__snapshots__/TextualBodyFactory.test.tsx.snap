@@ -273,19 +273,11 @@ exports[`<TextualBody /> > renders formatted m.text correctly > pills do not app
   
 
   <div
-    class="mx_EventTile_pre_container"
+    class="mx_EventTile_pre_container mx_EventTile_draft"
   >
     <pre
-      class="mx_EventTile_collapsedCodeBlock"
+      class=""
     >
-      <span
-        class="mx_EventTile_lineNumbers"
-        data-event-tile-line-numbers="true"
-      >
-        <span>
-          1
-        </span>
-      </span>
       <div
         style="display: contents;"
       >
