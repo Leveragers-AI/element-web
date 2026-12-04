@@ -1338,7 +1338,7 @@
         "learn_more": "En savoir plus",
         "linux": "Linux",
         "macos": "MAC",
-        "supported_browsers": "Pour une expérience optimale, utilisez <Chrome>Chrome</Chrome>, <Firefox>Firefox</Firefox>, <Edge>Edge</Edge>, ou <Safari>Safari</Safari>.",
+        "supported_browsers": "Pour une expérience optimale, utilisez <Chrome>Chrome</Chrome>, <Firefox>Firefox</Firefox>, <Edge>Edge</Edge>, <Safari>Safari</Safari> ou <Brave>Brave</Brave>.",
         "title": "Navigateur non pris en charge",
         "use_desktop_heading": "Utilisez plutôt %(brand)s Desktop",
         "use_mobile_heading": "Utilisez plutôt %(brand)s sur votre appareil mobile",

@@ -18,6 +18,7 @@ import { parseAppUrl } from "./url_utils";
 import { preloadCryptoIfLoggedIn } from "./preloadCrypto";
 import { showInstallScreenIfNeeded } from "./leveragers/installScreen";
 import { isPhone } from "./leveragers/mobileRedirect";
+import { isStorageBlocked, showStorageBlocked } from "./leveragers/storageBlocked";
 import "./modernizr.cjs";
 import { polyfillTouchEvent } from "../@types/polyfill";
 
@@ -110,6 +111,12 @@ const supportedBrowser = checkBrowserFeatures();
 // the browser to use as much parallelism as it can.
 // Load parallelism is based on research in https://github.com/element-hq/element-web/issues/12253
 async function start(): Promise<void> {
+    // Leveragers: storage blocked (Brave's shield, "block all cookies"): say so instead of a blank page.
+    if (isStorageBlocked()) {
+        await showStorageBlocked();
+        return;
+    }
+
     preloadCryptoIfLoggedIn();
 
     if (shouldPolyFillIntlSegmenter()) {

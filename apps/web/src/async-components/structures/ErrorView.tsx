@@ -28,12 +28,7 @@ interface IProps {
 export const ErrorView: React.FC<IProps> = ({ title, messages, footer, children }) => {
     return (
         <div className="mx_ErrorView cpd-theme-light">
-            <img
-                className="mx_ErrorView_logo"
-                height="160"
-                src="vector-icons/1024.png"
-                alt="Agents by Leveragers"
-            />
+            <img className="mx_ErrorView_logo" height="160" src="vector-icons/1024.png" alt="Agents by Leveragers" />
             <div className="mx_ErrorView_container">
                 <Heading size="md" weight="semibold">
                     {title}
@@ -186,6 +181,8 @@ export const UnsupportedBrowserView: React.FC<{
                         Firefox: linkFactory("https://firefox.com"),
                         Edge: linkFactory("https://microsoft.com/edge"),
                         Safari: linkFactory("https://apple.com/safari"),
+                        // Leveragers: Brave (Chromium) is supported too.
+                        Brave: linkFactory("https://brave.com"),
                     },
                 )}
             </Text>
