@@ -10,9 +10,9 @@ import "./index.css";
 import "@fontsource/inter/400.css";
 import "@fontsource/inter/600.css";
 
-import { fetchAppLinks, pageLanguage, platformOrder, renderStoreLinks, TEXTS } from "./agentsApps.ts";
+import { pageLanguage, TEXTS } from "./agentsApps.ts";
 
-// Leveragers: the page sends phones to the Agents apps (agentsApps.ts), not to Element's.
+// Leveragers: the page sends phones to the Agents mobile app the team sent them (agentsApps.ts), not to Element's.
 
 function onBackToWebClick(event: MouseEvent): void {
     event.preventDefault();
@@ -20,7 +20,7 @@ function onBackToWebClick(event: MouseEvent): void {
     window.location.href = "../";
 }
 
-async function initPage(): Promise<void> {
+function initPage(): void {
     const language = pageLanguage(navigator.languages?.length ? navigator.languages : [navigator.language]);
     const texts = TEXTS[language];
     document.documentElement.lang = language;
@@ -30,9 +30,6 @@ async function initPage(): Promise<void> {
     }
 
     document.getElementById("back_to_web_button")!.onclick = onBackToWebClick;
-
-    const links = await fetchAppLinks();
-    renderStoreLinks(document.getElementById("store_links")!, links, platformOrder(navigator.userAgent), texts);
 }
 
-void initPage();
+initPage();
