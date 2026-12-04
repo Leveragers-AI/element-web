@@ -1654,11 +1654,13 @@
         "space_rejoin_warning_restricted": "Cet espace est réservé et vous ne pourrez y accéder uniquement si vous êtes dans un espace autorisé ou si vous y êtes invité."
     },
     "leveragers_document_viewer": {
+        "actual_size": "100 %",
         "code": "Code",
         "column_n": "Colonne %(n)s",
         "empty": "Ce fichier est vide.",
         "exit_full_screen": "Quitter le plein écran",
         "filter_rows": "Filtrer les lignes…",
+        "fit_percent": "Ajusté · %(percent)s %",
         "full_screen": "Plein écran",
         "invalid_json": "Ce fichier n'est pas un JSON valide : il est affiché tel quel.",
         "more_items": {
@@ -1690,7 +1692,8 @@
         "table": "Tableau",
         "table_too_large": "Trop grand pour s’afficher en tableau : il est affiché en texte. Téléchargez-le pour l’ouvrir dans un tableur.",
         "too_large": "Ce fichier dépasse 5 Mo, la limite de l'aperçu. Téléchargez-le pour l'ouvrir.",
-        "tree": "Arbre"
+        "tree": "Arbre",
+        "zoom": "Zoom"
     },
     "leveragers_install": {
         "address_copied": "Adresse copiée",

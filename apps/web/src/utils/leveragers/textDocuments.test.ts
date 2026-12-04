@@ -15,11 +15,14 @@ import {
     decodeText,
     highlightLanguage,
     HTML_PREVIEW_CSP,
+    htmlFitLayout,
     htmlHasScripts,
     htmlPreviewSource,
     isNumericColumn,
     jsonRecordList,
     jsonTable,
+    MAX_HTML_WIDTH,
+    neededHtmlWidth,
     MAX_TABLE_CELLS,
     MAX_TABLE_COLUMNS,
     numericValue,
@@ -251,6 +254,41 @@ describe("textDocuments", () => {
             const wide = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`k${i}`, i]));
             const records = Array.from({ length: Math.ceil(MAX_TABLE_CELLS / 100) + 1 }, () => wide);
             expect(jsonTable(records)).toBe("too_large");
+        });
+    });
+
+    describe("HTML page wider than its panel", () => {
+        it("needs the width its content takes, scrollbar included, and nothing when it fits", () => {
+            // A dashboard with a minimum width of 1440 px, in an 800 px frame with a 15 px scrollbar.
+            expect(neededHtmlWidth(1440, 785, 800)).toBe(1455);
+            expect(neededHtmlWidth(800, 800, 800)).toBe(0);
+            expect(neededHtmlWidth(801, 800, 800)).toBe(0);
+            // A page that grows with its window stops somewhere.
+            expect(neededHtmlWidth(99_999, 800, 800)).toBe(MAX_HTML_WIDTH);
+        });
+
+        it("lays it out at that width and shrinks it to the panel, or leaves it at real size", () => {
+            expect(htmlFitLayout(1600, 800, 600, true)).toEqual({
+                width: 1600,
+                height: 1200,
+                scale: 0.5,
+                overflow: true,
+            });
+            expect(htmlFitLayout(1600, 800, 600, false)).toEqual({
+                width: null,
+                height: null,
+                scale: 1,
+                overflow: true,
+            });
+            expect(htmlFitLayout(0, 800, 600, true)).toEqual({ width: null, height: null, scale: 1, overflow: false });
+            expect(htmlFitLayout(700, 800, 600, true)).toEqual({
+                width: null,
+                height: null,
+                scale: 1,
+                overflow: false,
+            });
+            // Not laid out yet: nothing to fit.
+            expect(htmlFitLayout(1600, 0, 0, true)).toEqual({ width: null, height: null, scale: 1, overflow: false });
         });
     });
 });
