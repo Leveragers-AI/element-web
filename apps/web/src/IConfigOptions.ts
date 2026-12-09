@@ -35,6 +35,11 @@ export interface ConfigOptions extends WebConfigJson {
      * (see `vector/leveragers/frontDoor.ts`). Absent: https://login.leveragers.com.
      */
     leveragers_front_door_url?: string;
+    /**
+     * Leveragers: when true, Element no longer shows the "New login. Was this you?" toast for each new unverified
+     * session of the user (see `utils/leveragers/newLoginToast.ts`). Absent or false: Element's behaviour.
+     */
+    leveragers_hide_new_login_toast?: boolean;
 }
 
 /**
