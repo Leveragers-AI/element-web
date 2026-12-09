@@ -99,4 +99,33 @@ describe("<UploadConfirmDialog /> (Leveragers)", () => {
         });
         expect(drop.defaultPrevented).toBe(false);
     });
+
+    describe("file strip", () => {
+        const image = new File(["png"], "photo.png", { type: "image/png" });
+        const pdf = new File(["pdf"], "rapport.pdf", { type: "application/pdf" });
+
+        it("is not shown for a single file", () => {
+            render(<UploadConfirmDialog file={file} files={[file]} onFinished={vi.fn()} />);
+            expect(screen.queryByRole("list")).toBeNull();
+        });
+
+        it("shows every file, the current one marked, images as thumbnails and others with their extension", () => {
+            render(<UploadConfirmDialog file={image} files={[image, pdf, file]} totalFiles={3} onFinished={vi.fn()} />);
+            const tiles = screen.getAllByRole("listitem");
+            expect(tiles.map((t) => t.getAttribute("aria-label"))).toEqual(["photo.png", "rapport.pdf", "notes.txt"]);
+            expect(tiles[0]).toHaveAttribute("aria-current", "true");
+            expect(tiles[1]).not.toHaveAttribute("aria-current");
+            expect(tiles[0].querySelector("img")).not.toBeNull();
+            expect(tiles[1]).toHaveTextContent("PDF");
+            expect(tiles[2]).toHaveTextContent("TXT");
+        });
+
+        it("shows the files added from the dialog", async () => {
+            const files = [file];
+            const onAddFiles = (added: File[]): number => files.push(...added);
+            render(<UploadConfirmDialog file={file} files={files} onFinished={vi.fn()} onAddFiles={onAddFiles} />);
+            await userEvent.upload(screen.getByTestId("upload-add-files-input"), [pdf]);
+            expect(screen.getAllByRole("listitem")).toHaveLength(2);
+        });
+    });
 });

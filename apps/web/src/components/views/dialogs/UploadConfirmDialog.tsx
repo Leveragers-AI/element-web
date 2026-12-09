@@ -26,6 +26,7 @@ import { MediaPreviewGroupViewModel } from "../../../viewmodels/message-body/Med
 import { getKeyBindingsManager } from "../../../KeyBindingsManager";
 import { KeyBindingAction } from "../../../accessibility/KeyboardShortcuts";
 import { fitCaptionHeight, useFileDrop } from "../../../utils/leveragers/uploadDialog";
+import UploadFileStrip from "../leveragers/UploadFileStrip";
 
 interface IProps {
     file: File;
@@ -45,6 +46,8 @@ interface IProps {
      * Absent: no "Add files" button.
      */
     onAddFiles?: (files: File[]) => number;
+    /** Leveragers: every file of the upload (the same list `onAddFiles` adds to), shown under the preview from 2 files. */
+    files?: File[];
 }
 
 const previewableFormats = ["video", "audio", "image"];
@@ -120,6 +123,7 @@ export default function UploadConfirmDialog({
     onFinished,
     initialCaption,
     onAddFiles,
+    files,
 }: IProps): JSX.Element {
     const vm = useCreateAutoDisposedViewModel(() => new UploadPreviewViewModel(file));
     const [caption, setCaption] = useState(initialCaption ?? "");
@@ -207,6 +211,7 @@ export default function UploadConfirmDialog({
                         <MediaPreviewGroupPreview vm={vm} />
                     </div>
                 </div>
+                {files && files.length > 1 && <UploadFileStrip files={files} currentIndex={currentIndex} />}
                 <Field
                     className="mx_UploadConfirmDialog_caption"
                     element="textarea"

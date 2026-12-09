@@ -522,6 +522,7 @@ export default class ContentMessages {
                     currentIndex: i,
                     totalFiles: okFiles.length,
                     initialCaption: draftText,
+                    files: okFiles,
                     // Leveragers: files added from the dialog go after the ones already queued.
                     onAddFiles: (added: File[]): number => {
                         const tooBig = added.filter((f) => !this.isFileSizeAcceptable(f));

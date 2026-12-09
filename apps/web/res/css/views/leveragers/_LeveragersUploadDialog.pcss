@@ -87,3 +87,63 @@ Please see LICENSE files in the repository root for full details.
         }
     }
 }
+
+/* Every file of the upload under the preview (components/views/leveragers/UploadFileStrip.tsx). */
+.mx_UploadFileStrip {
+    display: flex;
+    gap: var(--cpd-space-2x);
+    margin: var(--cpd-space-3x) 0 0;
+    padding: 3px; /* room for the outline of the current tile */
+    list-style: none;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    /* Its width never widens the dialog (sized by its content): past the dialog's width, the row scrolls. */
+    contain: inline-size;
+}
+
+.mx_UploadFileStrip_tile {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    border: 1px solid var(--cpd-color-border-interactive-secondary);
+    border-radius: 10px;
+    background-color: var(--cpd-color-bg-canvas-default);
+    overflow: hidden;
+
+    img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+}
+
+.mx_UploadFileStrip_current {
+    outline: 2px solid var(--cpd-color-text-primary);
+    outline-offset: 1px;
+}
+
+/* A file that is not an image: a small sheet with a coloured band and its extension. */
+.mx_UploadFileStrip_sheet {
+    position: relative;
+    width: 22px;
+    height: 28px;
+    border: 1px solid var(--cpd-color-border-interactive-secondary);
+    border-radius: 3px;
+    background-color: #fff;
+    overflow: hidden;
+
+    span {
+        position: absolute;
+        inset: auto 0 0;
+        height: 11px;
+        font-size: 6.5px;
+        font-weight: 700;
+        line-height: 11px;
+        letter-spacing: 0.03em;
+        text-align: center;
+        color: #fff;
+    }
+}
