@@ -144,12 +144,11 @@ export default function UploadConfirmDialog({
         [onAddFiles],
     );
 
+    // Leveragers: with several files left, one "Upload" button sends them all, and the title counts them.
+    const remaining = total - currentIndex;
     let title: string;
-    if (total > 1 && currentIndex !== undefined) {
-        title = _t("upload_file|title_progress", {
-            current: currentIndex + 1,
-            total,
-        });
+    if (remaining > 1) {
+        title = _t("leveragers_upload|title_count", { count: remaining });
     } else {
         title = _t("upload_file|title");
     }
@@ -166,6 +165,8 @@ export default function UploadConfirmDialog({
         onFinished(true, true, caption.trim());
     }, [onFinished, caption]);
 
+    const onSendClick = remaining > 1 ? onUploadAllClick : onUploadClick;
+
     const onCaptionKeyDown = useCallback(
         (ev: React.KeyboardEvent): void => {
             // Same keys as the message composer: Enter sends (or Ctrl+Enter, per the user's setting),
@@ -173,20 +174,11 @@ export default function UploadConfirmDialog({
             if (ev.nativeEvent.isComposing) return;
             if (getKeyBindingsManager().getMessageComposerAction(ev) === KeyBindingAction.SendMessage) {
                 ev.preventDefault();
-                onUploadClick();
+                onSendClick();
             }
         },
-        [onUploadClick],
+        [onSendClick],
     );
-
-    let uploadAllButton: JSX.Element | undefined;
-    if (currentIndex + 1 < total) {
-        uploadAllButton = (
-            <button onClick={onUploadAllClick} className="mx_LegacyDialogButton" type="button">
-                {_t("upload_file|upload_all_button")}
-            </button>
-        );
-    }
 
     return (
         <BaseDialog
@@ -219,7 +211,7 @@ export default function UploadConfirmDialog({
             <DialogButtons
                 primaryButton={_t("action|upload")}
                 hasCancel={false}
-                onPrimaryButtonClick={onUploadClick}
+                onPrimaryButtonClick={onSendClick}
                 additive={
                     onAddFiles && (
                         <>
@@ -242,9 +234,7 @@ export default function UploadConfirmDialog({
                         </>
                     )
                 }
-            >
-                {uploadAllButton}
-            </DialogButtons>
+            />
         </BaseDialog>
     );
 }

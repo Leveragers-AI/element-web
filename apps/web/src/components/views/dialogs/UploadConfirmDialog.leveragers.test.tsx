@@ -27,10 +27,11 @@ describe("<UploadConfirmDialog /> (Leveragers)", () => {
         expect(screen.queryByRole("button", { name: "Add files" })).toBeNull();
     });
 
-    it("adds the picked files, then counts them in the title and offers Upload all", async () => {
+    it("adds the picked files, counts them in the title, and sends them all with Upload", async () => {
         const onAddFiles = vi.fn().mockReturnValue(3);
-        render(<UploadConfirmDialog file={file} onFinished={vi.fn()} onAddFiles={onAddFiles} />);
-        expect(screen.queryByRole("button", { name: "Upload all" })).toBeNull();
+        const onFinished = vi.fn();
+        render(<UploadConfirmDialog file={file} onFinished={onFinished} onAddFiles={onAddFiles} />);
+        expect(screen.getByText("Upload files")).toBeInTheDocument();
 
         const picked = [
             new File(["b"], "b.txt", { type: "text/plain" }),
@@ -39,8 +40,18 @@ describe("<UploadConfirmDialog /> (Leveragers)", () => {
         await userEvent.upload(screen.getByTestId("upload-add-files-input"), picked);
 
         expect(onAddFiles).toHaveBeenCalledWith(picked);
-        expect(screen.getByText("Upload files (1 of 3)")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Upload all" })).toBeInTheDocument();
+        expect(screen.getByText("Upload 3 files")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Upload all" })).toBeNull();
+
+        await userEvent.click(screen.getByRole("button", { name: "Upload" }));
+        expect(onFinished).toHaveBeenCalledWith(true, true, "");
+    });
+
+    it("sends all the files on Enter too", async () => {
+        const onFinished = vi.fn();
+        render(<UploadConfirmDialog file={file} totalFiles={2} onFinished={onFinished} />);
+        await userEvent.type(screen.getByRole("textbox", { name: "Add a message" }), "Both files{Enter}");
+        expect(onFinished).toHaveBeenCalledWith(true, true, "Both files");
     });
 
     it("keeps the typed message when files are added", async () => {

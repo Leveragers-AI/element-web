@@ -1771,7 +1771,11 @@
         "success_title_windows": "Last step: pin it to the taskbar"
     },
     "leveragers_upload": {
-        "add_files": "Add files"
+        "add_files": "Add files",
+        "title_count": {
+            "one": "Upload %(count)s file",
+            "other": "Upload %(count)s files"
+        }
     },
     "lightbox": {
         "rotate_left": "Rotate Left",

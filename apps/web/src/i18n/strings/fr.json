@@ -1774,7 +1774,11 @@
         "success_title_windows": "Dernière étape : épinglez l’application à la barre des tâches"
     },
     "leveragers_upload": {
-        "add_files": "Ajouter des fichiers"
+        "add_files": "Ajouter des fichiers",
+        "title_count": {
+            "one": "Envoyer %(count)s fichier",
+            "other": "Envoyer %(count)s fichiers"
+        }
     },
     "lightbox": {
         "rotate_left": "Tourner à gauche",
