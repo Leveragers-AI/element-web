@@ -8,7 +8,7 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import React from "react";
-import { render, screen } from "test-utils-rtl";
+import { act, render, screen } from "test-utils-rtl";
 import userEvent from "@testing-library/user-event";
 import { vi, describe, it, expect } from "vitest";
 
@@ -17,9 +17,9 @@ import UploadConfirmDialog from "./UploadConfirmDialog.tsx";
 describe("<UploadConfirmDialog /> (Leveragers)", () => {
     const file = new File(["hello"], "notes.txt", { type: "text/plain" });
 
-    it("shows a 4-line message field", () => {
+    it("shows a 3-line message field", () => {
         render(<UploadConfirmDialog file={file} onFinished={vi.fn()} />);
-        expect(screen.getByRole("textbox", { name: "Add a message" })).toHaveAttribute("rows", "4");
+        expect(screen.getByRole("textbox", { name: "Add a message" })).toHaveAttribute("rows", "3");
     });
 
     it("has no Add files button when the caller cannot add files", () => {
@@ -60,5 +60,43 @@ describe("<UploadConfirmDialog /> (Leveragers)", () => {
         await userEvent.type(field, "About these files");
         await userEvent.upload(screen.getByTestId("upload-add-files-input"), [new File(["b"], "b.txt")]);
         expect(field).toHaveValue("About these files");
+    });
+
+    /** A drag event carrying `files`, as the browser sends it over the window. */
+    function fileDrag(type: string, files: File[]): Event {
+        const ev = new Event(type, { bubbles: true, cancelable: true });
+        Object.defineProperty(ev, "dataTransfer", {
+            value: { types: ["Files"], files, dropEffect: "none" },
+        });
+        return ev;
+    }
+
+    it("adds the files dropped on the window, with a hint while they are dragged", () => {
+        const onAddFiles = vi.fn().mockReturnValue(2);
+        render(<UploadConfirmDialog file={file} onFinished={vi.fn()} onAddFiles={onAddFiles} />);
+        const dropped = [new File(["b"], "b.txt", { type: "text/plain" })];
+
+        act(() => {
+            window.dispatchEvent(fileDrag("dragenter", dropped));
+        });
+        expect(screen.getByText("Drop to add the files")).toBeInTheDocument();
+
+        const drop = fileDrag("drop", dropped);
+        act(() => {
+            window.dispatchEvent(drop);
+        });
+        expect(drop.defaultPrevented).toBe(true);
+        expect(onAddFiles).toHaveBeenCalledWith(dropped);
+        expect(screen.queryByText("Drop to add the files")).toBeNull();
+        expect(screen.getByText("Upload 2 files")).toBeInTheDocument();
+    });
+
+    it("ignores drops when the caller cannot add files", () => {
+        render(<UploadConfirmDialog file={file} onFinished={vi.fn()} />);
+        const drop = fileDrag("drop", [new File(["b"], "b.txt")]);
+        act(() => {
+            window.dispatchEvent(drop);
+        });
+        expect(drop.defaultPrevented).toBe(false);
     });
 });

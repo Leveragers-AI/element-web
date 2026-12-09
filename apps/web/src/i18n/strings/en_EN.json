@@ -1772,6 +1772,7 @@
     },
     "leveragers_upload": {
         "add_files": "Add files",
+        "drop_hint": "Drop to add the files",
         "title_count": {
             "one": "Upload %(count)s file",
             "other": "Upload %(count)s files"

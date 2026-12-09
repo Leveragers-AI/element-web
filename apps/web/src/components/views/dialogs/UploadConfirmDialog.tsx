@@ -25,7 +25,7 @@ import {
 import { MediaPreviewGroupViewModel } from "../../../viewmodels/message-body/MediaPreviewGroupViewModel";
 import { getKeyBindingsManager } from "../../../KeyBindingsManager";
 import { KeyBindingAction } from "../../../accessibility/KeyboardShortcuts";
-import { fitCaptionHeight } from "../../../utils/leveragers/uploadDialog";
+import { fitCaptionHeight, useFileDrop } from "../../../utils/leveragers/uploadDialog";
 
 interface IProps {
     file: File;
@@ -134,15 +134,23 @@ export default function UploadConfirmDialog({
     // Leveragers: files added from the dialog change the total.
     const [total, setTotal] = useState(totalFiles);
     const addFilesRef = useRef<HTMLInputElement>(null);
-    const onAddFilesChange = useCallback(
-        (ev: React.ChangeEvent<HTMLInputElement>): void => {
-            const picked = Array.from(ev.target.files ?? []);
-            ev.target.value = ""; // the same file can be picked again
+    const addFiles = useCallback(
+        (picked: File[]): void => {
             if (picked.length && onAddFiles) setTotal(onAddFiles(picked));
             captionRef.current?.focus();
         },
         [onAddFiles],
     );
+    const onAddFilesChange = useCallback(
+        (ev: React.ChangeEvent<HTMLInputElement>): void => {
+            const picked = Array.from(ev.target.files ?? []);
+            ev.target.value = ""; // the same file can be picked again
+            addFiles(picked);
+        },
+        [addFiles],
+    );
+    // Leveragers: files dropped on the window are added too.
+    const dragging = useFileDrop(onAddFiles ? addFiles : undefined);
 
     // Leveragers: with several files left, one "Upload" button sends them all, and the title counts them.
     const remaining = total - currentIndex;
@@ -189,6 +197,11 @@ export default function UploadConfirmDialog({
             contentId="mx_Dialog_content"
         >
             <div id="mx_Dialog_content">
+                {dragging && (
+                    <div className="mx_UploadConfirmDialog_dropHint" aria-hidden>
+                        {_t("leveragers_upload|drop_hint")}
+                    </div>
+                )}
                 <div className="mx_UploadConfirmDialog_previewOuter">
                     <div className="mx_UploadConfirmDialog_previewInner">
                         <MediaPreviewGroupPreview vm={vm} />
@@ -198,7 +211,7 @@ export default function UploadConfirmDialog({
                     className="mx_UploadConfirmDialog_caption"
                     element="textarea"
                     label={_t("upload_file|caption_label")}
-                    rows={4}
+                    rows={3}
                     autoComplete="off"
                     autoFocus={true}
                     value={caption}
@@ -226,7 +239,11 @@ export default function UploadConfirmDialog({
                             <button
                                 className="mx_LegacyDialogButton cancel mx_UploadConfirmDialog_addFiles"
                                 type="button"
-                                onClick={() => addFilesRef.current?.click()}
+                                onClick={() => {
+                                    addFilesRef.current?.click();
+                                    // Back to the message: the button does not stay in its focused state.
+                                    captionRef.current?.focus();
+                                }}
                             >
                                 <PlusIcon aria-hidden width="20" height="20" />
                                 {_t("leveragers_upload|add_files")}

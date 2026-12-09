@@ -5,12 +5,12 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-/* Message field of the upload dialog: 4 lines at first, grows up to 8 (utils/leveragers/uploadDialog.ts). */
+/* Message field of the upload dialog: 3 lines at first, grows up to 6 (utils/leveragers/uploadDialog.ts). */
 .mx_UploadConfirmDialog_caption textarea {
     /* The text scrolls below the label that sits on the border, instead of under it. */
     margin-top: 8px;
     padding-top: 2px;
-    max-height: calc(8lh + 10px);
+    max-height: calc(6lh + 10px);
     overflow-y: auto;
 }
 
@@ -28,12 +28,44 @@ Please see LICENSE files in the repository root for full details.
     }
 }
 
-/* "Add files": a secondary button, with its icon. */
+/* "Add files": a secondary button with its icon, on the dialog's own background (no white fill). */
 .mx_Dialog_buttons button.mx_LegacyDialogButton.mx_UploadConfirmDialog_addFiles {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
+    background-color: transparent;
+    border-color: var(--cpd-color-border-interactive-secondary);
+    transition: background-color 0.15s ease-out;
+
+    &:hover {
+        background-color: var(--cpd-color-bg-subtle-secondary);
+    }
+
+    /* The focus ring only for the keyboard, not after a click. */
+    &:focus:not(:focus-visible) {
+        outline: none;
+    }
+}
+
+/* While files are dragged over the window: a hint over the dialog. */
+.mx_UploadConfirmDialog #mx_Dialog_content {
+    position: relative;
+}
+
+.mx_UploadConfirmDialog_dropHint {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px dashed var(--cpd-color-border-interactive-primary);
+    border-radius: 16px;
+    background-color: color-mix(in srgb, var(--cpd-color-bg-canvas-default) 90%, transparent);
+    font: var(--cpd-font-body-lg-semibold);
+    color: var(--cpd-color-text-primary);
+    pointer-events: none;
 }
 
 /* On a phone: both buttons full width, one above the other, "Upload" at the bottom. */
