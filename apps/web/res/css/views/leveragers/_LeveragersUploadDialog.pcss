@@ -1,0 +1,37 @@
+/*
+Copyright 2026 Leveragers.
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/* Message field of the upload dialog: 4 lines at first, grows up to 8 (utils/leveragers/uploadDialog.ts). */
+.mx_UploadConfirmDialog_caption textarea {
+    /* The text scrolls below the label that sits on the border, instead of under it. */
+    margin-top: 8px;
+    padding-top: 2px;
+    max-height: calc(8lh + 10px);
+    overflow-y: auto;
+}
+
+/* "Add files" on the left, the send buttons on the right; on a narrow window they wrap instead of overlapping. */
+.mx_UploadConfirmDialog .mx_Dialog_buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    column-gap: var(--buttons-dialog-gap-column);
+
+    .mx_Dialog_buttons_additive {
+        float: none;
+        display: flex;
+        align-items: center;
+    }
+}
+
+/* "Add files": a secondary button, with its icon. */
+.mx_Dialog_buttons button.mx_LegacyDialogButton.mx_UploadConfirmDialog_addFiles {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}

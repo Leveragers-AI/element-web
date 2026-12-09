@@ -7,7 +7,8 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { useCallback, useEffect, useRef, useState, type JSX } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, type JSX } from "react";
+import { PlusIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 
 import { _t } from "../../../languageHandler";
 import BaseDialog from "./BaseDialog";
@@ -24,6 +25,7 @@ import {
 import { MediaPreviewGroupViewModel } from "../../../viewmodels/message-body/MediaPreviewGroupViewModel";
 import { getKeyBindingsManager } from "../../../KeyBindingsManager";
 import { KeyBindingAction } from "../../../accessibility/KeyboardShortcuts";
+import { fitCaptionHeight } from "../../../utils/leveragers/uploadDialog";
 
 interface IProps {
     file: File;
@@ -38,6 +40,11 @@ interface IProps {
     onFinished: (uploadConfirmed: boolean, uploadAll?: boolean, caption?: string) => void;
     /** Text already typed in the composer, shown in the message field when the dialog opens. */
     initialCaption?: string;
+    /**
+     * Leveragers: adds files picked from the dialog after the ones already queued, and returns the new total.
+     * Absent: no "Add files" button.
+     */
+    onAddFiles?: (files: File[]) => number;
 }
 
 const previewableFormats = ["video", "audio", "image"];
@@ -112,6 +119,7 @@ export default function UploadConfirmDialog({
     totalFiles = 1,
     onFinished,
     initialCaption,
+    onAddFiles,
 }: IProps): JSX.Element {
     const vm = useCreateAutoDisposedViewModel(() => new UploadPreviewViewModel(file));
     const [caption, setCaption] = useState(initialCaption ?? "");
@@ -121,12 +129,26 @@ export default function UploadConfirmDialog({
         const field = captionRef.current;
         if (initialCaption && field) field.setSelectionRange(initialCaption.length, initialCaption.length);
     }, [initialCaption]);
+    // Leveragers: the field grows with the text, up to its maximum height.
+    useLayoutEffect(() => fitCaptionHeight(captionRef.current), [caption]);
+    // Leveragers: files added from the dialog change the total.
+    const [total, setTotal] = useState(totalFiles);
+    const addFilesRef = useRef<HTMLInputElement>(null);
+    const onAddFilesChange = useCallback(
+        (ev: React.ChangeEvent<HTMLInputElement>): void => {
+            const picked = Array.from(ev.target.files ?? []);
+            ev.target.value = ""; // the same file can be picked again
+            if (picked.length && onAddFiles) setTotal(onAddFiles(picked));
+            captionRef.current?.focus();
+        },
+        [onAddFiles],
+    );
 
     let title: string;
-    if (totalFiles > 1 && currentIndex !== undefined) {
+    if (total > 1 && currentIndex !== undefined) {
         title = _t("upload_file|title_progress", {
             current: currentIndex + 1,
-            total: totalFiles,
+            total,
         });
     } else {
         title = _t("upload_file|title");
@@ -158,7 +180,7 @@ export default function UploadConfirmDialog({
     );
 
     let uploadAllButton: JSX.Element | undefined;
-    if (currentIndex + 1 < totalFiles) {
+    if (currentIndex + 1 < total) {
         uploadAllButton = (
             <button onClick={onUploadAllClick} className="mx_LegacyDialogButton" type="button">
                 {_t("upload_file|upload_all_button")}
@@ -184,7 +206,7 @@ export default function UploadConfirmDialog({
                     className="mx_UploadConfirmDialog_caption"
                     element="textarea"
                     label={_t("upload_file|caption_label")}
-                    rows={2}
+                    rows={4}
                     autoComplete="off"
                     autoFocus={true}
                     value={caption}
@@ -198,6 +220,28 @@ export default function UploadConfirmDialog({
                 primaryButton={_t("action|upload")}
                 hasCancel={false}
                 onPrimaryButtonClick={onUploadClick}
+                additive={
+                    onAddFiles && (
+                        <>
+                            <input
+                                ref={addFilesRef}
+                                type="file"
+                                multiple
+                                hidden
+                                onChange={onAddFilesChange}
+                                data-testid="upload-add-files-input"
+                            />
+                            <button
+                                className="mx_LegacyDialogButton cancel mx_UploadConfirmDialog_addFiles"
+                                type="button"
+                                onClick={() => addFilesRef.current?.click()}
+                            >
+                                <PlusIcon aria-hidden width="20" height="20" />
+                                {_t("leveragers_upload|add_files")}
+                            </button>
+                        </>
+                    )
+                }
             >
                 {uploadAllButton}
             </DialogButtons>
