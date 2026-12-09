@@ -12,6 +12,7 @@ import { logger } from "matrix-js-sdk/src/logger";
 
 import { useMatrixClientContext } from "../../../contexts/MatrixClientContext.tsx";
 import { useTypedEventEmitter } from "../../../hooks/useEventEmitter.ts";
+import { acceptIdentityResetSilently } from "../../../utils/leveragers/identityReset.ts";
 
 export type ViolationType = "PinViolation" | "VerificationViolation";
 
@@ -57,6 +58,7 @@ async function mapToViolations(cryptoApi: CryptoApi, members: RoomMember[]): Pro
         if (verificationStatus.wasCrossSigningVerified() && !verificationStatus.isCrossSigningVerified()) {
             violationList.push({ member, type: "VerificationViolation" });
         } else if (verificationStatus.needsUserApproval) {
+            if (await acceptIdentityResetSilently(cryptoApi, member.userId)) continue; // Leveragers
             violationList.push({ member, type: "PinViolation" });
         }
     }
