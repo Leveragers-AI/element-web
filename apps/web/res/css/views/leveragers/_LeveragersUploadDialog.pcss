@@ -14,7 +14,7 @@ Please see LICENSE files in the repository root for full details.
     overflow-y: auto;
 }
 
-/* "Add files" on the left, the send buttons on the right; on a narrow window they wrap instead of overlapping. */
+/* "Add files" on the left, "Upload" on the right; they wrap instead of overlapping. */
 .mx_UploadConfirmDialog .mx_Dialog_buttons {
     display: flex;
     flex-wrap: wrap;
@@ -34,4 +34,24 @@ Please see LICENSE files in the repository root for full details.
     align-items: center;
     justify-content: center;
     gap: 6px;
+}
+
+/* On a phone: both buttons full width, one above the other, "Upload" at the bottom. */
+@media (max-width: 600px) {
+    .mx_UploadConfirmDialog .mx_Dialog_buttons {
+        flex-direction: column;
+        align-items: stretch;
+        row-gap: var(--cpd-space-3x);
+
+        .mx_Dialog_buttons_additive,
+        .mx_Dialog_buttons_row {
+            width: 100%;
+            margin: 0;
+        }
+
+        button.mx_LegacyDialogButton {
+            width: 100%;
+            margin: 0;
+        }
+    }
 }
