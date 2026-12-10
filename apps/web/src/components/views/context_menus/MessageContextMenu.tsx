@@ -57,6 +57,7 @@ import { Action } from "../../../dispatcher/actions";
 import { type RoomPermalinkCreator } from "../../../utils/permalinks/Permalinks";
 import { type ButtonEvent } from "../elements/AccessibleButton";
 import { getSelectedText } from "../../../utils/strings";
+import { copyRichText, selectionToCopy } from "../../../utils/leveragers/messageCopy";
 import ContextMenu, { toRightOf, type MenuProps } from "../../structures/ContextMenu";
 import ReactionPicker from "../emojipicker/ReactionPicker";
 import ViewSource from "../../structures/ViewSource";
@@ -316,7 +317,9 @@ export default class MessageContextMenu extends React.Component<IProps, IState> 
     };
 
     private onCopyClick = (): void => {
-        void copyPlainTextToClipboard(getSelectedText());
+        // Leveragers: the same text and formatting as a keyboard copy (utils/leveragers/messageCopy.ts).
+        const copied = selectionToCopy(window.getSelection());
+        void (copied ? copyRichText(copied) : copyPlainTextToClipboard(getSelectedText()));
         this.closeMenu();
     };
 
