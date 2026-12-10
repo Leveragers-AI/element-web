@@ -40,6 +40,7 @@ import { canCancel, canEditContent, editEvent, isContentActionable } from "../..
 import { shouldDisplayReply } from "../../utils/Reply";
 import { MediaEventHelper } from "../../utils/MediaEventHelper";
 import { getMediaVisibility, setMediaVisibility } from "../../utils/media/mediaVisibility";
+import { copyRichText } from "../../utils/leveragers/messageCopy";
 
 vi.mock("../../dispatcher/dispatcher", () => ({
     __esModule: true,
@@ -115,6 +116,11 @@ vi.mock("../../utils/media/mediaVisibility", () => ({
 }));
 
 const mockDownload = vi.fn();
+vi.mock("../../utils/leveragers/messageCopy", async () => ({
+    ...(await vi.importActual("../../utils/leveragers/messageCopy")),
+    copyRichText: vi.fn().mockResolvedValue(true),
+}));
+
 vi.mock("../../utils/FileDownloader", () => ({
     FileDownloader: vi.fn().mockImplementation(function () {
         return {
@@ -226,7 +232,8 @@ describe("EventTileActionBarViewModel", () => {
                     ActionBarAction.Reply,
                     ActionBarAction.ReplyInThread,
                     ActionBarAction.Edit,
-                    // Leveragers: no "Expand quotes" button, even on a cut quote
+                    // Leveragers: a Copy button, and no "Expand quotes" button, even on a cut quote
+                    ActionBarAction.CopyText,
                     ActionBarAction.Options,
                 ],
                 presentation: "icon",
@@ -237,6 +244,41 @@ describe("EventTileActionBarViewModel", () => {
                 isThreadReplyAllowed: true,
             }),
         );
+    });
+
+    it("Leveragers: copies the message, then shows a tick for a moment", async () => {
+        const tile = document.createElement("li");
+        tile.className = "mx_EventTile";
+        tile.innerHTML =
+            '<blockquote class="mx_ReplyChain"><div class="mx_EventTile_body markdown-body"><p>Cité</p></div></blockquote>' +
+            '<div class="mx_EventTile_body markdown-body"><p>Bonjour Marc,</p><ol><li>un</li><li>deux</li></ol></div>' +
+            "<button>Copier</button>";
+        document.body.appendChild(tile);
+        const vm = createVm();
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        try {
+            await vm.onCopyTextClick(tile.querySelector("button"));
+            expect(copyRichText).toHaveBeenCalledWith({
+                text: "Bonjour Marc,\n\n1. un\n2. deux",
+                html: "<p>Bonjour Marc,</p><ol><li>un</li><li>deux</li></ol>",
+            });
+            expect(vm.getSnapshot().isTextCopied).toBe(true);
+            vi.advanceTimersByTime(2000);
+            expect(vm.getSnapshot().isTextCopied).toBe(false);
+        } finally {
+            vi.useRealTimers();
+            tile.remove();
+            vm.dispose();
+        }
+    });
+
+    it("Leveragers: no Copy button on a file or an image", () => {
+        const vm = createVm({
+            mxEvent: createMessageEvent({
+                content: { msgtype: MsgType.Image, body: "Image", url: "mxc://example.org/file" },
+            }),
+        });
+        expect(vm.getSnapshot().actions).not.toContain(ActionBarAction.CopyText);
     });
 
     it("reacts to media download permission hints and room state updates", async () => {

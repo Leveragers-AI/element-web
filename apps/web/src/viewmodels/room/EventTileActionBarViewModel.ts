@@ -44,6 +44,13 @@ import { _t } from "../../languageHandler";
 import Modal from "../../Modal";
 import ErrorDialog from "../../components/views/dialogs/ErrorDialog";
 import { ModuleApi } from "../../modules/Api";
+import { copyRichText, messageBodies, toCopiedMessage } from "../../utils/leveragers/messageCopy";
+
+/** Leveragers: how long the Copy button shows its tick after a copy. */
+const COPIED_FEEDBACK_MS = 2000;
+
+/** Leveragers: message types whose text the Copy button copies. */
+const COPYABLE_MSGTYPES: string[] = [MsgType.Text, MsgType.Notice, MsgType.Emote];
 
 /** Props for the event-tile action bar view model. */
 export interface EventTileActionBarViewModelProps {
@@ -74,10 +81,12 @@ export interface EventTileActionBarViewModelProps {
 interface LocalActionBarState {
     canDownload: boolean;
     isDownloadLoading: boolean;
+    isTextCopied?: boolean;
 }
 
 interface DerivedEventState {
     showCancel: boolean;
+    showCopyText: boolean;
     showEdit: boolean;
     showPinOrUnpin: boolean;
     showReact: boolean;
@@ -110,6 +119,8 @@ export class EventTileActionBarViewModel
     private isDownloadLoading = false;
     private readonly downloader = new FileDownloader();
     private downloadedBlob?: Blob;
+    private isTextCopied = false;
+    private copiedTimer?: ReturnType<typeof setTimeout>;
 
     public constructor(props: EventTileActionBarViewModelProps) {
         super(
@@ -138,6 +149,7 @@ export class EventTileActionBarViewModel
             isPinned: eventState.isPinned,
             isQuoteExpanded: eventState.isQuoteExpanded,
             isThreadReplyAllowed: eventState.isThreadReplyAllowed,
+            isTextCopied: localState.isTextCopied ?? false,
         };
     }
 
@@ -175,6 +187,10 @@ export class EventTileActionBarViewModel
         if (eventState.showCancel) {
             actions.push(ActionBarAction.Cancel);
         }
+        // Leveragers: a Copy button that copies the message, its formatting kept (2026-12-10).
+        if (eventState.showCopyText) {
+            actions.push(ActionBarAction.CopyText);
+        }
         // Leveragers: no "Expand quotes" button (Arnaud, 2026-12-01): it is of little use here and,
         // on a short quote, does nothing visible. Shift + click on a quote still expands it.
 
@@ -195,6 +211,7 @@ export class EventTileActionBarViewModel
 
         return {
             showCancel: canCancel(mxEvent.status) || canCancel(editStatus) || canCancel(redactStatus),
+            showCopyText: contentActionable && COPYABLE_MSGTYPES.includes(mxEvent.getContent().msgtype ?? ""),
             showEdit: canEditContent(client, mxEvent),
             showPinOrUnpin: PinningUtils.canPin(client, mxEvent) || PinningUtils.canUnpin(client, mxEvent),
             showReact: contentActionable && props.canReact && !props.isSearch,
@@ -232,6 +249,7 @@ export class EventTileActionBarViewModel
         return EventTileActionBarViewModel.buildSnapshot(this.props, {
             canDownload: this.canDownload,
             isDownloadLoading: this.isDownloadLoading,
+            isTextCopied: this.isTextCopied,
         });
     }
 
@@ -383,9 +401,31 @@ export class EventTileActionBarViewModel
 
     /** Removes listeners and releases resources owned by the view model. */
     public override dispose(): void {
+        clearTimeout(this.copiedTimer);
         this.teardownListeners();
         super.dispose();
     }
+
+    /**
+     * Leveragers: copies the message as the reader sees it, its formatting kept and nothing of the app around it
+     * (utils/leveragers/messageCopy.ts), then shows a tick on the button for a moment. Falls back to the event's plain
+     * body when the tile is not found.
+     */
+    public onCopyTextClick = async (anchor: HTMLElement | null): Promise<void> => {
+        const tile = anchor?.closest(".mx_EventTile");
+        const body = tile ? messageBodies(tile).at(-1) : undefined;
+        const content = this.props.mxEvent.getContent();
+        const plain = typeof content.body === "string" ? content.body : "";
+        const copied = body ? toCopiedMessage(body) : { text: plain, html: "" };
+        if (!copied.text || !(await copyRichText(copied)) || this.isDisposed) return;
+        this.isTextCopied = true;
+        this.refreshSnapshot();
+        clearTimeout(this.copiedTimer);
+        this.copiedTimer = setTimeout(() => {
+            this.isTextCopied = false;
+            if (!this.isDisposed) this.refreshSnapshot();
+        }, COPIED_FEEDBACK_MS);
+    };
 
     /** Starts a reply to the current event. */
     public onReplyClick = (_anchor: HTMLElement | null): void => {
