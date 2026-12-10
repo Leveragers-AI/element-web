@@ -251,12 +251,8 @@ describe("the HTML version", () => {
 });
 
 describe("clipboardHtml", () => {
-    it("declares the encoding and a neutral font, with no size or colour", () => {
-        const html = clipboardHtml("<p>Bien à toi</p>");
-        expect(html.startsWith('<meta charset="utf-8">')).toBe(true);
-        expect(html).toContain("<p>Bien à toi</p>");
-        expect(html).toMatch(/font-family: [^"]*sans-serif/);
-        expect(html).not.toMatch(/font-size|color/);
+    it("declares the encoding and adds no font, size or colour", () => {
+        expect(clipboardHtml("<p>Bien à toi</p>")).toBe('<meta charset="utf-8"><p>Bien à toi</p>');
     });
 });
 
