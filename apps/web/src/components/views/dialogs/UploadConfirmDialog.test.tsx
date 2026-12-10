@@ -168,14 +168,16 @@ describe("<UploadConfirmDialog />", () => {
             expect(onFinished).toHaveBeenCalledWith(true, false, "From the composer, and more");
         });
 
-        it("gives the typed message with Upload all", async () => {
+        it("sends all the files, with the typed message on the first one", async () => {
             const onFinished = vi.fn();
-            const { getByRole } = render(
+            const { getByRole, queryByRole } = render(
                 <UploadConfirmDialog file={file} currentIndex={0} totalFiles={2} onFinished={onFinished} />,
             );
+            // Leveragers: a single Upload button, no Upload all.
+            expect(queryByRole("button", { name: "Upload all" })).toBeNull();
 
             await userEvent.type(getByRole("textbox", { name: "Add a message" }), "For the first file");
-            await userEvent.click(getByRole("button", { name: "Upload all" }));
+            await userEvent.click(getByRole("button", { name: "Upload" }));
 
             expect(onFinished).toHaveBeenCalledWith(true, true, "For the first file");
         });

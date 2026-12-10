@@ -1770,6 +1770,14 @@
         "success_title_mac": "Last step: keep it in the Dock",
         "success_title_windows": "Last step: pin it to the taskbar"
     },
+    "leveragers_upload": {
+        "add_files": "Add files",
+        "drop_hint": "Drop to add the files",
+        "title_count": {
+            "one": "Upload %(count)s file",
+            "other": "Upload %(count)s files"
+        }
+    },
     "lightbox": {
         "rotate_left": "Rotate Left",
         "rotate_right": "Rotate Right",

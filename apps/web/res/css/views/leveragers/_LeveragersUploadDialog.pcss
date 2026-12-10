@@ -1,0 +1,149 @@
+/*
+Copyright 2026 Leveragers.
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/* Message field of the upload dialog: 3 lines at first, grows up to 6 (utils/leveragers/uploadDialog.ts). */
+.mx_UploadConfirmDialog_caption textarea {
+    /* The text scrolls below the label that sits on the border, instead of under it. */
+    margin-top: 8px;
+    padding-top: 2px;
+    max-height: calc(6lh + 10px);
+    overflow-y: auto;
+}
+
+/* "Add files" on the left, "Upload" on the right; they wrap instead of overlapping. */
+.mx_UploadConfirmDialog .mx_Dialog_buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    column-gap: var(--buttons-dialog-gap-column);
+
+    .mx_Dialog_buttons_additive {
+        float: none;
+        display: flex;
+        align-items: center;
+    }
+}
+
+/* "Add files": a secondary button with its icon, on the dialog's own background (no white fill). */
+.mx_Dialog_buttons button.mx_LegacyDialogButton.mx_UploadConfirmDialog_addFiles {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background-color: transparent;
+    border-color: var(--cpd-color-border-interactive-secondary);
+    transition: background-color 0.15s ease-out;
+
+    &:hover {
+        background-color: var(--cpd-color-bg-subtle-secondary);
+    }
+
+    /* The focus ring only for the keyboard, not after a click. */
+    &:focus:not(:focus-visible) {
+        outline: none;
+    }
+}
+
+/* While files are dragged over the window: a hint over the dialog. */
+.mx_UploadConfirmDialog #mx_Dialog_content {
+    position: relative;
+}
+
+.mx_UploadConfirmDialog_dropHint {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px dashed var(--cpd-color-border-interactive-primary);
+    border-radius: 16px;
+    background-color: color-mix(in srgb, var(--cpd-color-bg-canvas-default) 90%, transparent);
+    font: var(--cpd-font-body-lg-semibold);
+    color: var(--cpd-color-text-primary);
+    pointer-events: none;
+}
+
+/* On a phone: both buttons full width, one above the other, "Upload" at the bottom. */
+@media (max-width: 600px) {
+    .mx_UploadConfirmDialog .mx_Dialog_buttons {
+        flex-direction: column;
+        align-items: stretch;
+        row-gap: var(--cpd-space-3x);
+
+        .mx_Dialog_buttons_additive,
+        .mx_Dialog_buttons_row {
+            width: 100%;
+            margin: 0;
+        }
+
+        button.mx_LegacyDialogButton {
+            width: 100%;
+            margin: 0;
+        }
+    }
+}
+
+/* Every file of the upload under the preview (components/views/leveragers/UploadFileStrip.tsx). */
+.mx_UploadFileStrip {
+    display: flex;
+    gap: var(--cpd-space-2x);
+    margin: var(--cpd-space-3x) 0 0;
+    padding: 3px; /* room for the outline of the current tile */
+    list-style: none;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    /* Its width never widens the dialog (sized by its content): past the dialog's width, the row scrolls. */
+    contain: inline-size;
+}
+
+.mx_UploadFileStrip_tile {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    border: 1px solid var(--cpd-color-border-interactive-secondary);
+    border-radius: 10px;
+    background-color: var(--cpd-color-bg-canvas-default);
+    overflow: hidden;
+
+    img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+}
+
+.mx_UploadFileStrip_current {
+    outline: 2px solid var(--cpd-color-text-primary);
+    outline-offset: 1px;
+}
+
+/* A file that is not an image: a small sheet with a coloured band and its extension. */
+.mx_UploadFileStrip_sheet {
+    position: relative;
+    width: 22px;
+    height: 28px;
+    border: 1px solid var(--cpd-color-border-interactive-secondary);
+    border-radius: 3px;
+    background-color: #fff;
+    overflow: hidden;
+
+    span {
+        position: absolute;
+        inset: auto 0 0;
+        height: 11px;
+        font-size: 6.5px;
+        font-weight: 700;
+        line-height: 11px;
+        letter-spacing: 0.03em;
+        text-align: center;
+        color: #fff;
+    }
+}

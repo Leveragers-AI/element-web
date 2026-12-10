@@ -7,7 +7,8 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { useCallback, useEffect, useRef, useState, type JSX } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, type JSX } from "react";
+import { PlusIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 
 import { _t } from "../../../languageHandler";
 import BaseDialog from "./BaseDialog";
@@ -24,6 +25,8 @@ import {
 import { MediaPreviewGroupViewModel } from "../../../viewmodels/message-body/MediaPreviewGroupViewModel";
 import { getKeyBindingsManager } from "../../../KeyBindingsManager";
 import { KeyBindingAction } from "../../../accessibility/KeyboardShortcuts";
+import { fitCaptionHeight, useFileDrop, useKeptCaption } from "../../../utils/leveragers/uploadDialog";
+import UploadFileStrip from "../leveragers/UploadFileStrip";
 
 interface IProps {
     file: File;
@@ -38,6 +41,13 @@ interface IProps {
     onFinished: (uploadConfirmed: boolean, uploadAll?: boolean, caption?: string) => void;
     /** Text already typed in the composer, shown in the message field when the dialog opens. */
     initialCaption?: string;
+    /**
+     * Leveragers: adds files picked from the dialog after the ones already queued, and returns the new total.
+     * Absent: no "Add files" button.
+     */
+    onAddFiles?: (files: File[]) => number;
+    /** Leveragers: every file of the upload (the same list `onAddFiles` adds to), shown under the preview from 2 files. */
+    files?: File[];
 }
 
 const previewableFormats = ["video", "audio", "image"];
@@ -112,22 +122,47 @@ export default function UploadConfirmDialog({
     totalFiles = 1,
     onFinished,
     initialCaption,
+    onAddFiles,
+    files,
 }: IProps): JSX.Element {
     const vm = useCreateAutoDisposedViewModel(() => new UploadPreviewViewModel(file));
-    const [caption, setCaption] = useState(initialCaption ?? "");
+    // Leveragers: the typed message is kept while another dialog is shown over this one.
+    const [caption, setCaption] = useKeptCaption(files, initialCaption ?? "");
     const captionRef = useRef<HTMLTextAreaElement>(null);
     useEffect(() => {
         // Put the cursor after the text taken from the composer, ready to go on typing.
         const field = captionRef.current;
         if (initialCaption && field) field.setSelectionRange(initialCaption.length, initialCaption.length);
     }, [initialCaption]);
+    // Leveragers: the field grows with the text, up to its maximum height.
+    useLayoutEffect(() => fitCaptionHeight(captionRef.current), [caption]);
+    // Leveragers: files added from the dialog change the total (counted again from the list when the dialog comes
+    // back from under another one).
+    const [total, setTotal] = useState(files?.length ?? totalFiles);
+    const addFilesRef = useRef<HTMLInputElement>(null);
+    const addFiles = useCallback(
+        (picked: File[]): void => {
+            if (picked.length && onAddFiles) setTotal(onAddFiles(picked));
+            captionRef.current?.focus();
+        },
+        [onAddFiles],
+    );
+    const onAddFilesChange = useCallback(
+        (ev: React.ChangeEvent<HTMLInputElement>): void => {
+            const picked = Array.from(ev.target.files ?? []);
+            ev.target.value = ""; // the same file can be picked again
+            addFiles(picked);
+        },
+        [addFiles],
+    );
+    // Leveragers: files dropped on the window are added too.
+    const dragging = useFileDrop(onAddFiles ? addFiles : undefined);
 
+    // Leveragers: with several files left, one "Upload" button sends them all, and the title counts them.
+    const remaining = total - currentIndex;
     let title: string;
-    if (totalFiles > 1 && currentIndex !== undefined) {
-        title = _t("upload_file|title_progress", {
-            current: currentIndex + 1,
-            total: totalFiles,
-        });
+    if (remaining > 1) {
+        title = _t("leveragers_upload|title_count", { count: remaining });
     } else {
         title = _t("upload_file|title");
     }
@@ -144,6 +179,8 @@ export default function UploadConfirmDialog({
         onFinished(true, true, caption.trim());
     }, [onFinished, caption]);
 
+    const onSendClick = remaining > 1 ? onUploadAllClick : onUploadClick;
+
     const onCaptionKeyDown = useCallback(
         (ev: React.KeyboardEvent): void => {
             // Same keys as the message composer: Enter sends (or Ctrl+Enter, per the user's setting),
@@ -151,20 +188,11 @@ export default function UploadConfirmDialog({
             if (ev.nativeEvent.isComposing) return;
             if (getKeyBindingsManager().getMessageComposerAction(ev) === KeyBindingAction.SendMessage) {
                 ev.preventDefault();
-                onUploadClick();
+                onSendClick();
             }
         },
-        [onUploadClick],
+        [onSendClick],
     );
-
-    let uploadAllButton: JSX.Element | undefined;
-    if (currentIndex + 1 < totalFiles) {
-        uploadAllButton = (
-            <button onClick={onUploadAllClick} className="mx_LegacyDialogButton" type="button">
-                {_t("upload_file|upload_all_button")}
-            </button>
-        );
-    }
 
     return (
         <BaseDialog
@@ -175,16 +203,22 @@ export default function UploadConfirmDialog({
             contentId="mx_Dialog_content"
         >
             <div id="mx_Dialog_content">
+                {dragging && (
+                    <div className="mx_UploadConfirmDialog_dropHint" aria-hidden>
+                        {_t("leveragers_upload|drop_hint")}
+                    </div>
+                )}
                 <div className="mx_UploadConfirmDialog_previewOuter">
                     <div className="mx_UploadConfirmDialog_previewInner">
                         <MediaPreviewGroupPreview vm={vm} />
                     </div>
                 </div>
+                {files && files.length > 1 && <UploadFileStrip files={files} currentIndex={currentIndex} />}
                 <Field
                     className="mx_UploadConfirmDialog_caption"
                     element="textarea"
                     label={_t("upload_file|caption_label")}
-                    rows={2}
+                    rows={3}
                     autoComplete="off"
                     autoFocus={true}
                     value={caption}
@@ -197,10 +231,34 @@ export default function UploadConfirmDialog({
             <DialogButtons
                 primaryButton={_t("action|upload")}
                 hasCancel={false}
-                onPrimaryButtonClick={onUploadClick}
-            >
-                {uploadAllButton}
-            </DialogButtons>
+                onPrimaryButtonClick={onSendClick}
+                additive={
+                    onAddFiles && (
+                        <>
+                            <input
+                                ref={addFilesRef}
+                                type="file"
+                                multiple
+                                hidden
+                                onChange={onAddFilesChange}
+                                data-testid="upload-add-files-input"
+                            />
+                            <button
+                                className="mx_LegacyDialogButton cancel mx_UploadConfirmDialog_addFiles"
+                                type="button"
+                                onClick={() => {
+                                    addFilesRef.current?.click();
+                                    // Back to the message: the button does not stay in its focused state.
+                                    captionRef.current?.focus();
+                                }}
+                            >
+                                <PlusIcon aria-hidden width="20" height="20" />
+                                {_t("leveragers_upload|add_files")}
+                            </button>
+                        </>
+                    )
+                }
+            />
         </BaseDialog>
     );
 }

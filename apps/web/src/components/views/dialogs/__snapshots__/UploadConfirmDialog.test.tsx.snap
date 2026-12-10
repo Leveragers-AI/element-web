@@ -133,7 +133,8 @@ exports[`<UploadConfirmDialog /> > should display image preview 1`] = `
           id="mx_Field_1"
           label="Add a message"
           placeholder="Add a message"
-          rows="2"
+          rows="3"
+          style="height: 0px;"
           type="text"
         />
         <label

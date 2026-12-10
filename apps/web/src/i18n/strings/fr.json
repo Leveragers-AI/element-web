@@ -1773,6 +1773,14 @@
         "success_title_mac": "Dernière étape : gardez-la dans le Dock",
         "success_title_windows": "Dernière étape : épinglez l’application à la barre des tâches"
     },
+    "leveragers_upload": {
+        "add_files": "Ajouter des fichiers",
+        "drop_hint": "Déposez pour ajouter les fichiers",
+        "title_count": {
+            "one": "Envoyer %(count)s fichier",
+            "other": "Envoyer %(count)s fichiers"
+        }
+    },
     "lightbox": {
         "rotate_left": "Tourner à gauche",
         "rotate_right": "Tourner à droite",

@@ -522,6 +522,20 @@ export default class ContentMessages {
                     currentIndex: i,
                     totalFiles: okFiles.length,
                     initialCaption: draftText,
+                    files: okFiles,
+                    // Leveragers: files added from the dialog go after the ones already queued.
+                    onAddFiles: (added: File[]): number => {
+                        const tooBig = added.filter((f) => !this.isFileSizeAcceptable(f));
+                        okFiles.push(...added.filter((f) => this.isFileSizeAcceptable(f)));
+                        if (tooBig.length) {
+                            Modal.createDialog(UploadFailureDialog, {
+                                badFiles: tooBig,
+                                totalFiles: tooBig.length,
+                                contentMessages: this,
+                            });
+                        }
+                        return okFiles.length;
+                    },
                 });
                 const [shouldContinue, shouldUploadAll, typedCaption] = await finished;
                 if (!shouldContinue) break;

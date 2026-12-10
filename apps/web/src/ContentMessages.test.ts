@@ -29,6 +29,7 @@ import { BlurhashEncoder } from "./BlurhashEncoder";
 import Modal from "./Modal";
 import ErrorDialog from "./components/views/dialogs/ErrorDialog";
 import UploadConfirmDialog from "./components/views/dialogs/UploadConfirmDialog";
+import UploadFailureDialog from "./components/views/dialogs/UploadFailureDialog";
 import { _t } from "./languageHandler";
 import { PosthogAnalytics } from "./PosthogAnalytics";
 
@@ -675,6 +676,62 @@ describe("sendContentListToRoom captions", () => {
         expect(calls).toHaveLength(2);
         expect(calls[0][6]).toBe("About the first file");
         expect(calls[1][6]).toBeUndefined();
+    });
+
+    // Leveragers: files added from the confirmation dialog
+    it("sends the files added from the dialog after the ones already queued", async () => {
+        const added = [
+            new File(["c"], "c.txt", { type: "text/plain" }),
+            new File(["d"], "d.txt", { type: "text/plain" }),
+        ];
+        let total: number | undefined;
+        let first = true;
+        vi.spyOn(Modal, "createDialog").mockImplementation((component: unknown, props?: any) => {
+            if (component === UploadConfirmDialog) {
+                if (first) total = props.onAddFiles(added);
+                first = false;
+                return { finished: Promise.resolve([true, false, ""]) } as any;
+            }
+            return { finished: new Promise(() => {}), close: vi.fn() } as any;
+        });
+        const files = [new File(["a"], "a.txt", { type: "text/plain" })];
+
+        await contentMessages.sendContentListToRoom(files, roomId, undefined, undefined, client);
+
+        expect(total).toBe(3);
+        const sent = vi.mocked(contentMessages.sendContentToRoom).mock.calls.map((c) => (c[0] as File).name);
+        expect(sent).toEqual(["a.txt", "c.txt", "d.txt"]);
+    });
+
+    it("refuses an added file that is too large, and says so", async () => {
+        vi.mocked(client.getMediaConfig).mockResolvedValue({ "m.upload.size": 5 });
+        const big = new File(["0123456789"], "big.txt", { type: "text/plain" });
+        const small = new File(["c"], "c.txt", { type: "text/plain" });
+        let total: number | undefined;
+        let first = true;
+        const failures: unknown[] = [];
+        vi.spyOn(Modal, "createDialog").mockImplementation((component: unknown, props?: any) => {
+            if (component === UploadConfirmDialog) {
+                if (first) total = props.onAddFiles([big, small]);
+                first = false;
+                return { finished: Promise.resolve([true, false, ""]) } as any;
+            }
+            if (component === UploadFailureDialog) failures.push(props);
+            return { finished: new Promise(() => {}), close: vi.fn() } as any;
+        });
+
+        await contentMessages.sendContentListToRoom(
+            [new File(["a"], "a.txt", { type: "text/plain" })],
+            roomId,
+            undefined,
+            undefined,
+            client,
+        );
+
+        expect(total).toBe(2);
+        expect(failures).toEqual([expect.objectContaining({ badFiles: [big], totalFiles: 1 })]);
+        const sent = vi.mocked(contentMessages.sendContentToRoom).mock.calls.map((c) => (c[0] as File).name);
+        expect(sent).toEqual(["a.txt", "c.txt"]);
     });
 });
 
