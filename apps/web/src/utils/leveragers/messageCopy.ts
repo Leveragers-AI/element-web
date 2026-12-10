@@ -18,8 +18,8 @@ import { copyPlainTextToClipboard } from "@element-hq/element-web-shared-utils";
  * - plain text (WhatsApp, notes): paragraphs separated by a blank line, list markers written out ("1.", "-"), blocks
  *   with their lines as they are, links followed by their address;
  * - clean HTML (email, documents): bold, italics, links, lists, paragraphs and tables, with no class, style or font
- *   of the app (only a declared encoding in front, see clipboardHtml)
- *   of the app; a draft written in a block becomes ordinary paragraphs, a real code block stays a plain `<pre>`.
+ *   of the app (only a declared encoding in front, see clipboardHtml); a draft written in a block becomes ordinary
+ *   paragraphs, a real code block stays a plain `<pre>`.
  */
 
 /** Element parts that are not message text (line numbers of code blocks, buttons, "(edited)", avatars of mentions). */
@@ -34,6 +34,8 @@ const CONTEXT = new Set(["OL", "UL", "PRE", "TABLE", "THEAD", "TBODY", "TR"]);
 
 class PlainTextWriter {
     private text = "";
+    /** A list marker ("1. ", "- ") was just written: its item's text goes on the same line, even in a paragraph. */
+    private afterMarker = false;
 
     public write(s: string, raw: boolean): void {
         if (!s) return;
@@ -43,30 +45,54 @@ class PlainTextWriter {
             if (s === "" || (s === " " && this.text.endsWith(" "))) return;
         }
         this.text += s;
+        this.afterMarker = false;
+    }
+
+    /** Writes the marker of a list item; the item's first paragraph then starts on the marker's line. */
+    public writeMarker(marker: string): void {
+        this.write(marker, true);
+        this.afterMarker = true;
+    }
+
+    /** Ends a list item: whatever follows goes on a new line, even when the item was empty. */
+    public endItem(): void {
+        this.afterMarker = false;
+        this.breakLines(1);
     }
 
     /** Ends the current line, leaving `count` line breaks (1: next line, 2: a blank line). Never at the start. */
     public breakLines(count: number): void {
+        if (this.afterMarker) return;
         this.text = this.text.replace(/[ \t]+$/, "");
         if (this.text === "") return;
         const current = /\n*$/.exec(this.text)![0].length;
         if (current < count) this.text += "\n".repeat(count - current);
     }
 
+    /** The text, without blank lines at its ends; the indentation of its first line (a block's) is kept. */
     public toString(): string {
         return this.text
             .replace(/[ \t]+\n/g, "\n")
             .replace(/\n{3,}/g, "\n\n")
-            .trim();
+            .replace(/^\n+/, "")
+            .trimEnd();
     }
+}
+
+/** The number of the first item of an ordered list (its `start`, 1 by default). */
+function listStart(list: Element): number {
+    const start = Number.parseInt(list.getAttribute("start") ?? "1", 10);
+    return Number.isNaN(start) ? 1 : start;
+}
+
+function listItems(list: Element): Element[] {
+    return Array.prototype.filter.call(list.children, (el: Element) => el.tagName === "LI") as Element[];
 }
 
 function listMarker(item: Element): string {
     const list = item.parentElement;
     if (list?.tagName !== "OL") return "- ";
-    const start = Number.parseInt(list.getAttribute("start") ?? "1", 10);
-    const index = Array.prototype.filter.call(list.children, (el: Element) => el.tagName === "LI").indexOf(item);
-    return `${(Number.isNaN(start) ? 1 : start) + Math.max(index, 0)}. `;
+    return `${listStart(list) + Math.max(listItems(list).indexOf(item), 0)}. `;
 }
 
 function linkSuffix(link: Element): string {
@@ -126,9 +152,9 @@ function writeNode(node: Node, out: PlainTextWriter, inPre: boolean, depth: numb
         out.breakLines(depth === 0 ? 2 : 1);
     } else if (tag === "LI" && !el.classList.contains("mx_EventTile")) {
         out.breakLines(1);
-        out.write("   ".repeat(Math.max(depth - 1, 0)) + listMarker(el), true);
+        out.writeMarker("   ".repeat(Math.max(depth - 1, 0)) + listMarker(el));
         writeChildren();
-        out.breakLines(1);
+        out.endItem();
     } else if (tag === "TR") {
         out.breakLines(1);
         let first = true;
@@ -234,8 +260,8 @@ function writeHtml(node: Node, mode: "normal" | "lines" | "code"): string {
         return safe ? `<a href="${escapeHtml(href)}">${children()}</a>` : children();
     }
     if (tag === "OL") {
-        const start = Number.parseInt(el.getAttribute("start") ?? "1", 10);
-        return `<ol${start > 1 ? ` start="${start}"` : ""}>${children()}</ol>`;
+        const start = listStart(el);
+        return `<ol${start !== 1 ? ` start="${start}"` : ""}>${children()}</ol>`;
     }
     if (tag === "TABLE") return `<table border="1" cellpadding="6" cellspacing="0">${children()}</table>`;
     if (tag === "LI" && el.classList.contains("mx_EventTile")) return `<div>${children()}</div>`;
@@ -299,6 +325,38 @@ export async function copyRichText({ text, html }: CopiedMessage): Promise<boole
     return copyPlainTextToClipboard(text);
 }
 
+/** The child of `ancestor` in which (or at which) the range starts. */
+function startChild(range: Range, ancestor: Node): Node | null {
+    if (range.startContainer === ancestor) return ancestor.childNodes[range.startOffset] ?? null;
+    let node: Node | null = range.startContainer;
+    while (node && node.parentNode !== ancestor) node = node.parentNode;
+    return node;
+}
+
+/** The number of the item of the ordered list `list` in which the range starts. */
+function startNumber(range: Range, list: Element): number {
+    return listStart(list) + Math.max(listItems(list).indexOf(startChild(range, list) as Element), 0);
+}
+
+/**
+ * The browser clones an ordered list that the selection starts in from its first selected item, so the copy would
+ * number it from 1 again: give each such clone the number of that item. The clones of the elements that hold the
+ * start of the range are the first children, one inside the other, of the copied fragment.
+ */
+function keepListNumbers(range: Range, fragment: DocumentFragment): void {
+    const holders: Element[] = [];
+    for (let node: Node | null = range.startContainer; node && node !== range.commonAncestorContainer;) {
+        if (node.nodeType === Node.ELEMENT_NODE) holders.unshift(node as Element);
+        node = node.parentNode;
+    }
+    let clone: Node | null = fragment.firstChild;
+    for (const original of holders) {
+        if (clone?.nodeType !== Node.ELEMENT_NODE || (clone as Element).tagName !== original.tagName) return;
+        if (original.tagName === "OL") (clone as Element).setAttribute("start", String(startNumber(range, original)));
+        clone = clone.firstChild;
+    }
+}
+
 /**
  * What to copy for the user's selection when it is in the messages, `null` otherwise (composer, any other part of
  * the app, nothing selected), so that the browser's own copy goes on.
@@ -311,7 +369,9 @@ export function selectionToCopy(selection: Selection | null): CopiedMessage | nu
     if (!context?.closest(".mx_RoomView_MessageList, .mx_EventTile")) return null;
     if (context.closest('input, textarea, [contenteditable="true"]')) return null;
 
-    let fragment: Node = range.cloneContents();
+    const cloned = range.cloneContents();
+    keepListNumbers(range, cloned);
+    let fragment: Node = cloned;
     // A selection that starts inside a list, a block or a table keeps that ancestor around it.
     const holder = context.closest(".mx_EventTile_body")
         ? (context.closest("pre") ??
@@ -321,16 +381,18 @@ export function selectionToCopy(selection: Selection | null): CopiedMessage | nu
     if (holder) {
         const wrapper = holder.cloneNode(false) as Element;
         if (holder.tagName === "PRE" && isDraftBlock(holder)) wrapper.setAttribute("data-leveragers-draft", "");
-        if (holder.tagName === "OL") {
-            const firstItem = (
-                range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement
-            )?.closest("li");
-            const items = Array.prototype.filter.call(holder.children, (el: Element) => el.tagName === "LI");
-            const start = Number.parseInt(holder.getAttribute("start") ?? "1", 10) || 1;
-            wrapper.setAttribute("start", String(start + Math.max(items.indexOf(firstItem), 0)));
-        }
+        if (holder.tagName === "OL") wrapper.setAttribute("start", String(startNumber(range, holder)));
         wrapper.appendChild(fragment);
         fragment = wrapper;
+        // Rows or cells of a table: the table around them too, or the copied HTML is not a table.
+        if (/^(THEAD|TBODY|TR)$/.test(holder.tagName)) {
+            for (let parent = holder.parentElement; parent; parent = parent.parentElement) {
+                const outer = parent.cloneNode(false) as Element;
+                outer.appendChild(fragment);
+                fragment = outer;
+                if (parent.tagName === "TABLE") break;
+            }
+        }
     }
 
     const copied = bodiesCopy(fragment as ParentNode) ?? toCopiedMessage(fragment);

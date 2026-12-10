@@ -78,6 +78,20 @@ describe("toPlainText", () => {
         expect(toPlainText(bodyOf(list))).toBe("À faire\n\n3. Relancer Marc\n4. Devis\n   - prix\n   - délais");
     });
 
+    it("keeps a list marker on the line of its item's text when the items are paragraphs", () => {
+        const list = timeline(
+            html(
+                "<ol>\n<li>\n<p>Premier point</p>\n</li>\n<li>\n<p>Second point</p>\n<ul><li>détail</li></ul></li>\n</ol>",
+            ),
+        );
+        expect(toPlainText(bodyOf(list))).toBe("1. Premier point\n\n2. Second point\n\n   - détail");
+    });
+
+    it("keeps the indentation of the first line of a block", () => {
+        const list = timeline(html("<pre><code>    retrait\nsuite\n</code></pre>"));
+        expect(toPlainText(bodyOf(list))).toBe("    retrait\nsuite");
+    });
+
     it("keeps the lines of a block, without its line numbers or its copy button", () => {
         const list = timeline(
             html(
@@ -149,6 +163,31 @@ describe("selectionToPlainText", () => {
         );
     });
 
+    it("keeps the numbers of a list the selection starts in the middle of, when it goes on after the list", () => {
+        const list = timeline(html('<ol start="4"><li>un</li><li>deux</li><li>trois</li></ol><p>fin</p>'));
+        const items = list.querySelectorAll("li li");
+        const end = list.querySelector("p")!.firstChild!;
+        const copied = selectionToCopy(select(items[1].firstChild!, 0, end, 3))!;
+        expect(copied.text).toBe("5. deux\n6. trois\n\nfin");
+        expect(copied.html).toBe('<ol start="5"><li>deux</li><li>trois</li></ol><p>fin</p>');
+    });
+
+    it("keeps the table around rows or cells selected in it", () => {
+        const list = timeline(
+            html("<table><tbody><tr><td>A</td><td>B</td></tr><tr><td>C</td><td>D</td></tr></tbody></table>"),
+        );
+        const cells = list.querySelectorAll("td");
+        const copied = selectionToCopy(select(cells[0].firstChild!, 0, cells[3].firstChild!, 1))!;
+        expect(copied.text).toBe("A | B\nC | D");
+        expect(copied.html).toBe(
+            '<table border="1" cellpadding="6" cellspacing="0"><tbody><tr><td>A</td><td>B</td></tr>' +
+                "<tr><td>C</td><td>D</td></tr></tbody></table>",
+        );
+        expect(selectionToCopy(select(cells[0].firstChild!, 0, cells[1].firstChild!, 1))!.html).toBe(
+            '<table border="1" cellpadding="6" cellspacing="0"><tbody><tr><td>A</td><td>B</td></tr></tbody></table>',
+        );
+    });
+
     it("keeps the lines of a part of a block", () => {
         const list = timeline(html("<pre><code>ligne 1\nligne 2\nligne 3</code></pre>"));
         const text = list.querySelector("code")!.firstChild!;
@@ -192,6 +231,7 @@ describe("the HTML version", () => {
         expect(htmlOf('<h2>Titre</h2><ol start="3"><li>un<ul><li>a</li></ul></li><li>deux</li></ol>')).toBe(
             '<p><strong>Titre</strong></p><ol start="3"><li>un<ul><li>a</li></ul></li><li>deux</li></ol>',
         );
+        expect(htmlOf('<ol start="0"><li>zéro</li></ol>')).toBe('<ol start="0"><li>zéro</li></ol>');
     });
 
     it("turns a draft block into an ordinary paragraph, and keeps a code block as a bare block", () => {
