@@ -13,6 +13,7 @@ import React, { type AriaRole, type JSX, type Ref, useCallback, useContext, useE
 import classNames from "classnames";
 import { ClientEvent, type SyncState } from "matrix-js-sdk/src/matrix";
 import { Avatar } from "@vector-im/compound-web";
+import { useAvatarImage } from "@element-hq/web-shared-components";
 
 import SettingsStore from "../../../settings/SettingsStore";
 import { type ButtonEvent } from "../elements/AccessibleButton";
@@ -62,15 +63,12 @@ const useImageUrl = ({ url, urls }: { url?: string | null; urls?: string[] }): [
     const lowBandwidth = roomContext?.lowBandwidth ?? SettingsStore.getValue("lowBandwidth");
 
     const [imageUrls, setUrls] = useState<string[]>(calculateUrls(url, urls, lowBandwidth));
-    const [urlsIndex, setIndex] = useState<number>(0);
-
-    const onError = useCallback(() => {
-        setIndex((i) => i + 1); // try the next one
-    }, []);
+    // Leveragers: tries the next URL on error, and asks for the last one again before the letter stays.
+    const { src: imageUrl, onError, reset } = useAvatarImage(imageUrls);
 
     useEffect(() => {
         setUrls(calculateUrls(url, urls, lowBandwidth));
-        setIndex(0);
+        reset();
     }, [url, JSON.stringify(urls)]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const cli = useContext(MatrixClientContext);
@@ -79,13 +77,12 @@ const useImageUrl = ({ url, urls }: { url?: string | null; urls?: string[] }): [
         // This means the state could be RECONNECTING, SYNCING, PREPARED or CATCHUP.
         const reconnected = syncState !== "ERROR" && prevState !== syncState;
         if (reconnected) {
-            setIndex(0);
+            reset();
         }
-    }, []);
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps -- reset never changes
     useTypedEventEmitter(cli, ClientEvent.Sync, onClientSync);
 
-    const imageUrl = imageUrls[urlsIndex];
-    return [imageUrl, onError];
+    return [imageUrl ?? "", onError];
 };
 
 const BaseAvatar = (props: IProps): JSX.Element => {

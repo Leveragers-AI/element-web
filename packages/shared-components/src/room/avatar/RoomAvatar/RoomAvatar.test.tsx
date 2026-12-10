@@ -12,8 +12,8 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { MockViewModel } from "../../../core/viewmodel";
+import { AVATAR_RETRY_DELAYS_MS } from "../../../core/hooks/useAvatarImage";
 import {
-    AVATAR_RETRY_DELAYS_MS,
     RoomAvatarView,
     type RoomAvatarViewActions,
     type RoomAvatarViewModel,

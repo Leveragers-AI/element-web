@@ -5,7 +5,7 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-import React, { type JSX } from "react";
+import React, { type JSX, useMemo } from "react";
 import { Avatar, Button, Link, Menu, MenuItem, Separator, Text } from "@vector-im/compound-web";
 import {
     ChatProblemIcon,
@@ -18,6 +18,7 @@ import classNames from "classnames";
 
 import styles from "./UserMenu.module.css";
 import { useViewModel, type ViewModel } from "../../core/viewmodel";
+import { useAvatarImage } from "../../core/hooks/useAvatarImage";
 import { useI18n } from "../../core/i18n/i18nContext";
 import { type UserStatus } from "../../core/userStatus";
 import { SetStatusView, type SetStatusViewModel } from "../../status/SetStatusView";
@@ -136,6 +137,9 @@ export function UserMenuView({ vm, className }: UserMenuViewProps): JSX.Element 
         showUserStatus = true,
     } = useViewModel(vm);
     const { translate: _t } = useI18n();
+    // Leveragers: a failed image is asked for again instead of staying blank (see useAvatarImage).
+    const avatarUrls = useMemo(() => (avatarUrl ? [avatarUrl] : []), [avatarUrl]);
+    const { src: avatarSrc, onError: onAvatarError } = useAvatarImage(avatarUrls);
     const trigger = (
         <button className={styles.triggerButton} aria-label={_t("menus|user_menu|title")} type="button">
             <div className={styles.avatarWrapper}>
@@ -144,7 +148,8 @@ export function UserMenuView({ vm, className }: UserMenuViewProps): JSX.Element 
                     name={displayName}
                     type="round"
                     size="36px"
-                    src={avatarUrl}
+                    src={avatarSrc}
+                    onError={onAvatarError}
                     className={userStatus ? styles.avatarWithStatus : undefined}
                 />
                 {userStatus && (
@@ -171,7 +176,16 @@ export function UserMenuView({ vm, className }: UserMenuViewProps): JSX.Element 
                 className={styles.container}
             >
                 <section className={classNames(styles.profile, styles.profilePrimary)}>
-                    {showAvatar && <Avatar id={userId} name={displayName} type="round" size="64px" src={avatarUrl} />}
+                    {showAvatar && (
+                        <Avatar
+                            id={userId}
+                            name={displayName}
+                            type="round"
+                            size="64px"
+                            src={avatarSrc}
+                            onError={onAvatarError}
+                        />
+                    )}
                     <Text
                         className={classNames(styles.displayname, styles.constrainedText)}
                         type="body"

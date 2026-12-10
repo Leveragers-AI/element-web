@@ -5,15 +5,11 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-import React, { type AriaRole, type JSX, type Ref, useCallback, useEffect, useRef, useState } from "react";
+import React, { type AriaRole, type JSX, type Ref } from "react";
 import { Avatar } from "@vector-im/compound-web";
 
 import { type ViewModel, useViewModel } from "../../../core/viewmodel";
-
-/**
- * Leveragers: delays before reloading an avatar image that failed to load, when there is no other URL to try.
- */
-export const AVATAR_RETRY_DELAYS_MS = [1000, 5000];
+import { useAvatarImage } from "../../../core/hooks/useAvatarImage";
 
 /**
  * Data provided by the ViewModel to render a room avatar.
@@ -119,38 +115,8 @@ export function RoomAvatarView({ vm, ref }: Readonly<RoomAvatarViewProps>): JSX.
         ariaHidden,
     } = useViewModel(vm);
 
-    const [urlIndex, setUrlIndex] = useState(0);
-    // Leveragers: failures of the last URL so far, and whether a reload of it is pending.
-    const [retries, setRetries] = useState(0);
-    const [waiting, setWaiting] = useState(false);
-    const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-    // Reset to the first URL whenever the list changes.
-    useEffect(() => {
-        setUrlIndex(0);
-        setRetries(0);
-        setWaiting(false);
-        clearTimeout(retryTimer.current);
-    }, [urls]);
-
-    useEffect(() => () => clearTimeout(retryTimer.current), []);
-
-    const onError = useCallback(() => {
-        // Leveragers: the last URL is reloaded a few times before giving up, since a request can fail only for a
-        // moment (media fetched right after start-up, before the service worker that authenticates it is in place).
-        if (urlIndex === urls.length - 1 && retries < AVATAR_RETRY_DELAYS_MS.length) {
-            setWaiting(true);
-            retryTimer.current = setTimeout(() => {
-                setRetries((n) => n + 1);
-                setWaiting(false);
-            }, AVATAR_RETRY_DELAYS_MS[retries]);
-            return;
-        }
-        setUrlIndex((i) => i + 1);
-    }, [urlIndex, urls.length, retries]);
-
-    // While a reload is pending the initial letter shows; the image comes back as a new request.
-    const src = waiting ? undefined : urls[urlIndex];
+    // Leveragers: a failed image is asked for again before the initial letter stays (see useAvatarImage).
+    const { src, onError } = useAvatarImage(urls);
 
     // Avatar's default role="img" is invalid ARIA once it renders as a <button> (onClick set).
     const extraProps: { "role"?: AriaRole; "aria-live"?: "off"; "aria-label"?: string } = {};
