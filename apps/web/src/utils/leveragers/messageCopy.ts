@@ -18,6 +18,7 @@ import { copyPlainTextToClipboard } from "@element-hq/element-web-shared-utils";
  * - plain text (WhatsApp, notes): paragraphs separated by a blank line, list markers written out ("1.", "-"), blocks
  *   with their lines as they are, links followed by their address;
  * - clean HTML (email, documents): bold, italics, links, lists, paragraphs and tables, with no class, style or font
+ *   of the app (only a declared encoding and a neutral system font around it, see clipboardHtml)
  *   of the app; a draft written in a block becomes ordinary paragraphs, a real code block stays a plain `<pre>`.
  */
 
@@ -269,6 +270,17 @@ function bodiesCopy(root: ParentNode): CopiedMessage | null {
     };
 }
 
+/** A neutral system font, so that mail apps that give unstyled HTML their own default (Times) keep a plain look. */
+const PASTE_FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif";
+
+/**
+ * The HTML as it goes on the clipboard: it states its encoding (some apps read undeclared HTML as Latin-1 and break
+ * the accents) and a neutral font, with no size or colour.
+ */
+export function clipboardHtml(html: string): string {
+    return `<meta charset="utf-8"><div style="font-family: ${PASTE_FONT}">${html}</div>`;
+}
+
 /**
  * Puts both versions on the clipboard (for the Copy button and the context menu, outside a copy event). Falls back
  * to the plain text when the browser cannot write HTML.
@@ -279,7 +291,7 @@ export async function copyRichText({ text, html }: CopiedMessage): Promise<boole
             await navigator.clipboard.write([
                 new ClipboardItem({
                     "text/plain": new Blob([text], { type: "text/plain" }),
-                    "text/html": new Blob([html], { type: "text/html" }),
+                    "text/html": new Blob([clipboardHtml(html)], { type: "text/html" }),
                 }),
             ]);
             return true;
@@ -339,7 +351,7 @@ export function onCopy(event: ClipboardEvent): void {
     const copied = selectionToCopy(window.getSelection());
     if (copied === null) return;
     event.clipboardData.setData("text/plain", copied.text);
-    event.clipboardData.setData("text/html", copied.html);
+    event.clipboardData.setData("text/html", clipboardHtml(copied.html));
     event.preventDefault();
 }
 
