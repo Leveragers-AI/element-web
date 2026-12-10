@@ -271,11 +271,11 @@ function bodiesCopy(root: ParentNode): CopiedMessage | null {
 
 /**
  * Puts both versions on the clipboard (for the Copy button and the context menu, outside a copy event). Falls back
- * to the plain text when the browser cannot write HTML.
+ * to the plain text when there is no HTML version or when the browser cannot write HTML.
  */
 export async function copyRichText({ text, html }: CopiedMessage): Promise<boolean> {
     try {
-        if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+        if (html && typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
             await navigator.clipboard.write([
                 new ClipboardItem({
                     "text/plain": new Blob([text], { type: "text/plain" }),

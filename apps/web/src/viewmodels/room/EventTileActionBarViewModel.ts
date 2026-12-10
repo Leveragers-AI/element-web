@@ -17,7 +17,6 @@ import {
     type MatrixEvent,
 } from "matrix-js-sdk/src/matrix";
 import { logger } from "matrix-js-sdk/src/logger";
-import { copyPlainTextToClipboard } from "@element-hq/element-web-shared-utils";
 import {
     ActionBarAction,
     BaseViewModel,
@@ -45,7 +44,7 @@ import { _t } from "../../languageHandler";
 import Modal from "../../Modal";
 import ErrorDialog from "../../components/views/dialogs/ErrorDialog";
 import { ModuleApi } from "../../modules/Api";
-import { messageBodies, toPlainText } from "../../utils/leveragers/plainTextCopy";
+import { copyRichText, messageBodies, toCopiedMessage } from "../../utils/leveragers/messageCopy";
 
 /** Leveragers: how long the Copy button shows its tick after a copy. */
 const COPIED_FEEDBACK_MS = 2000;
@@ -408,15 +407,17 @@ export class EventTileActionBarViewModel
     }
 
     /**
-     * Leveragers: copies the message as the reader sees it, as plain text (utils/leveragers/plainTextCopy.ts), then
-     * shows a tick on the button for a moment. Falls back to the event's plain body when the tile is not found.
+     * Leveragers: copies the message as the reader sees it, its formatting kept and nothing of the app around it
+     * (utils/leveragers/messageCopy.ts), then shows a tick on the button for a moment. Falls back to the event's plain
+     * body when the tile is not found.
      */
     public onCopyTextClick = async (anchor: HTMLElement | null): Promise<void> => {
         const tile = anchor?.closest(".mx_EventTile");
         const body = tile ? messageBodies(tile).at(-1) : undefined;
         const content = this.props.mxEvent.getContent();
-        const text = body ? toPlainText(body) : typeof content.body === "string" ? content.body : "";
-        if (!text || !(await copyPlainTextToClipboard(text)) || this.isDisposed) return;
+        const plain = typeof content.body === "string" ? content.body : "";
+        const copied = body ? toCopiedMessage(body) : { text: plain, html: "" };
+        if (!copied.text || !(await copyRichText(copied)) || this.isDisposed) return;
         this.isTextCopied = true;
         this.refreshSnapshot();
         clearTimeout(this.copiedTimer);

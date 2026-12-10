@@ -40,6 +40,7 @@ import { canCancel, canEditContent, editEvent, isContentActionable } from "../..
 import { shouldDisplayReply } from "../../utils/Reply";
 import { MediaEventHelper } from "../../utils/MediaEventHelper";
 import { getMediaVisibility, setMediaVisibility } from "../../utils/media/mediaVisibility";
+import { copyRichText } from "../../utils/leveragers/messageCopy";
 
 vi.mock("../../dispatcher/dispatcher", () => ({
     __esModule: true,
@@ -115,6 +116,11 @@ vi.mock("../../utils/media/mediaVisibility", () => ({
 }));
 
 const mockDownload = vi.fn();
+vi.mock("../../utils/leveragers/messageCopy", async () => ({
+    ...(await vi.importActual("../../utils/leveragers/messageCopy")),
+    copyRichText: vi.fn().mockResolvedValue(true),
+}));
+
 vi.mock("../../utils/FileDownloader", () => ({
     FileDownloader: vi.fn().mockImplementation(function () {
         return {
@@ -241,7 +247,6 @@ describe("EventTileActionBarViewModel", () => {
     });
 
     it("Leveragers: copies the message as plain text, then shows a tick for a moment", async () => {
-        const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
         const tile = document.createElement("li");
         tile.className = "mx_EventTile";
         tile.innerHTML =
@@ -253,7 +258,10 @@ describe("EventTileActionBarViewModel", () => {
         vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
         try {
             await vm.onCopyTextClick(tile.querySelector("button"));
-            expect(writeText).toHaveBeenCalledWith("Bonjour Marc,\n\n1. un\n2. deux");
+            expect(copyRichText).toHaveBeenCalledWith({
+                text: "Bonjour Marc,\n\n1. un\n2. deux",
+                html: "<p>Bonjour Marc,</p><ol><li>un</li><li>deux</li></ol>",
+            });
             expect(vm.getSnapshot().isTextCopied).toBe(true);
             vi.advanceTimersByTime(2000);
             expect(vm.getSnapshot().isTextCopied).toBe(false);
