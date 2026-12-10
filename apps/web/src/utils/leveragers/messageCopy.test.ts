@@ -10,6 +10,7 @@ Please see LICENSE files in the repository root for full details.
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+    clipboardHtml,
     copyRichText,
     onCopy,
     selectionToCopy,
@@ -249,6 +250,16 @@ describe("the HTML version", () => {
     });
 });
 
+describe("clipboardHtml", () => {
+    it("declares the encoding and a neutral font, with no size or colour", () => {
+        const html = clipboardHtml("<p>Bien à toi</p>");
+        expect(html.startsWith('<meta charset="utf-8">')).toBe(true);
+        expect(html).toContain("<p>Bien à toi</p>");
+        expect(html).toMatch(/font-family: [^"]*sans-serif/);
+        expect(html).not.toMatch(/font-size|color/);
+    });
+});
+
 describe("copyRichText", () => {
     afterEach(() => {
         vi.unstubAllGlobals();
@@ -266,7 +277,7 @@ describe("copyRichText", () => {
         expect(await copyRichText({ text: "Bonjour", html: "<p>Bonjour</p>" })).toBe(true);
         const [item] = write.mock.calls[0][0];
         expect(Object.keys(item.items)).toEqual(["text/plain", "text/html"]);
-        expect(await item.items["text/html"].text()).toBe("<p>Bonjour</p>");
+        expect(await item.items["text/html"].text()).toBe(clipboardHtml("<p>Bonjour</p>"));
     });
 
     it("falls back to the plain text when the browser refuses HTML", async () => {
@@ -293,7 +304,10 @@ describe("onCopy", () => {
         onCopy(event);
         expect(setData).toHaveBeenCalledTimes(2);
         expect(setData).toHaveBeenCalledWith("text/plain", "1. Relancer Marc\n2. Envoyer le devis");
-        expect(setData).toHaveBeenCalledWith("text/html", "<ol><li>Relancer Marc</li><li>Envoyer le devis</li></ol>");
+        expect(setData).toHaveBeenCalledWith(
+            "text/html",
+            clipboardHtml("<ol><li>Relancer Marc</li><li>Envoyer le devis</li></ol>"),
+        );
         expect(event.defaultPrevented).toBe(true);
     });
 
