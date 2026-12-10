@@ -17,13 +17,14 @@
  * Leveragers: a file tile reacts to a click anywhere on it. A transparent button covers the tile;
  * the tile's own buttons (download) sit above it, and with `buttonsOnHover` only show while the
  * tile is hovered or holds the focus. Screens without hover keep them visible.
+ * On hover the border darkens: a shadow would be cut by the message, which clips its content.
  */
 .tileClickable {
     position: relative;
-    transition: box-shadow 120ms ease-out;
+    transition: border-color 120ms ease-out;
 
     &:hover {
-        box-shadow: 0 4px 14px rgb(15 22 39 / 8%);
+        border-color: var(--cpd-color-border-interactive-hovered);
     }
 
     .cover ~ * {
@@ -37,7 +38,8 @@
     margin: 0;
     padding: 0;
     border: none;
-    border-radius: inherit;
+    /* The tile's radius less its border, so the focus ring follows the tile's corners. */
+    border-radius: 19px;
     background: none;
     cursor: pointer;
 
