@@ -36,6 +36,12 @@ export interface ConfigOptions extends WebConfigJson {
      */
     leveragers_front_door_url?: string;
     /**
+     * Leveragers: when true, a room member's reset identity is accepted silently instead of showing the
+     * "digital identity was reset" banner (see `utils/leveragers/identityReset.ts`). A reset by someone the user had
+     * verified still shows the critical banner. Absent or false: Element's behaviour.
+     */
+    leveragers_silent_identity_reset?: boolean;
+    /**
      * Leveragers: when true, Element no longer shows the "New login. Was this you?" toast for each new unverified
      * session of the user (see `utils/leveragers/newLoginToast.ts`). Absent or false: Element's behaviour.
      */
