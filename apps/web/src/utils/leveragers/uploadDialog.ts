@@ -5,7 +5,27 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+
+/** The message typed in the upload dialog of a list of files, kept while that dialog is unmounted. */
+const typedCaptions = new WeakMap<File[], string>();
+
+/**
+ * The state of the upload dialog's message field. Another dialog shown over the upload dialog (a file too large for
+ * the server) unmounts it: when it comes back, it shows what was typed instead of starting again from `initial`.
+ * Without `files` there is nothing to tell one upload from another: a plain state.
+ */
+export function useKeptCaption(files: File[] | undefined, initial: string): [string, (caption: string) => void] {
+    const [caption, setCaption] = useState(() => (files && typedCaptions.get(files)) ?? initial);
+    const keepCaption = useCallback(
+        (typed: string): void => {
+            if (files) typedCaptions.set(files, typed);
+            setCaption(typed);
+        },
+        [files],
+    );
+    return [caption, keepCaption];
+}
 
 /**
  * Grows the message field of the upload dialog with its text, from its `rows` up to the CSS `max-height`

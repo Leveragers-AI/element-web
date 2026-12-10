@@ -10,9 +10,13 @@ Please see LICENSE files in the repository root for full details.
 import React from "react";
 import { act, render, screen } from "test-utils-rtl";
 import userEvent from "@testing-library/user-event";
-import { vi, describe, it, expect } from "vitest";
+import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
+import { I18nApi } from "@element-hq/web-shared-components";
 
 import UploadConfirmDialog from "./UploadConfirmDialog.tsx";
+import QuestionDialog from "./QuestionDialog.tsx";
+import Modal from "../../../Modal.tsx";
+import { type ModuleApi } from "../../../modules/Api.ts";
 
 describe("<UploadConfirmDialog /> (Leveragers)", () => {
     const file = new File(["hello"], "notes.txt", { type: "text/plain" });
@@ -126,6 +130,46 @@ describe("<UploadConfirmDialog /> (Leveragers)", () => {
             render(<UploadConfirmDialog file={file} files={files} onFinished={vi.fn()} onAddFiles={onAddFiles} />);
             await userEvent.upload(screen.getByTestId("upload-add-files-input"), [pdf]);
             expect(screen.getAllByRole("listitem")).toHaveLength(2);
+        });
+    });
+
+    // Modal shows one dialog at a time: a dialog opened over this one (a file too large for the server) unmounts it
+    // until it closes.
+    describe("under another dialog", () => {
+        let originalMxModuleApi: ModuleApi;
+
+        beforeEach(() => {
+            // Required for the i18n context around a dialog shown by Modal.
+            originalMxModuleApi = window.mxModuleApi;
+            window.mxModuleApi = { i18n: new I18nApi() } as ModuleApi;
+        });
+
+        afterEach(() => {
+            Modal.forceCloseAllModals();
+            window.mxModuleApi = originalMxModuleApi;
+        });
+
+        it("comes back with its message and its files", async () => {
+            const files = [file];
+            const onAddFiles = (added: File[]): number => files.push(...added);
+            Modal.createDialog(UploadConfirmDialog, { file, files, onAddFiles });
+            await userEvent.type(await screen.findByRole("textbox", { name: "Add a message" }), "About these files");
+            await userEvent.upload(screen.getByTestId("upload-add-files-input"), [
+                new File(["b"], "b.txt", { type: "text/plain" }),
+            ]);
+            expect(screen.getByText("Upload 2 files")).toBeInTheDocument();
+
+            const over = Modal.createDialog(QuestionDialog, {
+                title: "Over the upload",
+                description: "",
+                button: "OK",
+            });
+            await screen.findByText("Over the upload");
+            expect(screen.queryByRole("textbox", { name: "Add a message" })).toBeNull();
+            over.close();
+
+            expect(await screen.findByRole("textbox", { name: "Add a message" })).toHaveValue("About these files");
+            expect(screen.getByText("Upload 2 files")).toBeInTheDocument();
         });
     });
 });

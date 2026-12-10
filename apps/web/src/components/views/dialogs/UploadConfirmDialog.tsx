@@ -25,7 +25,7 @@ import {
 import { MediaPreviewGroupViewModel } from "../../../viewmodels/message-body/MediaPreviewGroupViewModel";
 import { getKeyBindingsManager } from "../../../KeyBindingsManager";
 import { KeyBindingAction } from "../../../accessibility/KeyboardShortcuts";
-import { fitCaptionHeight, useFileDrop } from "../../../utils/leveragers/uploadDialog";
+import { fitCaptionHeight, useFileDrop, useKeptCaption } from "../../../utils/leveragers/uploadDialog";
 import UploadFileStrip from "../leveragers/UploadFileStrip";
 
 interface IProps {
@@ -126,7 +126,8 @@ export default function UploadConfirmDialog({
     files,
 }: IProps): JSX.Element {
     const vm = useCreateAutoDisposedViewModel(() => new UploadPreviewViewModel(file));
-    const [caption, setCaption] = useState(initialCaption ?? "");
+    // Leveragers: the typed message is kept while another dialog is shown over this one.
+    const [caption, setCaption] = useKeptCaption(files, initialCaption ?? "");
     const captionRef = useRef<HTMLTextAreaElement>(null);
     useEffect(() => {
         // Put the cursor after the text taken from the composer, ready to go on typing.
@@ -135,8 +136,9 @@ export default function UploadConfirmDialog({
     }, [initialCaption]);
     // Leveragers: the field grows with the text, up to its maximum height.
     useLayoutEffect(() => fitCaptionHeight(captionRef.current), [caption]);
-    // Leveragers: files added from the dialog change the total.
-    const [total, setTotal] = useState(totalFiles);
+    // Leveragers: files added from the dialog change the total (counted again from the list when the dialog comes
+    // back from under another one).
+    const [total, setTotal] = useState(files?.length ?? totalFiles);
     const addFilesRef = useRef<HTMLInputElement>(null);
     const addFiles = useCallback(
         (picked: File[]): void => {
