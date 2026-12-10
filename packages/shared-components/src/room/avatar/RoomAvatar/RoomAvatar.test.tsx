@@ -6,12 +6,13 @@
  */
 
 import { composeStories } from "@storybook/react-vite";
-import { fireEvent, render, screen } from "@test-utils";
+import { act, fireEvent, render, screen } from "@test-utils";
 import React from "react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { MockViewModel } from "../../../core/viewmodel";
+import { AVATAR_RETRY_DELAYS_MS } from "../../../core/hooks/useAvatarImage";
 import {
     RoomAvatarView,
     type RoomAvatarViewActions,
@@ -92,5 +93,38 @@ describe("RoomAvatarView", () => {
         fireEvent.error(getImg());
 
         expect(getImg()).toHaveAttribute("src", "https://example.com/fallback.png");
+    });
+
+    it("reloads the last URL after a failure before showing the initial letter for good", () => {
+        vi.useFakeTimers();
+        try {
+            const vm = new MockViewModel<RoomAvatarViewSnapshot>({
+                size: "40px",
+                name: "Général",
+                idName: "!room:example.com",
+                urls: ["https://example.com/avatar.png"],
+                type: "round",
+                isClickable: false,
+            }) as unknown as RoomAvatarViewModel;
+
+            render(<RoomAvatarView vm={vm} />);
+            const getImg = (): HTMLImageElement | null => screen.getByTestId("avatar-img").querySelector("img");
+
+            // Each failure shows the letter, then the image is requested again after the delay.
+            for (const delay of AVATAR_RETRY_DELAYS_MS) {
+                fireEvent.error(getImg()!);
+                expect(getImg()).toBeNull();
+                expect(screen.getByTestId("avatar-img")).toHaveTextContent("G");
+                act(() => vi.advanceTimersByTime(delay));
+                expect(getImg()).toHaveAttribute("src", "https://example.com/avatar.png");
+            }
+
+            // Out of retries: the letter stays.
+            fireEvent.error(getImg()!);
+            act(() => vi.advanceTimersByTime(60_000));
+            expect(getImg()).toBeNull();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });
