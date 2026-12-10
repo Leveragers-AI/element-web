@@ -14,6 +14,7 @@ import { type MatrixClient } from "matrix-js-sdk/src/matrix";
 import { type DeviceListener } from ".";
 import { getUserDeviceIds } from "../utils/crypto/deviceInfo";
 import { isBulkUnverifiedDeviceReminderSnoozed } from "../utils/device/snoozeBulkUnverifiedDeviceReminder";
+import { hideNewLoginToast } from "../utils/leveragers/newLoginToast";
 import {
     hideToast as hideBulkUnverifiedSessionsToast,
     showToast as showBulkUnverifiedSessionsToast,
@@ -186,6 +187,7 @@ export class DeviceListenerOtherDevices {
         }
 
         // Show toasts for new unverified devices if they aren't already there
+        if (hideNewLoginToast()) newUnverifiedDeviceIds.clear(); // Leveragers
         for (const deviceId of newUnverifiedDeviceIds) {
             void showUnverifiedSessionToast(deviceId);
         }
