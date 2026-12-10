@@ -9,7 +9,14 @@ Please see LICENSE files in the repository root for full details.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { onCopy, selectionToPlainText, toPlainText } from "./plainTextCopy";
+import {
+    copyRichText,
+    onCopy,
+    selectionToCopy,
+    selectionToPlainText,
+    toCopiedMessage,
+    toPlainText,
+} from "./messageCopy";
 
 /** A timeline as Element renders it: a list of tiles, each with a sender name, a timestamp and a body. */
 function timeline(...bodies: string[]): HTMLElement {
@@ -165,6 +172,112 @@ describe("selectionToPlainText", () => {
     });
 });
 
+describe("the HTML version", () => {
+    const htmlOf = (inner: string): string => toCopiedMessage(bodyOf(timeline(html(inner)))).html;
+
+    it("keeps bold, italics, underline, strikethrough and links, with no class or style of the app", () => {
+        expect(
+            htmlOf(
+                '<p class="x" style="color:red"><strong>Gras</strong>, <em>italique</em>, <u>souligné</u>, ' +
+                    '<del>barré</del>, <a href="https://exemple.fr" class="y">lien</a>, <code>npm run</code></p>',
+            ),
+        ).toBe(
+            "<p><strong>Gras</strong>, <em>italique</em>, <u>souligné</u>, <s>barré</s>, " +
+                '<a href="https://exemple.fr">lien</a>, npm run</p>',
+        );
+    });
+
+    it("writes titles as bold paragraphs and keeps lists, their start and their nesting", () => {
+        expect(htmlOf('<h2>Titre</h2><ol start="3"><li>un<ul><li>a</li></ul></li><li>deux</li></ol>')).toBe(
+            '<p><strong>Titre</strong></p><ol start="3"><li>un<ul><li>a</li></ul></li><li>deux</li></ol>',
+        );
+    });
+
+    it("turns a draft block into an ordinary paragraph, and keeps a code block as a bare block", () => {
+        expect(
+            htmlOf(
+                '<div class="mx_EventTile_pre_container mx_EventTile_draft"><pre><code>Bonjour,\n\nMerci.\n</code></pre>' +
+                    "<button>Copier</button></div>",
+            ),
+        ).toBe("<p>Bonjour,<br><br>Merci.</p>");
+        expect(
+            htmlOf(
+                '<div class="mx_EventTile_pre_container"><pre><span class="mx_EventTile_lineNumbers"><span>1</span></span>' +
+                    '<code class="language-python"><span class="hljs-built_in">print</span>(1)\n</code></pre></div>',
+            ),
+        ).toBe("<pre>print(1)</pre>");
+    });
+
+    it("keeps the line breaks of a message sent as plain text, and escapes its text", () => {
+        const list = timeline('<div class="mx_EventTile_body translate"></div>');
+        bodyOf(list).textContent = "Bonjour <b>&\nMerci";
+        expect(toCopiedMessage(bodyOf(list)).html).toBe("<p>Bonjour &lt;b&gt;&amp;<br>Merci</p>");
+    });
+
+    it("drops links that are not web or email addresses, and mentions", () => {
+        expect(
+            htmlOf(
+                '<p><a href="javascript:alert(1)">piège</a> <a class="mx_Pill" href="https://matrix.to/#/@k:l">Kimi</a></p>',
+            ),
+        ).toBe("<p>piège Kimi</p>");
+    });
+
+    it("writes tables with a simple border and no style", () => {
+        expect(htmlOf('<table class="t"><tbody><tr><td data-label="Nom">A</td></tr></tbody></table>')).toBe(
+            '<table border="1" cellpadding="6" cellspacing="0"><tbody><tr><td>A</td></tr></tbody></table>',
+        );
+    });
+
+    it("puts each selected message in its own block, without the conversation's list", () => {
+        const list = timeline(html("<p>Premier</p>"), html("<p><strong>Second</strong></p>"));
+        const copied = selectionToCopy(selectAll(list))!;
+        expect(copied.html).toBe("<div><p>Premier</p></div><div><p><strong>Second</strong></p></div>");
+        expect(copied.html).not.toMatch(/<ol|<li|class=|style=/);
+    });
+
+    it("keeps a part of a draft block as a paragraph", () => {
+        const list = timeline(
+            html(
+                '<div class="mx_EventTile_pre_container mx_EventTile_draft"><pre><code>un\ndeux\ntrois</code></pre></div>',
+            ),
+        );
+        const text = list.querySelector("code")!.firstChild!;
+        expect(selectionToCopy(select(text, 3, text, 13))).toEqual({
+            text: "deux\ntrois",
+            html: "<p>deux<br>trois</p>",
+        });
+    });
+});
+
+describe("copyRichText", () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it("puts the text and its HTML on the clipboard", async () => {
+        const write = vi.fn().mockResolvedValue(undefined);
+        vi.stubGlobal("navigator", { clipboard: { write, writeText: vi.fn() } });
+        vi.stubGlobal(
+            "ClipboardItem",
+            class {
+                public constructor(public readonly items: Record<string, Blob>) {}
+            },
+        );
+        expect(await copyRichText({ text: "Bonjour", html: "<p>Bonjour</p>" })).toBe(true);
+        const [item] = write.mock.calls[0][0];
+        expect(Object.keys(item.items)).toEqual(["text/plain", "text/html"]);
+        expect(await item.items["text/html"].text()).toBe("<p>Bonjour</p>");
+    });
+
+    it("falls back to the plain text when the browser refuses HTML", async () => {
+        const writeText = vi.fn().mockResolvedValue(undefined);
+        vi.stubGlobal("navigator", { clipboard: { write: vi.fn().mockRejectedValue(new Error("no")), writeText } });
+        vi.stubGlobal("ClipboardItem", class {});
+        expect(await copyRichText({ text: "Bonjour", html: "<p>Bonjour</p>" })).toBe(true);
+        expect(writeText).toHaveBeenCalledWith("Bonjour");
+    });
+});
+
 describe("onCopy", () => {
     function copyEvent(): { event: ClipboardEvent; setData: ReturnType<typeof vi.fn> } {
         const setData = vi.fn();
@@ -178,8 +291,9 @@ describe("onCopy", () => {
         selectAll(bodyOf(list));
         const { event, setData } = copyEvent();
         onCopy(event);
-        expect(setData).toHaveBeenCalledTimes(1);
+        expect(setData).toHaveBeenCalledTimes(2);
         expect(setData).toHaveBeenCalledWith("text/plain", "1. Relancer Marc\n2. Envoyer le devis");
+        expect(setData).toHaveBeenCalledWith("text/html", "<ol><li>Relancer Marc</li><li>Envoyer le devis</li></ol>");
         expect(event.defaultPrevented).toBe(true);
     });
 

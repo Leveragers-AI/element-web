@@ -34,7 +34,7 @@ import { ModuleNotificationDecoration } from "../modules/components/ModuleNotifi
 import Login from "../Login.ts";
 import { startOAuthLogin } from "../utils/oauth/authorize.ts";
 import { DEFAULT_FRONT_DOOR_URL, isAllowedServer, keepLastEmail } from "./leveragers/frontDoor";
-import { installPlainTextCopy } from "../utils/leveragers/plainTextCopy";
+import { installMessageCopy } from "../utils/leveragers/messageCopy";
 
 // oxlint-disable-next-line node/no-process-env
 logger.log(`Application is running in ${process.env.NODE_ENV} mode`);
@@ -141,8 +141,8 @@ export async function loadApp(urlParams: URLParams, matrixChatRef: React.Ref<Mat
     });
 
     initRouting();
-    // Leveragers: copying from the messages gives plain text that keeps its line breaks.
-    installPlainTextCopy();
+    // Leveragers: copying from the messages gives the text as written, without the app around it.
+    installMessageCopy();
     const platform = PlatformPeg.get();
 
     const urlWithoutQuery = window.location.protocol + "//" + window.location.host + window.location.pathname;
