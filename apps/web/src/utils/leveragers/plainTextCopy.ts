@@ -156,11 +156,17 @@ export function toPlainText(node: Node): string {
     return out.toString();
 }
 
+/** The message bodies in `root`, without those of the quotes shown above a reply. */
+export function messageBodies(root: ParentNode): Element[] {
+    return Array.from(root.querySelectorAll(".mx_EventTile_body")).filter((body) => !body.closest(".mx_ReplyChain"));
+}
+
 /** The text of every message body in `root`, one blank line between messages; `null` when there is none. */
 function bodiesText(root: ParentNode): string | null {
-    const bodies = root.querySelectorAll(".mx_EventTile_body");
+    const bodies = messageBodies(root);
     if (bodies.length === 0) return null;
-    return Array.from(bodies, (body) => toPlainText(body))
+    return bodies
+        .map((body) => toPlainText(body))
         .filter(Boolean)
         .join("\n\n");
 }

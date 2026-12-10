@@ -119,6 +119,14 @@ describe("selectionToPlainText", () => {
         expect(selectionToPlainText(selectAll(list))).toBe("Premier\n\nSecond\nmessage");
     });
 
+    it("leaves out the quote shown above a reply", () => {
+        const list = timeline(
+            `<blockquote class="mx_ReplyChain">${html("<p>message cité</p>")}</blockquote>${html("<p>la réponse</p>")}`,
+            html("<p>suite</p>"),
+        );
+        expect(selectionToPlainText(selectAll(list))).toBe("la réponse\n\nsuite");
+    });
+
     it("never numbers the messages themselves", () => {
         const list = timeline(html("<p>texte</p>"));
         const tile = list.querySelector(".mx_EventTile")!;
