@@ -5,14 +5,20 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
+import { copyPlainTextToClipboard } from "@element-hq/element-web-shared-utils";
+
 /**
- * Leveragers: copying from the messages gives plain text that keeps its line breaks (client feedback, 2026-12-10).
+ * Leveragers: copying from the messages gives the text as written, without the app around it (client feedback,
+ * 2026-12-10).
  *
- * By default the browser also puts the selection's HTML on the clipboard, wrapped in the timeline's own markup: the
+ * By default the browser puts the selection's HTML on the clipboard wrapped in the timeline's own markup: the
  * timeline is a numbered list, each message one of its items, with the app's background and bubble styles. Pasted
  * into an email, that gives a "1." bullet on a grey background, lines run together, or one number per line of a
- * block. We put plain text only on the clipboard: paragraphs separated by a blank line, list markers written out
- * ("1.", "-"), blocks with their lines as they are, links followed by their address, and nothing of the app around.
+ * block. We put two versions on the clipboard instead, and each app takes the one it reads:
+ * - plain text (WhatsApp, notes): paragraphs separated by a blank line, list markers written out ("1.", "-"), blocks
+ *   with their lines as they are, links followed by their address;
+ * - clean HTML (email, documents): bold, italics, links, lists, paragraphs and tables, with no class, style or font
+ *   of the app; a draft written in a block becomes ordinary paragraphs, a real code block stays a plain `<pre>`.
  */
 
 /** Element parts that are not message text (line numbers of code blocks, buttons, "(edited)", avatars of mentions). */
@@ -161,21 +167,134 @@ export function messageBodies(root: ParentNode): Element[] {
     return Array.from(root.querySelectorAll(".mx_EventTile_body")).filter((body) => !body.closest(".mx_ReplyChain"));
 }
 
-/** The text of every message body in `root`, one blank line between messages; `null` when there is none. */
-function bodiesText(root: ParentNode): string | null {
-    const bodies = messageBodies(root);
-    if (bodies.length === 0) return null;
-    return bodies
-        .map((body) => toPlainText(body))
-        .filter(Boolean)
-        .join("\n\n");
+/** Formatting kept in the HTML version, and the tag written for it. */
+const FORMATTING: Record<string, string> = {
+    STRONG: "strong",
+    B: "strong",
+    EM: "em",
+    I: "em",
+    U: "u",
+    S: "s",
+    DEL: "s",
+    STRIKE: "s",
+    SUB: "sub",
+    SUP: "sup",
+};
+
+/** Structure kept as is in the HTML version, without any attribute. */
+const STRUCTURE = new Set(["P", "BLOCKQUOTE", "UL", "LI", "THEAD", "TBODY", "TR", "TH", "TD", "HR"]);
+
+function escapeHtml(s: string): string {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+/** A block the agent used for a draft (an email, a message to send) rather than for code (`CodeBlock.tsx`). */
+function isDraftBlock(pre: Element): boolean {
+    return pre.hasAttribute("data-leveragers-draft") || pre.closest(".mx_EventTile_draft") !== null;
+}
+
+/** Text whose line breaks are `<br>`, as a paragraph, without the breaks at its ends. */
+function linesParagraph(html: string): string {
+    return `<p>${html.replace(/^(<br>)+|(<br>)+$/g, "")}</p>`;
 }
 
 /**
- * The plain text of the user's selection when it is in the messages, `null` otherwise (composer, any other part of
+ * The HTML of a message (or of a part of one), with no class, style or font of the app.
+ * `mode`: "lines" keeps the line breaks of the text (draft block, plain text message), "code" is inside a `<pre>`.
+ */
+function writeHtml(node: Node, mode: "normal" | "lines" | "code"): string {
+    if (node.nodeType === Node.TEXT_NODE) {
+        const text = escapeHtml(node.textContent ?? "");
+        return mode === "lines" ? text.replace(/\n/g, "<br>") : text;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE && node.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return "";
+    const children = (childMode = mode): string =>
+        Array.from(node.childNodes, (child) => writeHtml(child, childMode)).join("");
+    if (node.nodeType === Node.DOCUMENT_FRAGMENT_NODE) return children();
+
+    const el = node as Element;
+    if (el.matches(SKIPPED)) return "";
+    const tag = el.tagName;
+
+    if (tag === "BR") return "<br>";
+    if (tag === "IMG") return escapeHtml(el.getAttribute("alt") ?? "");
+    if (mode !== "normal") return children();
+    if (isPlainBody(el)) return linesParagraph(children("lines"));
+    if (tag === "PRE") {
+        return isDraftBlock(el)
+            ? linesParagraph(children("lines"))
+            : `<pre>${children("code").replace(/\n$/, "")}</pre>`;
+    }
+    if (FORMATTING[tag]) return `<${FORMATTING[tag]}>${children()}</${FORMATTING[tag]}>`;
+    if (/^H[1-6]$/.test(tag)) return `<p><strong>${children()}</strong></p>`;
+    if (tag === "A") {
+        const href = el.getAttribute("href") ?? "";
+        const safe = /^(https?:|mailto:)/i.test(href) && !/Pill/.test(el.className);
+        return safe ? `<a href="${escapeHtml(href)}">${children()}</a>` : children();
+    }
+    if (tag === "OL") {
+        const start = Number.parseInt(el.getAttribute("start") ?? "1", 10);
+        return `<ol${start > 1 ? ` start="${start}"` : ""}>${children()}</ol>`;
+    }
+    if (tag === "TABLE") return `<table border="1" cellpadding="6" cellspacing="0">${children()}</table>`;
+    if (tag === "LI" && el.classList.contains("mx_EventTile")) return `<div>${children()}</div>`;
+    if (STRUCTURE.has(tag)) {
+        const name = tag.toLowerCase();
+        return name === "hr" ? "<hr>" : `<${name}>${children()}</${name}>`;
+    }
+    return children();
+}
+
+/** What a copy puts on the clipboard: the plain text and its HTML version. */
+export interface CopiedMessage {
+    text: string;
+    html: string;
+}
+
+/** The plain text and the HTML of a message body (or of a part of one). */
+export function toCopiedMessage(node: Node): CopiedMessage {
+    const lines = node instanceof Element && keepsLines(node);
+    return { text: toPlainText(node), html: writeHtml(node, lines ? "lines" : "normal") };
+}
+
+/** Every message body in `root`, one after the other; `null` when there is none. */
+function bodiesCopy(root: ParentNode): CopiedMessage | null {
+    const bodies = messageBodies(root)
+        .map((body) => toCopiedMessage(body))
+        .filter((copied) => copied.text);
+    if (bodies.length === 0) return null;
+    return {
+        text: bodies.map((copied) => copied.text).join("\n\n"),
+        html: bodies.map((copied) => `<div>${copied.html}</div>`).join(""),
+    };
+}
+
+/**
+ * Puts both versions on the clipboard (for the Copy button and the context menu, outside a copy event). Falls back
+ * to the plain text when the browser cannot write HTML.
+ */
+export async function copyRichText({ text, html }: CopiedMessage): Promise<boolean> {
+    try {
+        if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+            await navigator.clipboard.write([
+                new ClipboardItem({
+                    "text/plain": new Blob([text], { type: "text/plain" }),
+                    "text/html": new Blob([html], { type: "text/html" }),
+                }),
+            ]);
+            return true;
+        }
+    } catch {
+        // Some browsers refuse HTML on the clipboard: the plain text below still goes.
+    }
+    return copyPlainTextToClipboard(text);
+}
+
+/**
+ * What to copy for the user's selection when it is in the messages, `null` otherwise (composer, any other part of
  * the app, nothing selected), so that the browser's own copy goes on.
  */
-export function selectionToPlainText(selection: Selection | null): string | null {
+export function selectionToCopy(selection: Selection | null): CopiedMessage | null {
     if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
     const range = selection.getRangeAt(0);
     const common = range.commonAncestorContainer;
@@ -192,6 +311,7 @@ export function selectionToPlainText(selection: Selection | null): string | null
         : null;
     if (holder) {
         const wrapper = holder.cloneNode(false) as Element;
+        if (holder.tagName === "PRE" && isDraftBlock(holder)) wrapper.setAttribute("data-leveragers-draft", "");
         if (holder.tagName === "OL") {
             const firstItem = (
                 range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement
@@ -204,23 +324,29 @@ export function selectionToPlainText(selection: Selection | null): string | null
         fragment = wrapper;
     }
 
-    const text = bodiesText(fragment as ParentNode) ?? toPlainText(fragment);
-    return text || null;
+    const copied = bodiesCopy(fragment as ParentNode) ?? toCopiedMessage(fragment);
+    return copied.text ? copied : null;
 }
 
-/** Puts plain text on the clipboard when the user copies from the messages (keyboard or the browser's menu). */
+/** The plain text of the user's selection when it is in the messages, `null` otherwise. */
+export function selectionToPlainText(selection: Selection | null): string | null {
+    return selectionToCopy(selection)?.text ?? null;
+}
+
+/** Puts both versions on the clipboard when the user copies from the messages (keyboard or the browser's menu). */
 export function onCopy(event: ClipboardEvent): void {
     if (event.defaultPrevented || !event.clipboardData) return;
-    const text = selectionToPlainText(window.getSelection());
-    if (text === null) return;
-    event.clipboardData.setData("text/plain", text);
+    const copied = selectionToCopy(window.getSelection());
+    if (copied === null) return;
+    event.clipboardData.setData("text/plain", copied.text);
+    event.clipboardData.setData("text/html", copied.html);
     event.preventDefault();
 }
 
 let installed = false;
 
 /** Installs {@link onCopy} once, for the whole app. */
-export function installPlainTextCopy(doc: Document = document): void {
+export function installMessageCopy(doc: Document = document): void {
     if (installed) return;
     installed = true;
     doc.addEventListener("copy", onCopy);
