@@ -98,7 +98,7 @@ export type ActionBarViewModel = ViewModel<ActionBarViewSnapshot, ActionBarViewA
 export enum ActionBarAction {
     Cancel = "cancel",
     CopyLink = "copyLink",
-    /** Leveragers: copies the message text as plain text. */
+    /** Leveragers: copies the message text, its formatting kept. */
     CopyText = "copyText",
     Download = "download",
     Edit = "edit",

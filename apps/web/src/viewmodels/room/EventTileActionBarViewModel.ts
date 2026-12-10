@@ -187,7 +187,7 @@ export class EventTileActionBarViewModel
         if (eventState.showCancel) {
             actions.push(ActionBarAction.Cancel);
         }
-        // Leveragers: a Copy button that copies the message as plain text, its line breaks kept (2026-12-10).
+        // Leveragers: a Copy button that copies the message, its formatting kept (2026-12-10).
         if (eventState.showCopyText) {
             actions.push(ActionBarAction.CopyText);
         }

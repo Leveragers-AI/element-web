@@ -246,7 +246,7 @@ describe("EventTileActionBarViewModel", () => {
         );
     });
 
-    it("Leveragers: copies the message as plain text, then shows a tick for a moment", async () => {
+    it("Leveragers: copies the message, then shows a tick for a moment", async () => {
         const tile = document.createElement("li");
         tile.className = "mx_EventTile";
         tile.innerHTML =
