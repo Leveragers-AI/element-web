@@ -60,6 +60,7 @@ export default function UploadFileStrip({ files, currentIndex }: Props): JSX.Ele
             {files.map((file, i) => (
                 <li
                     // Files are only ever added at the end: the index is a stable key.
+                    // oxlint-disable-next-line react/no-array-index-key
                     key={i}
                     className={
                         i === currentIndex
