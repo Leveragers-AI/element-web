@@ -376,7 +376,9 @@
         },
         "mab": {
             "collapse_reply_chain": "Réduire les citations",
+            "copied": "Copié",
             "copy_link_thread": "Copier le lien du fil de discussion",
+            "copy_text": "Copier le texte",
             "expand_reply_chain": "Étendre les citations",
             "label": "Actions sur le message",
             "view_in_room": "Voir dans le salon"

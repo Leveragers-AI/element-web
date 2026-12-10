@@ -8,7 +8,9 @@
 import React, { type JSX, useCallback, useMemo, useRef } from "react";
 import classNames from "classnames";
 import {
+    CheckIcon,
     CollapseIcon,
+    CopyIcon,
     DeleteIcon,
     EditIcon,
     ExpandIcon,
@@ -55,6 +57,8 @@ export interface ActionBarViewSnapshot {
     isQuoteExpanded: boolean;
     /** Whether starting or replying in a thread is allowed for this event. */
     isThreadReplyAllowed: boolean;
+    /** Leveragers: whether the message text was just copied (the Copy button shows a tick for a moment). */
+    isTextCopied?: boolean;
 }
 
 /**
@@ -66,6 +70,8 @@ export interface ActionBarViewSnapshot {
 export interface ActionBarViewActions {
     onCancelClick?: (anchor: HTMLElement | null) => void;
     onCopyLinkClick?: (anchor: HTMLElement | null) => void;
+    /** Leveragers: copies the message text. */
+    onCopyTextClick?: (anchor: HTMLElement | null) => void;
     onDownloadClick?: (anchor: HTMLElement | null) => void;
     onEditClick?: (anchor: HTMLElement | null) => void;
     onHideClick?: (anchor: HTMLElement | null) => void;
@@ -92,6 +98,8 @@ export type ActionBarViewModel = ViewModel<ActionBarViewSnapshot, ActionBarViewA
 export enum ActionBarAction {
     Cancel = "cancel",
     CopyLink = "copyLink",
+    /** Leveragers: copies the message text as plain text. */
+    CopyText = "copyText",
     Download = "download",
     Edit = "edit",
     Expand = "expand",
@@ -140,6 +148,7 @@ export function ActionBarView({ vm, className }: Readonly<ActionBarViewProps>): 
         isDownloadLoading,
         isPinned,
         isQuoteExpanded,
+        isTextCopied,
     } = useViewModel(vm);
 
     // Track the live button element for each action and keep the callback refs stable
@@ -203,6 +212,17 @@ export function ActionBarView({ vm, className }: Readonly<ActionBarViewProps>): 
             label={_t("timeline|mab|copy_link_thread")}
             onActivate={vm.onCopyLinkClick}
             icon={LinkIcon}
+        />
+    );
+
+    actionButtons[ActionBarAction.CopyText] = (
+        <ActionBarButton
+            key={ActionBarAction.CopyText}
+            presentation={presentation}
+            buttonRef={actionButtonRefSetters[ActionBarAction.CopyText]}
+            label={isTextCopied ? _t("timeline|mab|copied") : _t("timeline|mab|copy_text")}
+            onActivate={vm.onCopyTextClick}
+            icon={isTextCopied ? CheckIcon : CopyIcon}
         />
     );
 
