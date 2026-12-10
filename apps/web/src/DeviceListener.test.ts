@@ -39,6 +39,7 @@ import {
 import { MatrixClientPeg } from "./MatrixClientPeg";
 import * as SetupEncryptionToast from "./toasts/SetupEncryptionToast";
 import * as UnverifiedSessionToast from "./toasts/UnverifiedSessionToast";
+import SdkConfig from "./SdkConfig";
 import * as BulkUnverifiedSessionsToast from "./toasts/BulkUnverifiedSessionsToast";
 import { isSecretStorageBeingAccessed } from "./SecurityManager";
 import { Action } from "./dispatcher/actions";
@@ -970,6 +971,39 @@ describe("DeviceListener", () => {
                     // individual nags are shown for new unverified devices
                     expect(BulkUnverifiedSessionsToast.hideToast).toHaveBeenCalledTimes(2);
                     expect(BulkUnverifiedSessionsToast.showToast).not.toHaveBeenCalled();
+                });
+            });
+
+            // Leveragers: `leveragers_hide_new_login_toast` (see utils/leveragers/newLoginToast.ts)
+            describe("new login toast", () => {
+                const addUnverifiedDevice3AfterStart = async (): Promise<void> => {
+                    mockCrypto!.getDeviceVerificationStatus.mockImplementation(async (_userId, deviceId) =>
+                        deviceId === device3.deviceId ? deviceTrustUnverified : deviceTrustVerified,
+                    );
+                    mockCrypto!.getUserDeviceInfo.mockResolvedValue(
+                        new Map([[userId, new Map([currentDevice, device2].map((d) => [d.deviceId, d]))]]),
+                    );
+                    await createAndStart();
+                    mockCrypto!.getUserDeviceInfo.mockResolvedValue(
+                        new Map([[userId, new Map([currentDevice, device2, device3].map((d) => [d.deviceId, d]))]]),
+                    );
+                    mockClient!.emit(CryptoEvent.DevicesUpdated, [userId], false);
+                    await flushPromises();
+                };
+
+                afterEach(() => {
+                    SdkConfig.reset();
+                });
+
+                it("shows the toast for a new unverified session by default", async () => {
+                    await addUnverifiedDevice3AfterStart();
+                    expect(UnverifiedSessionToast.showToast).toHaveBeenCalledWith(device3.deviceId);
+                });
+
+                it("does not show the toast with leveragers_hide_new_login_toast", async () => {
+                    SdkConfig.put({ leveragers_hide_new_login_toast: true });
+                    await addUnverifiedDevice3AfterStart();
+                    expect(UnverifiedSessionToast.showToast).not.toHaveBeenCalled();
                 });
             });
         });
