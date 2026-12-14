@@ -542,7 +542,8 @@ export class MessageComposer extends React.Component<IProps, IState> {
     private onRecordStartEndClick = (): void => {
         void this.voiceRecordingButton.current?.onRecordStartEndClick();
 
-        if (this.context.narrow) {
+        // Leveragers: the button now sits in the bar in narrow mode, so only close the "..." menu if it is open.
+        if (this.context.narrow && this.state.isMenuOpen) {
             this.toggleButtonMenu();
         }
     };

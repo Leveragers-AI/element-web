@@ -120,7 +120,7 @@ describe("MessageComposerButtons", () => {
         });
     });
 
-    it("Renders only some buttons in narrow mode", () => {
+    it("Renders only the voice message button in narrow mode", () => {
         wrapAndRender(
             <MessageComposerButtons
                 {...mockProps}
@@ -132,10 +132,10 @@ describe("MessageComposerButtons", () => {
             true,
         );
 
-        expect(getButtonLabels()).toEqual(["Emoji", "More options"]);
+        expect(getButtonLabels()).toEqual(["Voice Message", "More options"]);
     });
 
-    it("Renders other buttons in menu (except voice messages) in narrow mode", () => {
+    it("Renders other buttons in menu (including emoji) in narrow mode", () => {
         wrapAndRender(
             <MessageComposerButtons
                 {...mockProps}
@@ -147,7 +147,11 @@ describe("MessageComposerButtons", () => {
             true,
         );
 
-        expect(getButtonLabels()).toEqual(["Emoji", "More options", ["Attachment", "Sticker", "Poll", "Location"]]);
+        expect(getButtonLabels()).toEqual([
+            "Voice Message",
+            "More options",
+            ["Attachment", "Emoji", "Sticker", "Poll", "Location"],
+        ]);
     });
 
     describe("polls button", () => {
@@ -163,7 +167,11 @@ describe("MessageComposerButtons", () => {
                 true,
             );
 
-            expect(getButtonLabels()).toEqual(["Emoji", "More options", ["Attachment", "Sticker", "Poll", "Location"]]);
+            expect(getButtonLabels()).toEqual([
+                "Voice Message",
+                "More options",
+                ["Attachment", "Emoji", "Sticker", "Poll", "Location"],
+            ]);
         });
 
         it("should not render when asked not to", () => {
@@ -179,10 +187,11 @@ describe("MessageComposerButtons", () => {
             );
 
             expect(getButtonLabels()).toEqual([
-                "Emoji",
+                "Voice Message",
                 "More options",
                 [
                     "Attachment",
+                    "Emoji",
                     "Sticker",
                     // "Poll", // should be hidden
                     "Location",

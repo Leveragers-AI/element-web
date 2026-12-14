@@ -77,17 +77,9 @@ const MessageComposerButtons: React.FC<IProps> = (props: IProps) => {
     let mainButtons: ReactNode[];
     let moreButtons: ReactNode[];
     if (narrow) {
-        mainButtons = [
-            isWysiwygLabEnabled ? (
-                <ComposerModeButton
-                    key="composerModeButton"
-                    isRichTextEnabled={props.isRichTextEnabled}
-                    onClick={props.onComposerModeClick}
-                />
-            ) : (
-                emojiButton(props)
-            ),
-        ];
+        // Leveragers: in a narrow conversation the bar keeps only the voice message button,
+        // everything else (attachments, emoji) moves to the "..." menu.
+        mainButtons = [voiceRecordingButton(props)];
         moreButtons = [
             // This a textual list of buttons, so we can't use the UploadButton here.
             roomUploadSnapshot.options.map(({ type, icon: Icon, label }) => (
@@ -98,8 +90,16 @@ const MessageComposerButtons: React.FC<IProps> = (props: IProps) => {
                     key={type}
                 />
             )),
+            isWysiwygLabEnabled ? (
+                <ComposerModeButton
+                    key="composerModeButton"
+                    isRichTextEnabled={props.isRichTextEnabled}
+                    onClick={props.onComposerModeClick}
+                />
+            ) : (
+                emojiButton(props)
+            ),
             showStickersButton(props),
-            voiceRecordingButton(props, narrow),
             props.showPollsButton ? pollButton(room, props.relation) : null,
             showLocationButton(props, room, matrixClient),
         ];
@@ -116,7 +116,7 @@ const MessageComposerButtons: React.FC<IProps> = (props: IProps) => {
             ),
             <UploadButton key="upload" vm={roomUploadVM} />,
             // Leveragers: voice message always visible in the bar, not in the "..." menu.
-            voiceRecordingButton(props, narrow),
+            voiceRecordingButton(props),
         ];
         moreButtons = [
             showStickersButton(props),
@@ -187,9 +187,9 @@ function showStickersButton(props: IProps): ReactElement | null {
     ) : null;
 }
 
-function voiceRecordingButton(props: IProps, narrow: boolean): ReactElement | null {
-    // XXX: recording UI does not work well in narrow mode, so hide for now
-    return narrow ? null : (
+function voiceRecordingButton(props: IProps): ReactElement {
+    // Leveragers: shown in narrow mode too (Element hid it there), talking to agents is the main use.
+    return (
         <CollapsibleButton
             key="voice_message_send"
             className="mx_MessageComposer_button"
