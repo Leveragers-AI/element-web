@@ -425,6 +425,20 @@ describe("MessageComposer", () => {
                 expectVoiceMessageRecordingTriggered();
             });
         });
+
+        describe("when clicking start a voice message in a narrow room", () => {
+            beforeEach(async () => {
+                wrapAndRender({ room }, true, true);
+                // Leveragers: the voice message button stays in the bar in narrow mode.
+                await userEvent.click(screen.getByLabelText("Voice Message"));
+                await flushPromises();
+            });
+
+            it("should try to start a voice message without opening the options menu", () => {
+                expectVoiceMessageRecordingTriggered();
+                expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+            });
+        });
     });
 
     describe("for a LocalRoom", () => {

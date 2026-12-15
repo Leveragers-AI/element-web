@@ -1,0 +1,17 @@
+/*
+Copyright 2026 Leveragers.
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/* Leveragers: the voice message button is also shown in a narrow conversation (MessageComposerButtons).
+   While recording, let the recording strip shrink to the bar instead of overflowing it:
+   the waveform already hides what does not fit. */
+.mx_MessageComposer_row .mx_MessageComposer_actions:has(.mx_VoiceMessagePrimaryContainer) {
+    min-width: 0;
+
+    .mx_VoiceMessagePrimaryContainer {
+        min-width: 0;
+    }
+}
