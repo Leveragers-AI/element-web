@@ -35,4 +35,25 @@ Please see LICENSE files in the repository root for full details.
     .mx_MessageComposer_sendMessage {
         margin-left: auto;
     }
+
+    /* Same height as the send button: the bar keeps its one-line height instead of growing
+       by 26px (Element gives the strip a 6px margin and MediaBody padding around 32px). */
+    .mx_VoiceMessagePrimaryContainer {
+        box-sizing: border-box;
+        height: 34px;
+        margin: 0;
+        padding-top: 0;
+        padding-bottom: 0;
+        border-radius: 17px;
+
+        /* Stopped: the round play button sits in the pill's rounded end. */
+        &:not(.mx_VoiceRecordComposerTile_recording) {
+            padding-left: 0;
+        }
+
+        &.mx_VoiceRecordComposerTile_recording::before {
+            top: 50%;
+            transform: translateY(-50%);
+        }
+    }
 }
