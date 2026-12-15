@@ -693,6 +693,9 @@ export class MessageComposer extends React.Component<IProps, IState> {
             "mx_MessageComposer--compact": this.props.compact,
             "mx_MessageComposer_e2eStatus": leftIcon,
             "mx_MessageComposer_wysiwyg": this.state.isWysiwygLabEnabled,
+            // Leveragers: while a voice message is recorded (or waiting to be sent), it takes the whole bar.
+            // The text already written is only hidden, it comes back once the voice message is sent or deleted.
+            "mx_MessageComposer--leveragersRecording": this.state.haveRecording,
         });
 
         return (

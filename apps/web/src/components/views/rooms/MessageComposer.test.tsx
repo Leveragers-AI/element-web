@@ -42,6 +42,8 @@ import { TimelineRenderingType, type RoomContextType } from "../../../contexts/R
 import { RoomUploadContextProvider } from "../../../viewmodels/room/RoomUploadViewModel.tsx";
 import { SDKContext } from "../../../contexts/SDKContext.ts";
 import { SDKContextClass } from "../../../contexts/SDKContextClass.ts";
+import { VoiceRecordingStore } from "../../../stores/VoiceRecordingStore";
+import { type VoiceMessageRecording } from "../../../audio/VoiceMessageRecording";
 
 const openStickerPicker = async (): Promise<void> => {
     await userEvent.click(screen.getByLabelText("More options"));
@@ -437,6 +439,43 @@ describe("MessageComposer", () => {
             it("should try to start a voice message without opening the options menu", () => {
                 expectVoiceMessageRecordingTriggered();
                 expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+            });
+        });
+
+        describe("with a voice message waiting to be sent", () => {
+            let activeRecording: ReturnType<typeof vi.spyOn>;
+
+            beforeEach(() => {
+                // Leveragers: a stopped recording, as VoiceRecordingStore keeps it until it is sent or deleted.
+                const playback = {
+                    on: vi.fn(),
+                    off: vi.fn(),
+                    prepare: vi.fn().mockResolvedValue(undefined),
+                    clockInfo: { timeSeconds: 0, durationSeconds: 3, liveData: { onUpdate: vi.fn() } },
+                    waveform: [0.5],
+                    waveformData: { onUpdate: vi.fn() },
+                    thumbnailWaveform: [0.5],
+                };
+                activeRecording = vi.spyOn(VoiceRecordingStore.instance, "getActiveRecording").mockReturnValue({
+                    on: vi.fn(),
+                    off: vi.fn(),
+                    hasRecording: true,
+                    isRecording: false,
+                    durationSeconds: 3,
+                    getPlayback: () => playback,
+                } as unknown as VoiceMessageRecording);
+            });
+
+            afterEach(() => {
+                activeRecording.mockRestore();
+            });
+
+            it("lets the voice message take the whole bar and keeps the text editor mounted", () => {
+                const { container } = wrapAndRender({ room }, true, true).renderResult;
+                expect(container.querySelector(".mx_MessageComposer")).toHaveClass(
+                    "mx_MessageComposer--leveragersRecording",
+                );
+                expect(container.querySelector(".mx_SendMessageComposer")).toBeInTheDocument();
             });
         });
     });
