@@ -23,12 +23,34 @@ Please see LICENSE files in the repository root for full details.
         }
     }
 
-    /* A draft (an email, a message to send) in the messages' font, with room for its copy button. */
-    &.mx_EventTile_draft {
-        > pre {
-            padding-bottom: var(--cpd-space-10x) !important;
-        }
+    /* The copy button always sits at the bottom right, as in AI chat apps: every block keeps a line free
+       for it under its last line, so it never covers the text (code and drafts alike). */
+    > pre {
+        padding-bottom: var(--cpd-space-10x) !important;
+    }
 
+    .mx_EventTile_copyButton {
+        top: auto !important;
+        bottom: var(--cpd-space-2x);
+    }
+
+    /* A folded block scrolls inside its height: its free line is a band stuck to the bottom of the visible
+       part, in the block's own background, so the cut text never runs under the copy button. */
+    > pre.mx_EventTile_collapsedCodeBlock {
+        padding-bottom: 0 !important;
+
+        &::after {
+            content: "";
+            display: block;
+            position: sticky;
+            bottom: 0;
+            height: var(--cpd-space-10x);
+            background: inherit;
+        }
+    }
+
+    /* A draft (an email, a message to send) in the messages' font. */
+    &.mx_EventTile_draft {
         > pre,
         > pre code {
             font: var(--cpd-font-body-md-regular) !important;
@@ -36,20 +58,16 @@ Please see LICENSE files in the repository root for full details.
             line-height: 1.55 !important;
             letter-spacing: normal !important;
         }
-
-        .mx_EventTile_copyButton {
-            top: auto;
-            bottom: var(--cpd-space-2x);
-        }
     }
 
-    /* No hover on a touch screen: the copy button stays visible, and code keeps it clear of its text. */
+    /* No hover on a touch screen: the buttons stay visible. A long code block's expand button stays at the
+       top right, on its language line: code keeps it clear of its first line. */
     @media (hover: none) {
         .mx_EventTile_button {
             visibility: visible !important;
         }
 
-        &:not(.mx_EventTile_draft) > pre {
+        &:has(> .mx_EventTile_button:not(.mx_EventTile_copyButton)) > pre {
             padding-inline-end: var(--cpd-space-10x) !important;
         }
     }
