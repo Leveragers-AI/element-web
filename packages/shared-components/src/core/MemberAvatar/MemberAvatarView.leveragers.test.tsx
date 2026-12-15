@@ -29,7 +29,9 @@ describe("MemberAvatarView (Leveragers)", () => {
             fireEvent.error(img()!);
             expect(img()).toBeNull();
             expect(screen.getByText("N")).toBeInTheDocument();
-            act(() => vi.advanceTimersByTime(AVATAR_RETRY_DELAYS_MS[0]));
+            act(() => {
+                vi.advanceTimersByTime(AVATAR_RETRY_DELAYS_MS[0]);
+            });
             expect(img()).toHaveAttribute("src", "https://example.com/nagomi.png");
         } finally {
             vi.useRealTimers();

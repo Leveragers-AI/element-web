@@ -115,16 +115,44 @@ describe("RoomAvatarView", () => {
                 fireEvent.error(getImg()!);
                 expect(getImg()).toBeNull();
                 expect(screen.getByTestId("avatar-img")).toHaveTextContent("G");
-                act(() => vi.advanceTimersByTime(delay));
+                act(() => {
+                    vi.advanceTimersByTime(delay);
+                });
                 expect(getImg()).toHaveAttribute("src", "https://example.com/avatar.png");
             }
 
             // Out of retries: the letter stays.
             fireEvent.error(getImg()!);
-            act(() => vi.advanceTimersByTime(60_000));
+            act(() => {
+                vi.advanceTimersByTime(60_000);
+            });
             expect(getImg()).toBeNull();
         } finally {
             vi.useRealTimers();
         }
+    });
+
+    it("asks for a failed image again as soon as a service worker takes control of the page", () => {
+        const vm = new MockViewModel<RoomAvatarViewSnapshot>({
+            size: "40px",
+            name: "Général",
+            idName: "!room:example.com",
+            urls: ["https://example.com/avatar.png"],
+            type: "round",
+            isClickable: false,
+        }) as unknown as RoomAvatarViewModel;
+
+        render(<RoomAvatarView vm={vm} />);
+        const getImg = (): HTMLImageElement | null => screen.getByTestId("avatar-img").querySelector("img");
+
+        // The image fails: the letter shows while waiting for the first retry.
+        fireEvent.error(getImg()!);
+        expect(getImg()).toBeNull();
+
+        // The service worker that authenticates media takes control: the image is asked for again at once.
+        act(() => {
+            navigator.serviceWorker.dispatchEvent(new Event("controllerchange"));
+        });
+        expect(getImg()).toHaveAttribute("src", "https://example.com/avatar.png");
     });
 });

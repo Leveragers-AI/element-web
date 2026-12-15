@@ -18,7 +18,8 @@ export const AVATAR_RETRY_DELAYS_MS = [1000, 5000];
  * On a load error the next URL is tried at once. When the last one fails, the initial letter shows and that URL is
  * asked for again after each of {@link AVATAR_RETRY_DELAYS_MS}, before the letter stays: a request can fail only for
  * a moment (media fetched right after start-up, before the service worker that authenticates it is in place).
- * Everything starts again when the list changes, or on `reset()`.
+ * Everything starts again when the list changes, when a service worker takes control of the page (the moment
+ * authenticated media starts to load, which can come after the retries on a slow start), or on `reset()`.
  */
 export function useAvatarImage(urls: readonly string[]): {
     /** The URL to show, `undefined` for the initial letter. */
@@ -43,6 +44,12 @@ export function useAvatarImage(urls: readonly string[]): {
     const key = urls.join("\n");
     useEffect(reset, [key, reset]);
     useEffect(() => () => clearTimeout(timer.current), []);
+    useEffect(() => {
+        // Undefined outside a secure context. An avatar with nothing failed doesn't change.
+        const serviceWorker = typeof navigator === "undefined" ? undefined : navigator.serviceWorker;
+        serviceWorker?.addEventListener("controllerchange", reset);
+        return () => serviceWorker?.removeEventListener("controllerchange", reset);
+    }, [reset]);
 
     const onError = useCallback(() => {
         if (index === urls.length - 1 && retries < AVATAR_RETRY_DELAYS_MS.length) {

@@ -33,12 +33,16 @@ describe("BaseAvatar (Leveragers)", () => {
             fireEvent.error(img()!);
             expect(img()).toBeNull();
             expect(container).toHaveTextContent("N");
-            act(() => vi.advanceTimersByTime(delay));
+            act(() => {
+                vi.advanceTimersByTime(delay);
+            });
             expect(img()).toHaveAttribute("src", "https://example.com/nagomi.png");
         }
 
         fireEvent.error(img()!);
-        act(() => vi.advanceTimersByTime(60_000));
+        act(() => {
+            vi.advanceTimersByTime(60_000);
+        });
         expect(img()).toBeNull();
     });
 
