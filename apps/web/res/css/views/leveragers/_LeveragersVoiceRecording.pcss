@@ -15,3 +15,45 @@ Please see LICENSE files in the repository root for full details.
         min-width: 0;
     }
 }
+
+/* Leveragers: while a voice message is recorded or waiting to be sent, it takes the whole bar
+   (class set by MessageComposer). The text editor is only hidden, not removed: its text comes back
+   once the voice message is sent or deleted. */
+.mx_MessageComposer--leveragersRecording .mx_MessageComposer_row {
+    > .mx_SendMessageComposer,
+    > .mx_SendWysiwygComposer,
+    > .mx_MessageComposer_e2eIconWrapper {
+        display: none;
+    }
+
+    .mx_MessageComposer_actions {
+        flex: 1;
+    }
+
+    /* The strip keeps its own width (the waveform has a fixed number of bars); the send button
+       goes to the right end of the bar, where it sits when typing. */
+    .mx_MessageComposer_sendMessage {
+        margin-left: auto;
+    }
+
+    /* Same height as the send button: the bar keeps its one-line height instead of growing
+       by 26px (Element gives the strip a 6px margin and MediaBody padding around 32px). */
+    .mx_VoiceMessagePrimaryContainer {
+        box-sizing: border-box;
+        height: 34px;
+        margin: 0;
+        padding-top: 0;
+        padding-bottom: 0;
+        border-radius: 17px;
+
+        /* Stopped: the round play button sits in the pill's rounded end. */
+        &:not(.mx_VoiceRecordComposerTile_recording) {
+            padding-left: 0;
+        }
+
+        &.mx_VoiceRecordComposerTile_recording::before {
+            top: 50%;
+            transform: translateY(-50%);
+        }
+    }
+}
