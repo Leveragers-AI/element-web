@@ -15,18 +15,15 @@ Please see LICENSE files in the repository root for full details.
 .mx_EventTile_content .markdown-body .mx_EventTile_pre_container {
     > pre {
         overflow-x: hidden !important;
+        /* The copy button always sits at the bottom right, as in AI chat apps: every block keeps a line free
+           for it under its last line, so it never covers the text (code and drafts alike). */
+        padding-bottom: var(--cpd-space-10x) !important;
 
         /* Lines wrap; line breaks and indentation are kept. */
         code {
             white-space: pre-wrap !important;
             overflow-wrap: anywhere !important;
         }
-    }
-
-    /* The copy button always sits at the bottom right, as in AI chat apps: every block keeps a line free
-       for it under its last line, so it never covers the text (code and drafts alike). */
-    > pre {
-        padding-bottom: var(--cpd-space-10x) !important;
     }
 
     .mx_EventTile_copyButton {
