@@ -7,11 +7,12 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-import React, { type ComponentPropsWithoutRef, type JSX, type MouseEventHandler, type ReactNode } from "react";
+import React, { type ComponentPropsWithoutRef, type JSX, type MouseEventHandler, type ReactNode, useMemo } from "react";
 import { Avatar, IndicatorIcon, Tooltip } from "@vector-im/compound-web";
 import { ChevronRightIcon, ThreadsSolidIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 
 import { type ViewModel, useViewModel } from "../../../../../core/viewmodel";
+import { useAvatarImage } from "../../../../../core/hooks/useAvatarImage";
 import styles from "./ThreadSummary.module.css";
 
 export type ThreadSummaryNotificationIndicator = ComponentPropsWithoutRef<typeof IndicatorIcon>["indicator"];
@@ -124,6 +125,9 @@ interface ThreadMessagePreviewViewProps {
 
 export function ThreadMessagePreviewView({ vm }: Readonly<ThreadMessagePreviewViewProps>): JSX.Element {
     const { isVisible, avatar, showDisplayName, senderName, previewContent, previewTooltip } = useViewModel(vm);
+    // Leveragers: a failed image is asked for again instead of staying blank (see useAvatarImage).
+    const avatarUrls = useMemo(() => (avatar?.src ? [avatar.src] : []), [avatar?.src]);
+    const { src: avatarSrc, onError: onAvatarError } = useAvatarImage(avatarUrls);
 
     if (!isVisible || !previewContent) {
         return <></>;
@@ -138,7 +142,8 @@ export function ThreadMessagePreviewView({ vm }: Readonly<ThreadMessagePreviewVi
                 <Avatar
                     id={avatar.id}
                     name={avatar.name}
-                    src={avatar.src}
+                    src={avatarSrc}
+                    onError={onAvatarError}
                     title={avatar.title}
                     aria-label={avatar.label}
                     type="round"

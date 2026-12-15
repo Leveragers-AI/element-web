@@ -5,10 +5,11 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-import React, { type AriaRole, type JSX, type Ref, useCallback, useEffect, useState } from "react";
+import React, { type AriaRole, type JSX, type Ref } from "react";
 import { Avatar } from "@vector-im/compound-web";
 
 import { type ViewModel, useViewModel } from "../../../core/viewmodel";
+import { useAvatarImage } from "../../../core/hooks/useAvatarImage";
 
 /**
  * Data provided by the ViewModel to render a room avatar.
@@ -114,18 +115,8 @@ export function RoomAvatarView({ vm, ref }: Readonly<RoomAvatarViewProps>): JSX.
         ariaHidden,
     } = useViewModel(vm);
 
-    const [urlIndex, setUrlIndex] = useState(0);
-
-    // Reset to the first URL whenever the list changes.
-    useEffect(() => {
-        setUrlIndex(0);
-    }, [urls]);
-
-    const onError = useCallback(() => {
-        setUrlIndex((i) => i + 1);
-    }, []);
-
-    const src = urls[urlIndex];
+    // Leveragers: a failed image is asked for again before the initial letter stays (see useAvatarImage).
+    const { src, onError } = useAvatarImage(urls);
 
     // Avatar's default role="img" is invalid ARIA once it renders as a <button> (onClick set).
     const extraProps: { "role"?: AriaRole; "aria-live"?: "off"; "aria-label"?: string } = {};

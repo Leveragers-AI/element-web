@@ -12,6 +12,7 @@ export * from "./audio/PlayPauseButton";
 export * from "./audio/SeekBar";
 export * from "./core/AvatarWithDetails";
 export * from "./core/MemberAvatar/MemberAvatarView.tsx";
+export * from "./core/hooks/useAvatarImage";
 export * from "./core/EmojiPicker";
 export * from "./core/FacePile/FacePileView.tsx";
 export * from "./core/roving";

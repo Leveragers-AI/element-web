@@ -5,10 +5,11 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-import React from "react";
+import React, { useMemo } from "react";
 import { Avatar } from "@vector-im/compound-web";
 
 import { useViewModel, type ViewModel } from "../viewmodel";
+import { useAvatarImage } from "../hooks/useAvatarImage";
 
 export interface MemberAvatarViewSnapshot {
     /**
@@ -50,5 +51,9 @@ interface MemberAvatarViewProps {
 export function MemberAvatarView(props: MemberAvatarViewProps): React.ReactNode {
     const { name, id, url, size } = useViewModel(props.vm);
 
-    return <Avatar className={props.classNames} name={name} id={id} src={url} size={size} />;
+    // Leveragers: a failed image is asked for again instead of staying blank (see useAvatarImage).
+    const urls = useMemo(() => (url ? [url] : []), [url]);
+    const { src, onError } = useAvatarImage(urls);
+
+    return <Avatar className={props.classNames} name={name} id={id} src={src} size={size} onError={onError} />;
 }
