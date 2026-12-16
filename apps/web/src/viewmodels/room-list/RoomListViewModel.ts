@@ -36,6 +36,8 @@ import {
 import { RoomListItemViewModel } from "./RoomListItemViewModel";
 import { PreviewRoomListItemViewModel, type PreviewRoomListItemProps } from "./PreviewRoomListItemViewModel";
 import { hasCreateRoomRights } from "./utils";
+import { homeEmptyState } from "../../utils/leveragers/homeWithoutAgent";
+import { UPDATE_INVITED_SPACES, UPDATE_TOP_LEVEL_SPACES } from "../../stores/spaces";
 import { keepIfSame } from "../../utils/keepIfSame";
 import { DefaultTagID } from "../../stores/room-list-v3/skip-list/tag";
 import { RoomListSectionHeaderViewModel } from "./RoomListSectionHeaderViewModel";
@@ -266,6 +268,7 @@ export class RoomListViewModel
             isFlatList,
             sections: toRoomListSection(sections),
             canCreateRoom,
+            ...homeEmptyState(props.spaceStore),
         });
 
         this.activeFilter = activeFilter;
@@ -280,6 +283,10 @@ export class RoomListViewModel
 
         // Subscribe to room list loaded
         this.disposables.trackListener(RoomListStoreV3.instance, RoomListStoreV3Event.ListsLoaded, this.onListsLoaded);
+
+        // Leveragers: the empty Home texts depend on whether the user has a space at all
+        this.disposables.trackListener(props.spaceStore, UPDATE_TOP_LEVEL_SPACES, this.onSpacesChange);
+        this.disposables.trackListener(props.spaceStore, UPDATE_INVITED_SPACES, this.onSpacesChange);
 
         // Subscribe to section creation
         this.disposables.trackListener(
@@ -899,6 +906,10 @@ export class RoomListViewModel
         void this.updateRoomListData();
     };
 
+    private onSpacesChange = (): void => {
+        this.snapshot.merge(homeEmptyState(this.props.spaceStore));
+    };
+
     private onListsLoaded = (): void => {
         // Room lists have finished loading
         this.snapshot.merge({
@@ -1064,6 +1075,9 @@ export class RoomListViewModel
             // Send new sections anyway so the view fetches the new item.
             sections: isPreviewItemChanged ? viewSections : keepIfSame(previousSections, viewSections),
             isFlatList,
+            // Leveragers: both depend on the active space (no room creation outside a space)
+            canCreateRoom: hasCreateRoomRights(this.props.client, this.props.spaceStore.activeSpaceRoom),
+            ...homeEmptyState(this.props.spaceStore),
         });
 
         this.notifyCollapseState(isFlatList);

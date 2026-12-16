@@ -57,7 +57,8 @@ export async function createRoom(space?: Room | null): Promise<void> {
  */
 export function hasCreateRoomRights(matrixClient: MatrixClient, space?: Room | null): boolean {
     const hasUIRight = shouldShowComponent(UIComponent.CreateRooms);
-    if (!space || !hasUIRight) return hasUIRight;
+    // Leveragers: a room is only ever created inside a space (see utils/leveragers/homeWithoutAgent.ts).
+    if (!space || !hasUIRight) return false;
 
     return Boolean(
         space

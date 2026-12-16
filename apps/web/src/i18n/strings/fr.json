@@ -1698,6 +1698,14 @@
         "tree": "Arbre",
         "zoom": "Zoom"
     },
+    "leveragers_home": {
+        "agents_in_spaces": "Vos agents sont dans vos espaces, dans la colonne de gauche.",
+        "no_agent_description": "Pour commencer, une personne de votre équipe doit vous donner accès à un agent. Il apparaîtra ici dès que ce sera fait.",
+        "no_agent_title": "Aucun agent pour l'instant",
+        "no_rooms_here_title": "Rien dans l'Accueil",
+        "rooms_in_spaces_title": "Les salons se créent dans un espace",
+        "welcome_no_agent": "Vous pourrez commencer dès qu'une personne de votre équipe vous aura donné accès à un agent."
+    },
     "leveragers_install": {
         "address_copied": "Adresse copiée",
         "brand_encrypted": "Messages chiffrés de bout en bout",

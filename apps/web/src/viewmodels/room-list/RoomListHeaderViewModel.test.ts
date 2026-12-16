@@ -95,6 +95,8 @@ describe("RoomListHeaderViewModel", () => {
             expect(snapshot.displaySpaceMenu).toBe(false);
             expect(snapshot.canCreateRoom).toBe(true);
             expect(snapshot.canCreateVideoRoom).toBe(true);
+            // Leveragers: nothing is created outside a space, so no "+" on the Home
+            expect(snapshot.hideComposeMenu).toBe(true);
             expect(snapshot.activeSortOption).toBe("recent");
         });
 
@@ -106,6 +108,7 @@ describe("RoomListHeaderViewModel", () => {
 
             const snapshot = vm.getSnapshot();
             expect(snapshot.title).toBe(mockSpace.roomId);
+            expect(snapshot.hideComposeMenu).toBe(false);
         });
 
         it("should hide video room option when feature is disabled", () => {

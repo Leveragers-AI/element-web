@@ -31,6 +31,18 @@ export interface RoomListEmptyStateViewProps {
 export const RoomListEmptyStateView: React.FC<RoomListEmptyStateViewProps> = ({ vm }): JSX.Element => {
     const snapshot = useViewModel(vm);
 
+    // Leveragers: texts given by the app (the Home without an agent), with its own action if any, no default buttons
+    if (!snapshot.activeFilterId && (snapshot.emptyStateTitle || snapshot.emptyStateDescription)) {
+        return (
+            <GenericPlaceholder
+                title={snapshot.emptyStateTitle ?? _t("room_list|empty|no_chats")}
+                description={snapshot.emptyStateDescription}
+            >
+                {snapshot.emptyStateAction}
+            </GenericPlaceholder>
+        );
+    }
+
     // If there is no active filter, show the default empty state
     if (!snapshot.activeFilterId) {
         return (

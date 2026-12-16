@@ -17,7 +17,6 @@ import {
     MatrixEvent,
     MsgType,
     RestrictedAllowType,
-    type RoomType,
     SyncState,
     type SyncStateData,
     type TimelineEvents,
@@ -87,7 +86,6 @@ import { shouldUseLoginForWelcome } from "../../utils/pages";
 import Spinner from "../views/elements/Spinner";
 import QuestionDialog from "../views/dialogs/QuestionDialog";
 import UserSettingsDialog from "../views/dialogs/UserSettingsDialog";
-import CreateRoomDialog from "../views/dialogs/CreateRoomDialog";
 import IncomingSasDialog from "../views/dialogs/IncomingSasDialog";
 import CompleteSecurity from "./auth/CompleteSecurity";
 import Welcome from "../views/auth/Welcome";
@@ -101,7 +99,8 @@ import PerformanceMonitor, { PerformanceEntryNames } from "../../performance";
 import UIStore, { UI_EVENTS } from "../../stores/UIStore";
 import SoftLogout from "./auth/SoftLogout";
 import { initSentry } from "../../sentry";
-import { showSpaceInvite } from "../../utils/space";
+import { showCreateNewRoom, showSpaceInvite } from "../../utils/space";
+import { showCreateRoomUnavailable } from "../../utils/leveragers/homeWithoutAgent";
 import { type ButtonEvent } from "../views/elements/AccessibleButton";
 import { type ActionPayload } from "../../dispatcher/payloads";
 import { type SummarizedNotificationState } from "../../stores/notifications/SummarizedNotificationState";
@@ -803,7 +802,9 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
                 break;
             }
             case Action.CreateRoom:
-                void this.createRoom(payload.public, payload.defaultName, payload.type);
+                // Leveragers: a room is only ever created inside a space; outside one, a message says why.
+                if (payload.parent_space) void showCreateNewRoom(payload.parent_space, payload.type);
+                else showCreateRoomUnavailable();
 
                 // View the welcome or home page if we need something to look at
                 this.viewSomethingBehindModal();
@@ -1196,19 +1197,6 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
                 permalinkCreator: null,
             });
         });
-    }
-
-    private async createRoom(defaultPublic = false, defaultName?: string, type?: RoomType): Promise<void> {
-        const modal = Modal.createDialog(CreateRoomDialog, {
-            type,
-            defaultPublic,
-            defaultName,
-        });
-
-        const [shouldCreate, opts] = await modal.finished;
-        if (shouldCreate) {
-            await createRoom(MatrixClientPeg.safeGet(), opts!);
-        }
     }
 
     private chatCreateOrReuse(userId: string): void {
