@@ -29,6 +29,7 @@ import AccessibleButton from "../elements/AccessibleButton";
 import VerificationShowSas from "../verification/VerificationShowSas";
 import { getDeviceCryptoInfo } from "../../../utils/crypto/deviceInfo";
 import { E2EStatus } from "../../../utils/ShieldUtils";
+import { SasWaiting } from "../leveragers/SasWaiting";
 
 interface IProps {
     layout: string;
@@ -329,7 +330,8 @@ export default class VerificationPanel extends React.PureComponent<IProps, IStat
                                 isSelf={request.isSelfVerification}
                             />
                         ) : (
-                            <Spinner />
+                            // Leveragers: no endless spinner when the other device never answers
+                            <SasWaiting onGiveUp={this.onSasGiveUp} />
                         );
                         return <div className="mx_UserInfo_container">{emojis}</div>;
                     }
@@ -356,6 +358,11 @@ export default class VerificationPanel extends React.PureComponent<IProps, IStat
 
     private onSasMismatchesClick = (): void => {
         this.state.sasEvent?.mismatch();
+    };
+
+    private onSasGiveUp = (): void => {
+        this.props.request.cancel().catch((e) => logger.error("Failed to cancel verification", e));
+        this.props.onClose();
     };
 
     private updateVerifierState = (): void => {

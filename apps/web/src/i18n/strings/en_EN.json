@@ -1778,6 +1778,10 @@
             "other": "Upload %(count)s files"
         }
     },
+    "leveragers_verification": {
+        "sas_timeout_description": "The two devices couldn't reach each other. Close this window, then start the verification again.",
+        "sas_timeout_title": "The verification didn't go through"
+    },
     "lightbox": {
         "rotate_left": "Rotate Left",
         "rotate_right": "Rotate Right",

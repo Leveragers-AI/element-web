@@ -1781,6 +1781,10 @@
             "other": "Envoyer %(count)s fichiers"
         }
     },
+    "leveragers_verification": {
+        "sas_timeout_description": "Les deux appareils n'ont pas réussi à échanger. Fermez cette fenêtre, puis relancez la vérification.",
+        "sas_timeout_title": "La vérification n'a pas abouti"
+    },
     "lightbox": {
         "rotate_left": "Tourner à gauche",
         "rotate_right": "Tourner à droite",
