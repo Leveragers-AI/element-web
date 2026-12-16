@@ -348,5 +348,7 @@ function computeHeaderSpaceState(
         canAccessSpaceSettings,
         displaySectionReleaseAnnouncement,
         areSectionsEnabled,
+        // Leveragers: no "+" outside a space, nothing can be created there.
+        hideComposeMenu: !activeSpace,
     };
 }

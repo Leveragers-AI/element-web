@@ -48,6 +48,10 @@ export interface RoomListHeaderViewSnapshot {
      */
     canInviteInSpace: boolean;
     /**
+     * Leveragers: hide the "+" (compose menu or start chat button), e.g. outside a space where nothing can be created
+     */
+    hideComposeMenu?: boolean;
+    /**
      * Whether the user can access space settings
      */
     canAccessSpaceSettings: boolean;
@@ -149,8 +153,15 @@ interface RoomListHeaderViewProps {
  */
 export function RoomListHeaderView({ vm }: Readonly<RoomListHeaderViewProps>): JSX.Element {
     const { translate: _t } = useI18n();
-    const { title, displaySpaceMenu, collapseSections, areSectionsEnabled, canCreateRoom, canCreateVideoRoom } =
-        useViewModel(vm);
+    const {
+        title,
+        displaySpaceMenu,
+        collapseSections,
+        areSectionsEnabled,
+        canCreateRoom,
+        canCreateVideoRoom,
+        hideComposeMenu,
+    } = useViewModel(vm);
     const canOnlyStartChat = !areSectionsEnabled && !canCreateRoom && !canCreateVideoRoom;
 
     return (
@@ -188,7 +199,7 @@ export function RoomListHeaderView({ vm }: Readonly<RoomListHeaderViewProps>): J
                             )}
                         </IconButton>
                     )}
-                    {canOnlyStartChat ? (
+                    {hideComposeMenu ? null : canOnlyStartChat ? (
                         <IconButton
                             size="28px"
                             style={{ padding: "4px" }} // Work around miscalculated padding on 28px button: https://github.com/element-hq/compound/issues/409

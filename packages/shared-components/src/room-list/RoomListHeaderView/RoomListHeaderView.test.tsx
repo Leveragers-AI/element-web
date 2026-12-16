@@ -20,6 +20,16 @@ describe("RoomListHeaderView", () => {
         expect(container).toMatchSnapshot();
     });
 
+    // Leveragers: no "+" at all when the app asks for it (outside a space)
+    it("renders no compose button when hideComposeMenu is set", () => {
+        const { queryByRole, unmount } = render(<Default />);
+        expect(queryByRole("button", { name: "New" })).toBeInTheDocument();
+        unmount();
+        const hidden = render(<Default hideComposeMenu={true} />);
+        expect(hidden.queryByRole("button", { name: "New" })).not.toBeInTheDocument();
+        expect(hidden.queryByRole("button", { name: "Start chat" })).not.toBeInTheDocument();
+    });
+
     it("renders without space menu", () => {
         const { container } = render(<NoSpaceMenu />);
         expect(container).toMatchSnapshot();

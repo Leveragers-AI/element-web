@@ -69,6 +69,17 @@ describe("<RoomListView />", () => {
         expect(container).toMatchSnapshot();
     });
 
+    // Leveragers: texts given by the app replace the default ones, without the default buttons
+    it("renders the empty state texts given by the app, without buttons", () => {
+        renderWithMockContext(
+            <Empty emptyStateTitle="No agent yet" emptyStateDescription="Someone needs to give you an agent." />,
+        );
+        expect(screen.getByText("No agent yet")).toBeInTheDocument();
+        expect(screen.getByText("Someone needs to give you an agent.")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "New room" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Start chat" })).not.toBeInTheDocument();
+    });
+
     it("renders WithActiveFilter story", () => {
         const { container } = renderWithMockContext(<WithActiveFilter />);
         expect(container).toMatchSnapshot();
