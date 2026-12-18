@@ -549,3 +549,258 @@ Please see LICENSE files in the repository root for full details.
     color: var(--cpd-color-text-secondary);
     text-wrap: balance;
 }
+
+/*
+ * Copying from the viewer (Leveragers): everything happens in the toolbar under the title, always at the same place,
+ * never over the document. On the left what is shown (or the view switch), on the right « Copy all », or what the
+ * reader has picked with « Copy » and « Deselect ». Line numbers pick lines of code; a box in place of the row number
+ * picks rows of a table; the icon next to a column title copies the column.
+ */
+.mx_LeveragersTextViewer_frame {
+    display: contents;
+}
+
+.mx_LeveragersTextViewer_toolbarStart {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-3x);
+    min-width: 0;
+}
+
+.mx_LeveragersTextViewer_meta {
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-sm-regular);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.mx_LeveragersDocumentCopy_bar {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-1x);
+    margin-inline-start: auto;
+    white-space: nowrap;
+}
+
+.mx_LeveragersDocumentCopy_picked {
+    margin-inline-end: var(--cpd-space-1x);
+    color: var(--cpd-color-text-primary);
+    font: var(--cpd-font-body-sm-medium);
+    font-variant-numeric: tabular-nums;
+}
+
+.mx_LeveragersDocumentCopy_button,
+.mx_LeveragersDocumentCopy_deselect {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cpd-space-1-5x);
+    min-height: 32px;
+    padding: 0 var(--cpd-space-2-5x, 10px);
+    border: 0;
+    border-radius: var(--cpd-space-2x);
+    background: none;
+    font: var(--cpd-font-body-sm-medium);
+    cursor: pointer;
+
+    &:hover {
+        background: var(--cpd-color-bg-subtle-secondary);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: 1px;
+    }
+}
+
+.mx_LeveragersDocumentCopy_button {
+    color: var(--cpd-color-text-primary);
+
+    svg {
+        flex: none;
+        color: var(--cpd-color-icon-secondary);
+    }
+
+    &[data-done],
+    &[data-done] svg {
+        color: var(--cpd-color-text-success-primary);
+    }
+}
+
+.mx_LeveragersDocumentCopy_deselect {
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-sm-regular);
+
+    &:hover {
+        color: var(--cpd-color-text-primary);
+    }
+}
+
+/* Code: quiet line numbers; picked lines in a tinted block with a thin line on the left. */
+.mx_LeveragersTextViewer_code--lines {
+    padding-inline: 0;
+}
+
+.mx_LeveragersDocumentCopy_line {
+    display: flex;
+    align-items: baseline;
+
+    > code {
+        flex: 1;
+        min-width: 0;
+        padding-inline: var(--cpd-space-3x) var(--cpd-space-6x);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font: inherit;
+        background: none;
+    }
+
+    &:has(.mx_LeveragersDocumentCopy_number:hover):not([data-picked]) {
+        background: color-mix(in srgb, var(--cpd-color-text-primary) 3%, transparent);
+    }
+
+    &[data-picked] {
+        background: color-mix(in srgb, var(--cpd-color-text-primary) 6%, transparent);
+    }
+}
+
+.mx_LeveragersDocumentCopy_number {
+    flex: none;
+    align-self: stretch;
+    width: calc(var(--lvg-gutter-digits, 2) * 1ch + var(--cpd-space-8x));
+    padding: 0 var(--cpd-space-3x) 0 0;
+    border: 0;
+    background: none;
+    color: var(--cpd-color-text-disabled);
+    font: inherit;
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    user-select: none;
+
+    &:hover {
+        color: var(--cpd-color-text-secondary);
+    }
+
+    &[aria-pressed="true"] {
+        color: var(--cpd-color-text-primary);
+        box-shadow: inset 2px 0 0 var(--cpd-color-text-primary);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: -2px;
+    }
+}
+
+/* Table: the box takes the place of the row number on hover, and stays once a row is picked. */
+.mx_LeveragersTextViewer_table {
+    /* The header cell is already positioned (sticky): only body cells need it, for their box. */
+    td.mx_LeveragersTextViewer_rowNumber {
+        position: relative;
+    }
+
+    .mx_LeveragersTextViewer_rowNumber {
+        min-width: 3rem;
+    }
+
+    .mx_LeveragersTextViewer_pick {
+        position: absolute;
+        inset-inline-start: var(--cpd-space-3-5x, 14px);
+        top: 50%;
+        width: 16px;
+        height: 16px;
+        margin: 0;
+        transform: translateY(-50%);
+        accent-color: var(--cpd-color-text-primary);
+        cursor: pointer;
+        opacity: 0;
+    }
+
+    tbody tr:hover .mx_LeveragersTextViewer_pick,
+    thead tr:hover .mx_LeveragersTextViewer_pick,
+    &[data-picking] .mx_LeveragersTextViewer_pick,
+    .mx_LeveragersTextViewer_pick:focus-visible {
+        opacity: 1;
+    }
+
+    tbody tr:hover .mx_LeveragersTextViewer_rowIndex,
+    &[data-picking] .mx_LeveragersTextViewer_rowIndex,
+    .mx_LeveragersTextViewer_rowNumber:focus-within .mx_LeveragersTextViewer_rowIndex {
+        visibility: hidden;
+    }
+
+    tbody tr[data-picked] td,
+    tbody tr[data-picked]:hover td {
+        background: color-mix(in srgb, var(--cpd-color-text-primary) 6%, transparent);
+    }
+
+    tbody tr[data-picked] .mx_LeveragersTextViewer_rowNumber {
+        box-shadow: inset 2px 0 0 var(--cpd-color-text-primary);
+    }
+
+    th {
+        white-space: nowrap;
+
+        > button:first-child {
+            display: inline-flex;
+            width: auto;
+            vertical-align: middle;
+        }
+    }
+
+    .mx_LeveragersTextViewer_copyColumn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        margin-inline-end: var(--cpd-space-1x);
+        padding: 0;
+        border-radius: var(--cpd-space-1-5x);
+        vertical-align: middle;
+        color: var(--cpd-color-icon-secondary);
+        visibility: hidden;
+
+        &:hover {
+            background: var(--cpd-color-bg-canvas-default);
+            color: var(--cpd-color-icon-primary);
+        }
+
+        &[data-done] {
+            color: var(--cpd-color-text-success-primary);
+        }
+    }
+
+    th:hover .mx_LeveragersTextViewer_copyColumn,
+    .mx_LeveragersTextViewer_copyColumn:focus-visible,
+    .mx_LeveragersTextViewer_copyColumn[data-done] {
+        visibility: visible;
+    }
+
+    .mx_LeveragersTextViewer_sortMark {
+        visibility: hidden;
+    }
+
+    th:hover .mx_LeveragersTextViewer_sortMark,
+    th[aria-sort] .mx_LeveragersTextViewer_sortMark {
+        visibility: visible;
+    }
+}
+
+/* Touch screens have no hover: boxes and column icons stay visible. */
+@media (hover: none) {
+    .mx_LeveragersTextViewer_table {
+        .mx_LeveragersTextViewer_pick {
+            opacity: 1;
+        }
+
+        .mx_LeveragersTextViewer_rowIndex {
+            visibility: hidden;
+        }
+
+        .mx_LeveragersTextViewer_copyColumn,
+        .mx_LeveragersTextViewer_sortMark {
+            visibility: visible;
+        }
+    }
+}
