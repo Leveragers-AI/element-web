@@ -32,6 +32,10 @@ import UploadConfirmDialog from "./components/views/dialogs/UploadConfirmDialog"
 import UploadFailureDialog from "./components/views/dialogs/UploadFailureDialog";
 import { _t } from "./languageHandler";
 import { PosthogAnalytics } from "./PosthogAnalytics";
+import SettingsStore from "./settings/SettingsStore";
+import { SettingLevel } from "./settings/SettingLevel";
+import { stripFileMetadata } from "./utils/media/stripFileMetadata";
+import { MetadataStripError } from "./utils/media/MetadataStripError";
 
 vi.mock("matrix-encrypt-attachment", () => ({ default: { encryptAttachment: vi.fn().mockResolvedValue({}) } }));
 
@@ -45,6 +49,12 @@ vi.mock("./BlurhashEncoder", () => ({
 
 vi.mock("./utils/local-room", () => ({
     doMaybeLocalRoomAction: vi.fn(),
+}));
+
+vi.mock("./utils/media/stripFileMetadata", async (importOriginal) => ({
+    ...(await importOriginal()),
+    // Most tests send placeholder files which are not valid media, so pass them through unchanged.
+    stripFileMetadata: vi.fn(async (file: File) => file),
 }));
 
 const createElement = document.createElement.bind(document);
@@ -279,6 +289,7 @@ describe("ContentMessages", () => {
                 client,
                 undefined,
                 undefined,
+                undefined,
                 "  Please summarise this report  ",
             );
             expect(client.sendMessage).toHaveBeenCalledWith(
@@ -295,7 +306,16 @@ describe("ContentMessages", () => {
         it.each([undefined, "", "   "])("should send the file name alone when the caption is %j", async (caption) => {
             vi.mocked(client.uploadContent).mockResolvedValue({ content_uri: "mxc://server/file" });
             const file = new File([], "report.pdf", { type: "application/pdf" });
-            await contentMessages.sendContentToRoom(file, roomId, undefined, client, undefined, undefined, caption);
+            await contentMessages.sendContentToRoom(
+                file,
+                roomId,
+                undefined,
+                client,
+                undefined,
+                undefined,
+                undefined,
+                caption,
+            );
             const content = vi.mocked(client.sendMessage).mock.calls[0][2] as unknown as Record<string, unknown>;
             expect(content.body).toBe("report.pdf");
             expect(content).not.toHaveProperty("filename");
@@ -378,10 +398,77 @@ describe("ContentMessages", () => {
                 client,
                 undefined,
                 undefined,
+                undefined,
                 "Hi",
                 onFailed,
             );
             expect(onFailed).toHaveBeenCalledTimes(failed ? 1 : 0);
+        });
+    });
+
+    describe("sendContentToRoom metadata", () => {
+        const roomId = "!roomId:server";
+        const file = new File(["text with metadata"], "notes.txt", { type: "text/plain" });
+        const strippedFile = new File(["text"], "notes.txt", { type: "text/plain" });
+
+        beforeEach(() => {
+            vi.mocked(doMaybeLocalRoomAction).mockImplementation(
+                <T>(roomId: string, fn: (actualRoomId: string) => Promise<T>) => fn(roomId),
+            );
+            vi.mocked(client.uploadContent).mockResolvedValue({ content_uri: "mxc://server/file" });
+        });
+
+        afterEach(async () => {
+            vi.restoreAllMocks();
+            vi.mocked(stripFileMetadata).mockReset();
+            await SettingsStore.setValue("feature_strip_upload_metadata", null, SettingLevel.DEVICE, null);
+        });
+
+        it("removes metadata before uploading when the labs feature is enabled", async () => {
+            await SettingsStore.setValue("feature_strip_upload_metadata", null, SettingLevel.DEVICE, true);
+            vi.mocked(stripFileMetadata).mockResolvedValue(strippedFile);
+
+            await contentMessages.sendContentToRoom(file, roomId, undefined, client, undefined);
+
+            expect(stripFileMetadata).toHaveBeenCalledWith(file);
+            expect(client.uploadContent).toHaveBeenCalledWith(strippedFile, expect.anything());
+            expect(client.sendMessage).toHaveBeenCalledWith(
+                roomId,
+                null,
+                expect.objectContaining({ info: expect.objectContaining({ size: strippedFile.size }) }),
+            );
+        });
+
+        it("uploads the original file when asked not to remove metadata", async () => {
+            await contentMessages.sendContentToRoom(file, roomId, undefined, client, undefined, undefined, false);
+
+            expect(stripFileMetadata).not.toHaveBeenCalled();
+            expect(client.uploadContent).toHaveBeenCalledWith(file, expect.anything());
+        });
+
+        it("does not remove metadata when the labs feature is disabled", async () => {
+            await contentMessages.sendContentToRoom(file, roomId, undefined, client, undefined);
+
+            expect(stripFileMetadata).not.toHaveBeenCalled();
+        });
+
+        it("does not send the file if its metadata can't be removed", async () => {
+            vi.mocked(stripFileMetadata).mockRejectedValue(new MetadataStripError("Not a JPEG"));
+            const dialogSpy = vi.spyOn(Modal, "createDialog");
+
+            await contentMessages.sendContentToRoom(file, roomId, undefined, client, undefined, undefined, true);
+
+            expect(client.uploadContent).not.toHaveBeenCalled();
+            expect(client.sendMessage).not.toHaveBeenCalled();
+            expect(dialogSpy).toHaveBeenCalledWith(
+                ErrorDialog,
+                expect.objectContaining({
+                    description: _t("upload_failed_metadata", {
+                        fileName: "notes.txt",
+                        option: _t("upload_file|strip_metadata"),
+                    }),
+                }),
+            );
         });
     });
 
@@ -452,6 +539,7 @@ describe("ContentMessages", () => {
                 roomId,
                 undefined,
                 client,
+                undefined,
                 undefined,
                 undefined,
                 "Hi",
@@ -576,8 +664,8 @@ describe("sendContentListToRoom captions", () => {
 
     it("sends each file with the message typed in its own confirmation dialog", async () => {
         const answers = [
-            [true, false, "About the first file"],
-            [true, false, ""],
+            [true, false, undefined, "About the first file"],
+            [true, false, undefined, ""],
         ];
         vi.spyOn(Modal, "createDialog").mockImplementation((component: unknown) => {
             if (component === UploadConfirmDialog) {
@@ -592,9 +680,9 @@ describe("sendContentListToRoom captions", () => {
         const calls = vi.mocked(contentMessages.sendContentToRoom).mock.calls;
         expect(calls).toHaveLength(2);
         expect(calls[0][0]).toBe(files[0]);
-        expect(calls[0][6]).toBe("About the first file");
+        expect(calls[0][7]).toBe("About the first file");
         expect(calls[1][0]).toBe(files[1]);
-        expect(calls[1][6]).toBe("");
+        expect(calls[1][7]).toBe("");
     });
 
     it("offers the text typed in the composer as the first file's message, then empties the composer", async () => {
@@ -602,7 +690,7 @@ describe("sendContentListToRoom captions", () => {
         vi.spyOn(Modal, "createDialog").mockImplementation((component: unknown, props?: unknown) => {
             if (component === UploadConfirmDialog) {
                 dialogProps.push(props as Record<string, unknown>);
-                return { finished: Promise.resolve([true, false, "Typed in the composer"]) } as any;
+                return { finished: Promise.resolve([true, false, undefined, "Typed in the composer"]) } as any;
             }
             return { finished: new Promise(() => {}), close: vi.fn() } as any;
         });
@@ -620,13 +708,14 @@ describe("sendContentListToRoom captions", () => {
         expect(draft.clear).toHaveBeenCalledTimes(1);
         // Only the upload of the file carrying the text can put it back in the composer.
         const calls = vi.mocked(contentMessages.sendContentToRoom).mock.calls;
-        expect(calls[0][7]).toBe(restore);
-        expect(calls[1][7]).toBeUndefined();
+        expect(calls[0][8]).toBe(restore);
+        expect(calls[1][8]).toBeUndefined();
     });
 
     it("leaves the composer text alone when the message is emptied in the dialog", async () => {
         vi.spyOn(Modal, "createDialog").mockImplementation((component: unknown) => {
-            if (component === UploadConfirmDialog) return { finished: Promise.resolve([true, false, ""]) } as any;
+            if (component === UploadConfirmDialog)
+                return { finished: Promise.resolve([true, false, undefined, ""]) } as any;
             return { finished: new Promise(() => {}), close: vi.fn() } as any;
         });
         const draft = { getText: vi.fn(() => "Ask this afterwards"), clear: vi.fn(() => vi.fn()) };
@@ -636,8 +725,8 @@ describe("sendContentListToRoom captions", () => {
 
         expect(draft.clear).not.toHaveBeenCalled();
         const calls = vi.mocked(contentMessages.sendContentToRoom).mock.calls;
-        expect(calls[0][6]).toBe("");
-        expect(calls[0][7]).toBeUndefined();
+        expect(calls[0][7]).toBe("");
+        expect(calls[0][8]).toBeUndefined();
     });
 
     it("keeps the composer text when the dialog is closed", async () => {
@@ -664,7 +753,7 @@ describe("sendContentListToRoom captions", () => {
     it("puts the message on the shown file only when Upload all is chosen", async () => {
         vi.spyOn(Modal, "createDialog").mockImplementation((component: unknown) => {
             if (component === UploadConfirmDialog) {
-                return { finished: Promise.resolve([true, true, "About the first file"]) } as any;
+                return { finished: Promise.resolve([true, true, undefined, "About the first file"]) } as any;
             }
             return { finished: new Promise(() => {}), close: vi.fn() } as any;
         });
@@ -674,8 +763,8 @@ describe("sendContentListToRoom captions", () => {
 
         const calls = vi.mocked(contentMessages.sendContentToRoom).mock.calls;
         expect(calls).toHaveLength(2);
-        expect(calls[0][6]).toBe("About the first file");
-        expect(calls[1][6]).toBeUndefined();
+        expect(calls[0][7]).toBe("About the first file");
+        expect(calls[1][7]).toBeUndefined();
     });
 
     // Leveragers: files added from the confirmation dialog
@@ -690,7 +779,7 @@ describe("sendContentListToRoom captions", () => {
             if (component === UploadConfirmDialog) {
                 if (first) total = props.onAddFiles(added);
                 first = false;
-                return { finished: Promise.resolve([true, false, ""]) } as any;
+                return { finished: Promise.resolve([true, false, undefined, ""]) } as any;
             }
             return { finished: new Promise(() => {}), close: vi.fn() } as any;
         });
@@ -714,7 +803,7 @@ describe("sendContentListToRoom captions", () => {
             if (component === UploadConfirmDialog) {
                 if (first) total = props.onAddFiles([big, small]);
                 first = false;
-                return { finished: Promise.resolve([true, false, ""]) } as any;
+                return { finished: Promise.resolve([true, false, undefined, ""]) } as any;
             }
             if (component === UploadFailureDialog) failures.push(props);
             return { finished: new Promise(() => {}), close: vi.fn() } as any;
@@ -814,5 +903,71 @@ describe("sendContentListToRoom analytics", () => {
             }),
         );
         expect(contentMessages.sendContentToRoom).not.toHaveBeenCalled();
+    });
+});
+
+describe("sendContentListToRoom metadata choice", () => {
+    const roomId = "!roomId:server";
+    let client: MatrixClient;
+    let contentMessages: ContentMessages;
+
+    /** Answers each upload dialog in turn with the given results. */
+    function answerDialogs(...results: [boolean, boolean, boolean | undefined][]): void {
+        vi.spyOn(Modal, "createDialog").mockImplementation((component: unknown) => {
+            if (component === UploadConfirmDialog) {
+                return { finished: Promise.resolve(results.shift()) } as any;
+            }
+            return { finished: new Promise(() => {}), close: vi.fn() } as any;
+        });
+    }
+
+    function stripMetadataArguments(): unknown[] {
+        return vi.mocked(contentMessages.sendContentToRoom).mock.calls.map((call) => call[6]);
+    }
+
+    beforeEach(() => {
+        client = createTestClient();
+        vi.mocked(client.getMediaConfig).mockResolvedValue({});
+        vi.mocked(doMaybeLocalRoomAction).mockImplementation(
+            <T>(roomId: string, fn: (actualRoomId: string) => Promise<T>) => fn(roomId),
+        );
+        contentMessages = new ContentMessages();
+        vi.spyOn(contentMessages, "sendContentToRoom").mockResolvedValue(undefined);
+        vi.spyOn(PosthogAnalytics.instance, "trackEvent").mockImplementation(() => {});
+    });
+
+    afterEach(async () => {
+        vi.restoreAllMocks();
+        await SettingsStore.setValue("feature_strip_upload_metadata", null, SettingLevel.DEVICE, null);
+    });
+
+    const files = (): File[] => [
+        new File(["a"], "a.jpg", { type: "image/jpeg" }),
+        new File(["b"], "b.jpg", { type: "image/jpeg" }),
+    ];
+
+    it("passes the choice made for each file", async () => {
+        answerDialogs([true, false, false], [true, false, true]);
+        await contentMessages.sendContentListToRoom(files(), roomId, undefined, undefined, client);
+        expect(stripMetadataArguments()).toEqual([false, true]);
+    });
+
+    it("applies the last choice to files sent with Upload all", async () => {
+        answerDialogs([true, true, false]);
+        await contentMessages.sendContentListToRoom(files(), roomId, undefined, undefined, client);
+        expect(stripMetadataArguments()).toEqual([false, false]);
+    });
+
+    it("does not remove metadata when the dialog offers no choice and the labs feature is disabled", async () => {
+        answerDialogs([true, false, undefined], [true, false, undefined]);
+        await contentMessages.sendContentListToRoom(files(), roomId, undefined, undefined, client);
+        expect(stripMetadataArguments()).toEqual([false, false]);
+    });
+
+    it("removes metadata when the dialog offers no choice and the labs feature is enabled", async () => {
+        await SettingsStore.setValue("feature_strip_upload_metadata", null, SettingLevel.DEVICE, true);
+        answerDialogs([true, false, undefined], [true, false, undefined]);
+        await contentMessages.sendContentListToRoom(files(), roomId, undefined, undefined, client);
+        expect(stripMetadataArguments()).toEqual([true, true]);
     });
 });

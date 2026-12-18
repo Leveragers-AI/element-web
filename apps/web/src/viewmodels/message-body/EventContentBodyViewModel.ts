@@ -32,6 +32,7 @@ import {
     mentionPillRenderer,
     ambiguousLinkTooltipRenderer,
     codeBlockRenderer,
+    emoticonRenderer,
     spoilerRenderer,
 } from "../../renderer";
 import { filterBoolean } from "../../utils/arrays";
@@ -167,6 +168,8 @@ const createReplacer = (props: EventContentBodyViewModelProps): Replacer => {
             : undefined,
         options.renderSpoilers ? spoilerRenderer : undefined,
         options.renderCodeBlocks ? codeBlockRenderer : undefined,
+        // Emoticons are only animated on hover when GIFs don't autoplay.
+        SettingsStore.getValue("autoplayGifs") ? undefined : emoticonRenderer,
         // Leveragers: column names on table cells, for the card layout of narrow conversations.
         isHtml ? tableLabelsRenderer : undefined,
         // Leveragers: a click on inline code copies it (passwords, identifiers), as in Telegram.

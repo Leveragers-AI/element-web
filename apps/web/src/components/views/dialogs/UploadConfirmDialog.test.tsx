@@ -8,12 +8,14 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import React from "react";
-import { render, waitFor } from "test-utils-rtl";
+import { render, screen, waitFor } from "test-utils-rtl";
 import userEvent from "@testing-library/user-event";
 import { secureRandomString } from "matrix-js-sdk/src/randomstring";
 import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 
 import UploadConfirmDialog from "./UploadConfirmDialog.tsx";
+import SettingsStore from "../../../settings/SettingsStore";
+import { SettingLevel } from "../../../settings/SettingLevel";
 
 /**
  * The shared media preview tile hides the image until it has loaded it once out of band, which jsdom
@@ -69,9 +71,10 @@ describe("<UploadConfirmDialog />", () => {
         }) as typeof document.createElement);
     });
 
-    afterEach(() => {
+    afterEach(async () => {
         window.Image = originalImage;
         vi.mocked(document.createElement).mockRestore();
+        await SettingsStore.setValue("feature_strip_upload_metadata", null, SettingLevel.DEVICE, null);
     });
 
     it("should display image preview", async () => {
@@ -121,7 +124,7 @@ describe("<UploadConfirmDialog />", () => {
 
             await userEvent.click(getByRole("button", { name: "Upload" }));
 
-            expect(onFinished).toHaveBeenCalledWith(true, false, "");
+            expect(onFinished).toHaveBeenCalledWith(true, false, undefined, "");
         });
 
         it("focuses the message field so the user can type straight away", () => {
@@ -137,7 +140,7 @@ describe("<UploadConfirmDialog />", () => {
             await userEvent.type(getByRole("textbox", { name: "Add a message" }), "  Please summarise this  ");
             await userEvent.click(getByRole("button", { name: "Upload" }));
 
-            expect(onFinished).toHaveBeenCalledWith(true, false, "Please summarise this");
+            expect(onFinished).toHaveBeenCalledWith(true, false, undefined, "Please summarise this");
         });
 
         it("uploads with the message on Enter, and Shift+Enter starts a new line", async () => {
@@ -150,7 +153,7 @@ describe("<UploadConfirmDialog />", () => {
             expect(field).toHaveValue("First line\nSecond line");
 
             await userEvent.type(field, "{Enter}");
-            expect(onFinished).toHaveBeenCalledWith(true, false, "First line\nSecond line");
+            expect(onFinished).toHaveBeenCalledWith(true, false, undefined, "First line\nSecond line");
         });
 
         it("starts with the text already typed in the composer, ready to go on typing", async () => {
@@ -165,7 +168,7 @@ describe("<UploadConfirmDialog />", () => {
             await userEvent.type(field, ", and more");
             await userEvent.click(getByRole("button", { name: "Upload" }));
 
-            expect(onFinished).toHaveBeenCalledWith(true, false, "From the composer, and more");
+            expect(onFinished).toHaveBeenCalledWith(true, false, undefined, "From the composer, and more");
         });
 
         it("sends all the files, with the typed message on the first one", async () => {
@@ -179,7 +182,66 @@ describe("<UploadConfirmDialog />", () => {
             await userEvent.type(getByRole("textbox", { name: "Add a message" }), "For the first file");
             await userEvent.click(getByRole("button", { name: "Upload" }));
 
-            expect(onFinished).toHaveBeenCalledWith(true, true, "For the first file");
+            expect(onFinished).toHaveBeenCalledWith(true, true, undefined, "For the first file");
+        });
+    });
+
+    describe("metadata option", () => {
+        const image = (): File => new File(["image"], "image.jpg", { type: "image/jpeg" });
+        const checkbox = (): HTMLElement =>
+            screen.getByRole("checkbox", { name: "Remove location and other metadata" });
+
+        beforeEach(async () => {
+            await SettingsStore.setValue("feature_strip_upload_metadata", null, SettingLevel.DEVICE, true);
+        });
+
+        it("is offered, ticked, for media whose metadata can be removed", () => {
+            render(<UploadConfirmDialog file={image()} onFinished={vi.fn()} />);
+
+            expect(checkbox()).toBeEnabled();
+            expect(checkbox()).toBeChecked();
+        });
+
+        it("is not shown when the labs feature is disabled", async () => {
+            await SettingsStore.setValue("feature_strip_upload_metadata", null, SettingLevel.DEVICE, false);
+            const onFinished = vi.fn();
+            render(<UploadConfirmDialog file={image()} onFinished={onFinished} />);
+
+            expect(screen.queryByRole("checkbox")).toBeNull();
+            await userEvent.click(screen.getByRole("button", { name: "Upload" }));
+            expect(onFinished).toHaveBeenCalledWith(true, false, undefined, "");
+        });
+
+        it.each([
+            ["media whose metadata can't be removed", new File(["audio"], "voice.ogg", { type: "audio/ogg" })],
+            ["files which are not media", new File(["hello"], "notes.txt", { type: "text/plain" })],
+        ])("is not shown for %s", async (_, file) => {
+            const onFinished = vi.fn();
+            render(<UploadConfirmDialog file={file} onFinished={onFinished} />);
+
+            expect(screen.queryByRole("checkbox")).toBeNull();
+            await userEvent.click(screen.getByRole("button", { name: "Upload" }));
+            expect(onFinished).toHaveBeenCalledWith(true, false, undefined, "");
+        });
+
+        it("passes on the choice to keep the metadata", async () => {
+            const onFinished = vi.fn();
+            render(<UploadConfirmDialog file={image()} onFinished={onFinished} />);
+
+            await userEvent.click(checkbox());
+            await userEvent.click(screen.getByRole("button", { name: "Upload" }));
+
+            expect(onFinished).toHaveBeenCalledWith(true, false, false, "");
+        });
+
+        it("passes on the choice when uploading all files", async () => {
+            const onFinished = vi.fn();
+            render(<UploadConfirmDialog file={image()} currentIndex={0} totalFiles={2} onFinished={onFinished} />);
+
+            // Leveragers: the single Upload button sends all the files.
+            await userEvent.click(screen.getByRole("button", { name: "Upload" }));
+
+            expect(onFinished).toHaveBeenCalledWith(true, true, true, "");
         });
     });
 });
