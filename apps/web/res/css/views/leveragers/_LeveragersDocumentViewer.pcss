@@ -18,6 +18,13 @@ Please see LICENSE files in the repository root for full details.
         display: none !important;
     }
 
+    /* The room panel takes the whole width the room list leaves. Since Element 1.12.38 (react-resizable-panels 4.27)
+       the panels share the width by fractions (inline `flex: 0.73 1 0px`, 73.08 until 4.21): alone, a panel growing by
+       less than 1 only takes that fraction of the free space and leaves the rest of the screen empty. */
+    [data-group] > [data-panel]:not(:has(.mx_LeftPanel_outerWrapper)) {
+        flex-grow: 1 !important;
+    }
+
     .mx_MainSplit:has(.mx_LeveragersDocumentViewer) {
         /* Width chosen with the handle (DocumentModeResizer), within what leaves the document 400px. */
         > .mx_RoomView_body {
