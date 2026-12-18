@@ -212,11 +212,19 @@ Please see LICENSE files in the repository root for full details.
     }
 }
 
-.mx_LeveragersMarkdownViewer_source {
-    white-space: pre-wrap;
-    font-family: var(--cpd-font-family-mono);
-    font-size: 0.875rem;
-    line-height: 1.6;
+/* Markdown: the switch on the left and copying on the right, in a bar like the other viewers' toolbar. */
+.mx_LeveragersMarkdownViewer_bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-4x);
+    padding: var(--cpd-space-2x) var(--cpd-space-4x);
+    border-bottom: var(--cpd-border-width-1) solid var(--cpd-color-border-interactive-secondary);
+    background: var(--cpd-color-bg-canvas-default);
+
+    .mx_LeveragersMarkdownViewer_toolbar {
+        margin: 0;
+    }
 }
 
 /*
@@ -668,6 +676,10 @@ Please see LICENSE files in the repository root for full details.
 .mx_LeveragersDocumentCopy_number {
     flex: none;
     align-self: stretch;
+    /* A button centres its content: on a line that wraps, the number stays level with its first row. */
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-end;
     width: calc(var(--lvg-gutter-digits, 2) * 1ch + var(--cpd-space-8x));
     padding: 0 var(--cpd-space-3x) 0 0;
     border: 0;
@@ -727,7 +739,8 @@ Please see LICENSE files in the repository root for full details.
 
     tbody tr:hover .mx_LeveragersTextViewer_rowIndex,
     &[data-picking] .mx_LeveragersTextViewer_rowIndex,
-    .mx_LeveragersTextViewer_rowNumber:focus-within .mx_LeveragersTextViewer_rowIndex {
+    .mx_LeveragersTextViewer_rowNumber:has(.mx_LeveragersTextViewer_pick:focus-visible)
+        .mx_LeveragersTextViewer_rowIndex {
         visibility: hidden;
     }
 

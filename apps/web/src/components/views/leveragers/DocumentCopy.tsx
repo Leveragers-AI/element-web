@@ -101,7 +101,7 @@ export function CopyBar({
         if (!selection) return;
         const onKeyDown = (event: KeyboardEvent): void => {
             // The viewer this bar belongs to: keys pressed elsewhere in the app are left alone.
-            const viewer = barRef.current?.closest("[data-testid='document-viewer']");
+            const viewer = barRef.current?.closest("[data-testid='document-viewer'], .mx_LeveragersMarkdownViewer");
             const inViewer = event.target instanceof Node && !!viewer?.contains(event.target);
             if (!inViewer && event.target !== document.body) return;
             if (event.key === "Escape") {

@@ -341,7 +341,7 @@ export function ViewToggle({
  * Text with syntax colours from highlight.js, loaded on first use like Element's code blocks, and line numbers to
  * pick lines from (up to `MAX_SELECTABLE_LINES`; a longer text is shown as one block).
  */
-function CodeView({
+export function CodeView({
     text,
     language,
     onSelection,
