@@ -46,6 +46,18 @@ Please see LICENSE files in the repository root for full details.
         }
     }
 
+    /* Element 1.12.38 lays a block with line numbers out as a row, the numbers beside the code (#35836). The
+       language line the config draws in `pre::before` and the free band of a folded block (`::after`, above)
+       each take a whole row, above and under the code, as before. */
+    > pre.mx_EventTile_pre--lineNumbers {
+        flex-wrap: wrap;
+
+        &::before,
+        &::after {
+            flex-basis: 100%;
+        }
+    }
+
     /* A draft (an email, a message to send) in the messages' font. */
     &.mx_EventTile_draft {
         > pre,
