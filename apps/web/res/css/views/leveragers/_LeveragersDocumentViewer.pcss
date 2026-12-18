@@ -570,6 +570,14 @@ Please see LICENSE files in the repository root for full details.
  * reader has picked with « Copy » and « Deselect ». Line numbers pick lines of code; a box in place of the row number
  * picks rows of a table; the icon next to a column title copies the column.
  */
+/* In a narrow panel the copy actions go under the view switch instead of being cut off (the toolbar frame is
+   Element's, hence the class lookup). */
+.mx_LeveragersTextViewer > [class*="_toolbar_"],
+.mx_LeveragersMarkdownViewer_bar {
+    flex-wrap: wrap;
+    row-gap: var(--cpd-space-2x);
+}
+
 .mx_LeveragersTextViewer_toolbarStart {
     display: flex;
     align-items: center;
@@ -653,6 +661,10 @@ Please see LICENSE files in the repository root for full details.
 .mx_LeveragersDocumentCopy_line {
     display: flex;
     align-items: baseline;
+    /* Lines out of view are neither laid out nor painted: a long file stays responsive. Their height is remembered
+       once seen; before that, one line of text. Find in page still reaches them. */
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 1lh;
 
     > code {
         flex: 1;
@@ -690,6 +702,8 @@ Please see LICENSE files in the repository root for full details.
     font-variant-numeric: tabular-nums;
     cursor: pointer;
     user-select: none;
+    /* A finger dragging over the numbers picks lines instead of scrolling the document. */
+    touch-action: none;
 
     &:hover {
         color: var(--cpd-color-text-secondary);

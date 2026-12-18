@@ -261,7 +261,7 @@ export function TextDocumentViewer({ media }: { media: DocumentMedia }): JSX.Ele
     const hasContent = !!loaded && !loaded.problem && loaded.text.trim() !== "" && !!current;
     const copyAll: CopyAll | null = !hasContent
         ? null
-        : current === "table"
+        : current === "table" && table !== "too_large"
           ? tableAll
           : {
                 label:
@@ -561,6 +561,23 @@ function DataTable({
             return next;
         });
     const toggleAll = (): void => setPicked(allPicked ? new Set() : new Set(shown.map((record) => record.id)));
+    // Shift + click on a box sets every row between the last box clicked and this one, like a mail inbox.
+    const lastClicked = useRef<number | null>(null);
+    const onPickClick = (id: number, position: number, extend: boolean): void => {
+        // Found again by its row, not its place: the filter or the sort may have moved it since.
+        const from = shown.findIndex((record) => record.id === lastClicked.current);
+        lastClicked.current = id;
+        if (!extend || from < 0) return togglePicked(id);
+        const value = !picked.has(id);
+        setPicked((current) => {
+            const next = new Set(current);
+            for (const record of shown.slice(Math.min(from, position), Math.max(from, position) + 1)) {
+                if (value) next.add(record.id);
+                else next.delete(record.id);
+            }
+            return next;
+        });
+    };
 
     const summary =
         shown.length === rows.length
@@ -651,7 +668,9 @@ function DataTable({
                                         type="checkbox"
                                         className="mx_LeveragersTextViewer_pick"
                                         checked={picked.has(record.id)}
-                                        onChange={() => togglePicked(record.id)}
+                                        // The click carries Shift; the change itself is applied by onPickClick.
+                                        onChange={() => {}}
+                                        onClick={(event) => onPickClick(record.id, position, event.shiftKey)}
                                         aria-label={_t("leveragers_document_viewer|pick_row", { row: position + 1 })}
                                     />
                                 </td>
