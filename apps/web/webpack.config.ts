@@ -52,7 +52,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 dotenv.config();
 let ogImageUrl = process.env.RIOT_OG_IMAGE_URL;
-if (!ogImageUrl) ogImageUrl = "https://app.element.io/themes/element/img/logos/opengraph.png";
+// Leveragers : notre image d'aperçu (res/vector-icons/opengraph.png), à la place de celle d'Element.
+if (!ogImageUrl) ogImageUrl = "https://agents.leveragers.com/vector-icons/opengraph.png";
 
 const cssThemes = {
     // CSS themes
