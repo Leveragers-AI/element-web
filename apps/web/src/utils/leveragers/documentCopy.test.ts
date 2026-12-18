@@ -7,17 +7,17 @@ Please see LICENSE files in the repository root for full details.
 
 import { describe, expect, it } from "vitest";
 
-import {
-    columnPayload,
-    linesPayload,
-    splitHighlightedLines,
-    splitLines,
-    tablePayload,
-} from "./documentCopy";
+import { columnPayload, linesPayload, splitHighlightedLines, splitLines, tablePayload } from "./documentCopy";
 
 describe("tablePayload", () => {
     it("writes tab-separated text with the titles first", () => {
-        const { text } = tablePayload(["id", "ville"], [["1", "Lyon"], ["2", "Annecy"]]);
+        const { text } = tablePayload(
+            ["id", "ville"],
+            [
+                ["1", "Lyon"],
+                ["2", "Annecy"],
+            ],
+        );
         expect(text).toBe("id\tville\n1\tLyon\n2\tAnnecy");
     });
 
@@ -28,7 +28,9 @@ describe("tablePayload", () => {
 
     it("escapes the HTML table", () => {
         const { html } = tablePayload(["<b>"], [["A & B"]]);
-        expect(html).toBe("<table><thead><tr><th>&lt;b&gt;</th></tr></thead><tbody><tr><td>A &amp; B</td></tr></tbody></table>");
+        expect(html).toBe(
+            "<table><thead><tr><th>&lt;b&gt;</th></tr></thead><tbody><tr><td>A &amp; B</td></tr></tbody></table>",
+        );
     });
 });
 

@@ -80,7 +80,6 @@ export function TextDocumentViewer({ media }: { media: DocumentMedia }): JSX.Ele
     /** Lines or rows picked by the reader, and what « Copy all » gives in a table (it follows the filter). */
     const [selection, setSelection] = useState<CopySelection | null>(null);
     const [tableAll, setTableAll] = useState<CopyAll | null>(null);
-    const viewerRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         setStatus("loading");
@@ -283,16 +282,14 @@ export function TextDocumentViewer({ media }: { media: DocumentMedia }): JSX.Ele
                 {zoomToggle}
                 {lineCount && <span className="mx_LeveragersTextViewer_meta">{lineCount}</span>}
             </div>
-            <CopyBar all={copyAll} selection={selection} viewerRef={viewerRef} />
+            <CopyBar all={copyAll} selection={selection} />
         </>
     ) : undefined;
 
     return (
-        <div className="mx_LeveragersTextViewer_frame" ref={viewerRef}>
-            <DocumentViewerView status={status} toolbar={toolbar} className="mx_LeveragersTextViewer">
-                {body}
-            </DocumentViewerView>
-        </div>
+        <DocumentViewerView status={status} toolbar={toolbar} className="mx_LeveragersTextViewer">
+            {body}
+        </DocumentViewerView>
     );
 }
 
@@ -563,8 +560,7 @@ function DataTable({
             else next.add(id);
             return next;
         });
-    const toggleAll = (): void =>
-        setPicked(allPicked ? new Set() : new Set(shown.map((record) => record.id)));
+    const toggleAll = (): void => setPicked(allPicked ? new Set() : new Set(shown.map((record) => record.id)));
 
     const summary =
         shown.length === rows.length
@@ -585,10 +581,7 @@ function DataTable({
                 <span className="mx_LeveragersTextViewer_tableCount">{summary}</span>
             </div>
             <div className="mx_LeveragersTextViewer_scroll">
-                <table
-                    className="mx_LeveragersTextViewer_table"
-                    data-picking={pickedShown.length > 0 || undefined}
-                >
+                <table className="mx_LeveragersTextViewer_table" data-picking={pickedShown.length > 0 || undefined}>
                     <thead>
                         <tr>
                             <th className="mx_LeveragersTextViewer_rowNumber">

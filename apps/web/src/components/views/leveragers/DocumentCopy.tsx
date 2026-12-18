@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type JSX, type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import React, { type JSX, useEffect, useMemo, useRef, useState } from "react";
 import CopyIcon from "@vector-im/compound-design-tokens/assets/web/icons/copy";
 import CheckIcon from "@vector-im/compound-design-tokens/assets/web/icons/check";
 
@@ -89,19 +89,19 @@ export function CopyTextButton({
 export function CopyBar({
     all,
     selection,
-    viewerRef,
 }: {
     all: CopyAll | null;
     selection: CopySelection | null;
-    viewerRef: RefObject<HTMLElement | null>;
 }): JSX.Element | null {
     const [done, copy] = useCopiedFlag();
+    const barRef = useRef<HTMLDivElement>(null);
 
     // Ctrl/Cmd + C copies the picked lines or rows, unless some text is selected the usual way; Escape lets go.
     useEffect(() => {
         if (!selection) return;
         const onKeyDown = (event: KeyboardEvent): void => {
-            const viewer = viewerRef.current;
+            // The viewer this bar belongs to: keys pressed elsewhere in the app are left alone.
+            const viewer = barRef.current?.closest("[data-testid='document-viewer']");
             const inViewer = event.target instanceof Node && !!viewer?.contains(event.target);
             if (!inViewer && event.target !== document.body) return;
             if (event.key === "Escape") {
@@ -119,11 +119,11 @@ export function CopyBar({
         // Capture phase: the app handles Escape and shortcuts before they would bubble up to here.
         document.addEventListener("keydown", onKeyDown, true);
         return () => document.removeEventListener("keydown", onKeyDown, true);
-    }, [selection, viewerRef, copy]);
+    }, [selection, copy]);
 
     if (selection) {
         return (
-            <div className="mx_LeveragersDocumentCopy_bar">
+            <div className="mx_LeveragersDocumentCopy_bar" ref={barRef}>
                 <span className="mx_LeveragersDocumentCopy_picked">{selection.label}</span>
                 <CopyTextButton
                     label={_t("action|copy")}
@@ -205,7 +205,10 @@ export function CodeLines({
     const digits = String(lines.length).length;
 
     return (
-        <div className="mx_LeveragersDocumentCopy_lines" style={{ "--lvg-gutter-digits": digits } as React.CSSProperties}>
+        <div
+            className="mx_LeveragersDocumentCopy_lines"
+            style={{ "--lvg-gutter-digits": digits } as React.CSSProperties}
+        >
             {lines.map((line, index) => {
                 const picked = !!range && index >= range.from && index <= range.to;
                 return (
@@ -226,7 +229,7 @@ export function CodeLines({
                                 // No text selection while dragging over the numbers; the number still takes the focus,
                                 // so Ctrl/Cmd + C and Escape reach the viewer.
                                 event.preventDefault();
-                                event.currentTarget.focus();
+                                event.currentTarget.focus({ focusVisible: false });
                                 dragging.current = true;
                                 pick(index, event.shiftKey);
                             }}
