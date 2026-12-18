@@ -432,7 +432,12 @@ describe("<TextualBody />", () => {
         });
 
         it("renders a long code block's expand button at the size of its copy button", () => {
-            const ev = mkFormattedMessage("```\n1\n2\n3\n4\n5\n```", "<pre><code>1\n2\n3\n4\n5\n</code></pre>\n");
+            // Leveragers: a language, so that the block is code and not a draft, which never folds
+            // (fix/messages-sans-defilement).
+            const ev = mkFormattedMessage(
+                "```js\n1\n2\n3\n4\n5\n```",
+                '<pre><code class="language-js">1\n2\n3\n4\n5\n</code></pre>\n',
+            );
             getComponent({ mxEvent: ev }, matrixClient);
 
             const expand = screen.getByRole("button", { name: "Expand" });
@@ -441,7 +446,12 @@ describe("<TextualBody />", () => {
         });
 
         it("expands and collapses a long code block with its expand button", () => {
-            const ev = mkFormattedMessage("```\n1\n2\n3\n4\n5\n```", "<pre><code>1\n2\n3\n4\n5\n</code></pre>\n");
+            // Leveragers: a language, so that the block is code and not a draft, which never folds
+            // (fix/messages-sans-defilement).
+            const ev = mkFormattedMessage(
+                "```js\n1\n2\n3\n4\n5\n```",
+                '<pre><code class="language-js">1\n2\n3\n4\n5\n</code></pre>\n',
+            );
             const { container } = getComponent({ mxEvent: ev }, matrixClient);
             const pre = container.querySelector("pre");
             expect(pre).toHaveClass("mx_EventTile_collapsedCodeBlock");
