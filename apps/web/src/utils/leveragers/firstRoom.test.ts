@@ -12,7 +12,7 @@ import { type MatrixClient, type Room, KnownMembership } from "matrix-js-sdk/src
 
 import dis from "../../dispatcher/dispatcher";
 import { Action } from "../../dispatcher/actions";
-import RoomListStoreV3, { LISTS_LOADED_EVENT } from "../../stores/room-list-v3/RoomListStoreV3";
+import { RoomListStoreV3Event } from "../../stores/room-list-v3/RoomListStoreV3Event";
 import { SDKContextClass } from "../../contexts/SDKContextClass";
 import DMRoomMap from "../DMRoomMap";
 import { MatrixClientPeg } from "../../MatrixClientPeg";
@@ -82,7 +82,7 @@ describe("viewFirstRoomOrHome", () => {
     });
 
     function setUp({ spaces, rooms, loading = false }: { spaces: string[]; rooms: Room[]; loading?: boolean }) {
-        const store = RoomListStoreV3.instance;
+        const store = SDKContextClass.instance.roomListStore;
         vi.spyOn(store, "isLoadingRooms", "get").mockReturnValue(loading);
         vi.spyOn(store, "getSortedRooms").mockReturnValue(rooms);
         const spaceStore = SDKContextClass.instance.spaceStore;
@@ -114,7 +114,7 @@ describe("viewFirstRoomOrHome", () => {
         const done = viewFirstRoomOrHome();
         await Promise.resolve();
         expect(dispatch).not.toHaveBeenCalled();
-        RoomListStoreV3.instance.emit(LISTS_LOADED_EVENT);
+        SDKContextClass.instance.roomListStore.emit(RoomListStoreV3Event.ListsLoaded);
         await done;
         expect(dispatch).toHaveBeenCalledWith(
             expect.objectContaining({ action: Action.ViewRoom, room_id: "!general" }),
@@ -143,7 +143,7 @@ describe("redirectSpaceHome", () => {
 
     function setUp(target: Room | null, rooms: Room[]) {
         vi.spyOn(MatrixClientPeg, "get").mockReturnValue({ getRoom: () => target } as unknown as MatrixClient);
-        const store = RoomListStoreV3.instance;
+        const store = SDKContextClass.instance.roomListStore;
         vi.spyOn(store, "isLoadingRooms", "get").mockReturnValue(false);
         vi.spyOn(store, "getSortedRooms").mockReturnValue(rooms);
         const spaceStore = SDKContextClass.instance.spaceStore;

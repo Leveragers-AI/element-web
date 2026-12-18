@@ -11,7 +11,7 @@ import { logger as rootLogger } from "matrix-js-sdk/src/logger";
 import dis from "../../dispatcher/dispatcher";
 import { Action } from "../../dispatcher/actions";
 import { type ViewRoomPayload } from "../../dispatcher/payloads/ViewRoomPayload";
-import RoomListStoreV3, { LISTS_LOADED_EVENT } from "../../stores/room-list-v3/RoomListStoreV3";
+import { RoomListStoreV3Event } from "../../stores/room-list-v3/RoomListStoreV3Event";
 import DMRoomMap from "../DMRoomMap";
 import { SDKContextClass } from "../../contexts/SDKContextClass";
 import { MatrixClientPeg } from "../../MatrixClientPeg";
@@ -47,24 +47,24 @@ export function pickFirstRoom(sortedRooms: Room[], spaceId: string, helpers: Fir
 }
 
 function roomListLoaded(): Promise<boolean> {
-    const store = RoomListStoreV3.instance;
+    const store = SDKContextClass.instance.roomListStore;
     if (!store.isLoadingRooms) return Promise.resolve(true);
     return new Promise((resolve) => {
         const timer = setTimeout(() => {
-            store.off(LISTS_LOADED_EVENT, onLoaded);
+            store.off(RoomListStoreV3Event.ListsLoaded, onLoaded);
             resolve(false);
         }, ROOM_LIST_TIMEOUT_MS);
         const onLoaded = (): void => {
             clearTimeout(timer);
-            store.off(LISTS_LOADED_EVENT, onLoaded);
+            store.off(RoomListStoreV3Event.ListsLoaded, onLoaded);
             resolve(true);
         };
-        store.on(LISTS_LOADED_EVENT, onLoaded);
+        store.on(RoomListStoreV3Event.ListsLoaded, onLoaded);
     });
 }
 
 function firstRoomOfSpace(spaceId: string): Room | undefined {
-    return pickFirstRoom(RoomListStoreV3.instance.getSortedRooms(), spaceId, {
+    return pickFirstRoom(SDKContextClass.instance.roomListStore.getSortedRooms(), spaceId, {
         isInSpace: (spaceId, roomId) => SDKContextClass.instance.spaceStore.isRoomInSpace(spaceId, roomId),
         isDm: (roomId) => !!DMRoomMap.shared()?.getUserIdForRoomId(roomId),
     });
