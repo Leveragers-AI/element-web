@@ -36,6 +36,7 @@ import { isRoomVisible } from "./isRoomVisible";
 import { RoomSkipList } from "./skip-list/RoomSkipList";
 import { getTagsForRoom } from "../../utils/room/getTagsForRoom";
 import { SectionFilter } from "./skip-list/filters/SectionFilter";
+import { DevSessionFilter } from "./skip-list/filters/DevSessionFilter";
 import { filterBoolean } from "../../utils/arrays";
 import { CHATS_TAG, createSection, deleteSection, editSection, getOrderedSectionTags, reorderSection } from "./section";
 import { DefaultTagID, type TagID } from "./skip-list/tag";
@@ -562,7 +563,8 @@ export default class RoomListStoreV3 extends AsyncStoreWithClient<EmptyObject> {
      */
     private getSkipListFilters(): AnyFilter[] {
         if (!this.sectionFilter) this.sectionFilter = new SectionFilter(this.sortedTags);
-        return [...this.filterByFilterKey.values(), this.sectionFilter];
+        // Leveragers: the keys of the Dev Space sections, beside each room's usual section, see getSections
+        return [...this.filterByFilterKey.values(), this.sectionFilter, new DevSessionFilter()];
     }
 
     /**
@@ -571,8 +573,9 @@ export default class RoomListStoreV3 extends AsyncStoreWithClient<EmptyObject> {
      * @returns An array of sections
      */
     private getSections(filterKeys?: FilterKey[]): Section[] {
-        // Leveragers: a Dev Space shows only its session sections, without the empty ones. They are
-        // not in sortedTags, so no other space shows them.
+        // Leveragers: a Dev Space shows only its session sections, without the empty ones. Their keys
+        // come from DevSessionFilter and are not in sortedTags, so the other spaces show the usual
+        // sections, session rooms included.
         const inDevSpace = isDevSpace(this.sdkContext.spaceStore.activeSpaceRoom);
         return (inDevSpace ? DEV_SECTION_TAGS : this.sortedTags)
             .map((tag) => {

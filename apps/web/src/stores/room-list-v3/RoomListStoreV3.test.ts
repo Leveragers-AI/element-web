@@ -1802,7 +1802,7 @@ describe("RoomListStoreV3", () => {
                 expect(sections.map((s) => s.tag)).toEqual([DEV_DONE_TAG, DEV_WORKING_TAG]);
             });
 
-            it("shows no session section in an ordinary space", async () => {
+            it("shows no session section in an ordinary space, and its sessions in the Chats section", async () => {
                 const { rooms } = setupSpace(false);
                 const store = createStore();
                 await store.start();
@@ -1814,7 +1814,47 @@ describe("RoomListStoreV3", () => {
                     CHATS_TAG,
                     DefaultTagID.LowPriority,
                 ]);
-                expect(findSection(sections, CHATS_TAG)!.rooms).toContain(rooms[0]);
+                // Every room of the space but the launcher, the four sessions (rooms 1 to 4) included
+                const chatsRoomIds = [0, 1, 2, 3, 4, 6, 7, 8, 9].map((i) => rooms[i].roomId);
+                expect(roomIdsOf(sections, CHATS_TAG)).toEqual(expect.arrayContaining(chatsRoomIds));
+                expect(roomIdsOf(sections, CHATS_TAG)).toHaveLength(chatsRoomIds.length);
+            });
+
+            it("leaves a session in the Chats section of Home when Home shows all rooms", async () => {
+                const { rooms } = getClientAndRooms();
+                setSessionStatus(rooms[1], "working");
+                // Spaces.allRoomsInHome: the real space store then puts every room in Home
+                vi.spyOn(SDKContextClass.instance.spaceStore, "allRoomsInHome", "get").mockReturnValue(true);
+                vi.mocked(SDKContextClass.instance.spaceStore.isRoomInSpace).mockRestore();
+                const store = createStore();
+                await store.start();
+
+                const { sections } = store.getSortedRoomsInActiveSpace();
+                expect(sections.map((s) => s.tag)).toEqual([
+                    DefaultTagID.Invite,
+                    DefaultTagID.Favourite,
+                    CHATS_TAG,
+                    DefaultTagID.LowPriority,
+                ]);
+                expect(roomIdsOf(sections, CHATS_TAG)).toContain(rooms[1].roomId);
+            });
+
+            // This Element has no Favourites meta-space (MetaSpace holds Home, Orphans and VideoRooms):
+            // favourites show in the Favourites section and through the Favourites filter.
+            it("leaves a favourite session in the Favourites section, with or without the Favourites filter", async () => {
+                const { rooms } = getClientAndRooms();
+                const room = rooms[1];
+                setSessionStatus(room, "done");
+                room.tags[DefaultTagID.Favourite] = {};
+                const store = createStore();
+                await store.start();
+
+                const { sections } = store.getSortedRoomsInActiveSpace();
+                expect(roomIdsOf(sections, DefaultTagID.Favourite)).toEqual([room.roomId]);
+
+                const filtered = store.getSortedRoomsInActiveSpace([FilterEnum.FavouriteFilter]).sections;
+                expect(filtered.map((s) => s.tag)).toEqual([DefaultTagID.Favourite]);
+                expect(roomIdsOf(filtered, DefaultTagID.Favourite)).toEqual([room.roomId]);
             });
 
             it("moves a session to its new section when Pool changes its status", async () => {
