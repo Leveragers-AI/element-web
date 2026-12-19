@@ -356,17 +356,18 @@ describe("devSessions", () => {
             expect(client.listenerCount(MatrixEventEvent.Decrypted)).toBe(0);
         });
 
-        it("waits 30 seconds by default", async () => {
+        // Pool may wait up to 45 s for the force-join of the new room before it answers.
+        it("waits 60 seconds by default", async () => {
             vi.useFakeTimers();
             const client = new FakeClient();
             const opening = openDevSession(client as unknown as MatrixClient, LAUNCHER_ID);
             const settled = vi.fn();
             opening.then(settled, settled);
 
-            await vi.advanceTimersByTimeAsync(29_999);
+            await vi.advanceTimersByTimeAsync(59_999);
             expect(settled).not.toHaveBeenCalled();
             await vi.advanceTimersByTimeAsync(1);
-            await expect(opening).rejects.toThrow("No answer after 30 seconds.");
+            await expect(opening).rejects.toThrow("No answer after 60 seconds.");
         });
 
         it("rejects with the error of a failed send, and stops listening", async () => {

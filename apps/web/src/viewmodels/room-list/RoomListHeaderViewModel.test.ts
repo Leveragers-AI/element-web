@@ -383,7 +383,7 @@ describe("RoomListHeaderViewModel", () => {
         });
 
         it("shows the reason in an error dialog when the session cannot be opened", async () => {
-            vi.mocked(openDevSession).mockRejectedValue(new Error("No answer after 30 seconds."));
+            vi.mocked(openDevSession).mockRejectedValue(new Error("No answer after 60 seconds."));
             const dialogSpy = vi.spyOn(Modal, "createDialog").mockReturnValue({ close: vi.fn() } as any);
             const dispatchSpy = vi.spyOn(defaultDispatcher, "dispatch");
             vm = createViewModel();
@@ -392,7 +392,7 @@ describe("RoomListHeaderViewModel", () => {
 
             expect(dialogSpy).toHaveBeenCalledWith(ErrorDialog, {
                 title: "Couldn't open a new session",
-                description: "No answer after 30 seconds.",
+                description: "No answer after 60 seconds.",
             });
             expect(dispatchSpy).not.toHaveBeenCalledWith(expect.objectContaining({ action: Action.ViewRoom }));
             expect(vm.getSnapshot().isCreatingDevSession).toBe(false);

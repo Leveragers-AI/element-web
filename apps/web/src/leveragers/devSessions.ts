@@ -121,16 +121,17 @@ export function findDevLauncher(client: MatrixClient, space: Room): Room | undef
 
 /**
  * Opens a new session: sends `!session` to the launcher room, then waits for Pool's answer, the message of the
- * launcher that replies to it (whatever its msgtype: Pool sends its notices as `m.text`). The answer names the new
+ * launcher that replies to it (whatever its msgtype: Pool answers with an `m.notice`). The answer names the new
  * session room in {@link DEV_SESSION_ROOM_FIELD}; an answer without it is a refusal, whose text gives the reason.
  * The answer is marked as read, so the hidden launcher leaves no unread dot on the Dev Space.
  * @param client - The Matrix client.
  * @param launcherRoomId - The id of the Dev Space's launcher room.
- * @param timeoutMs - How long to wait for Pool's answer.
+ * @param timeoutMs - How long to wait for Pool's answer. The default is above the 45 s Pool may wait for the user's
+ *   force-join of the new room before it answers.
  * @returns The id of the new session room. Rejects when the send fails, with the text of Pool's refusal, or when no
  *   answer came in time.
  */
-export function openDevSession(client: MatrixClient, launcherRoomId: string, timeoutMs = 30_000): Promise<string> {
+export function openDevSession(client: MatrixClient, launcherRoomId: string, timeoutMs = 60_000): Promise<string> {
     return new Promise((resolve, reject) => {
         let commandId: string | undefined;
         // Pool may answer before the send returns the id of `!session`: its answers are kept until then, by the

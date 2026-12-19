@@ -1643,7 +1643,9 @@
     },
     "leveragers_dev_sessions": {
         "no_answer": "No answer after %(seconds)s seconds.",
-        "open_failed": "Couldn't open a new session"
+        "open_failed": "Couldn't open a new session",
+        "settle_failed": "Couldn't settle the session",
+        "unsettle_failed": "Couldn't bring the session back"
     },
     "leveragers_document_viewer": {
         "actual_size": "100%",

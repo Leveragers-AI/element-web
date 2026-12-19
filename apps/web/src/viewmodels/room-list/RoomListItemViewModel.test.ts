@@ -44,6 +44,8 @@ import { EchoChamber } from "../../stores/local-echo/EchoChamber";
 import { RoomEchoChamber } from "../../stores/local-echo/RoomEchoChamber";
 import { RoomEchoContext } from "../../stores/local-echo/RoomEchoContext";
 import { DEV_SESSION_STATE_EVENT } from "../../leveragers/devSessions";
+import Modal from "../../Modal";
+import ErrorDialog from "../../components/views/dialogs/ErrorDialog";
 
 vi.mock("./utils", () => ({
     hasAccessToOptionsMenu: vi.fn().mockReturnValue(true),
@@ -991,6 +993,23 @@ describe("RoomListItemViewModel", () => {
 
             expect(matrixClient.sendMessage).toHaveBeenCalledWith("!room:server", { msgtype: "m.text", body: command });
         });
+
+        it.each([
+            { status: "working", title: "Couldn't settle the session" },
+            { status: "settled", title: "Couldn't bring the session back" },
+        ])(
+            "shows the reason in an error dialog when the command cannot be sent ($status)",
+            async ({ status, title }) => {
+                setStatus(status);
+                vi.mocked(matrixClient.sendMessage).mockRejectedValue(new Error("M_FORBIDDEN"));
+                const dialogSpy = vi.spyOn(Modal, "createDialog").mockReturnValue({ close: vi.fn() } as any);
+                viewModel = createViewModel();
+
+                await expect(viewModel.onToggleDevSessionSettled()).resolves.toBeUndefined();
+
+                expect(dialogSpy).toHaveBeenCalledWith(ErrorDialog, { title, description: "M_FORBIDDEN" });
+            },
+        );
     });
 
     describe("Cleanup", () => {

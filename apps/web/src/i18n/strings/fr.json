@@ -1652,7 +1652,9 @@
     },
     "leveragers_dev_sessions": {
         "no_answer": "Pas de réponse au bout de %(seconds)s secondes.",
-        "open_failed": "Impossible d'ouvrir une nouvelle session"
+        "open_failed": "Impossible d'ouvrir une nouvelle session",
+        "settle_failed": "Impossible de ranger la session",
+        "unsettle_failed": "Impossible de ressortir la session"
     },
     "leveragers_document_viewer": {
         "actual_size": "100 %",

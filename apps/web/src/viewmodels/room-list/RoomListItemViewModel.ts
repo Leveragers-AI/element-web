@@ -47,6 +47,8 @@ import { getCustomSectionData, isDefaultSectionTag } from "../../stores/room-lis
 import { _t } from "../../languageHandler";
 import { fetchUserStatus } from "../../utils/userStatus";
 import { DEV_SESSION_STATE_EVENT, devSessionStatus, sendDevSessionCommand } from "../../leveragers/devSessions";
+import Modal from "../../Modal";
+import ErrorDialog from "../../components/views/dialogs/ErrorDialog";
 
 /**
  * View section type without `isSelected` field
@@ -548,11 +550,22 @@ export class RoomListItemViewModel
 
     /**
      * Leveragers: settles a Dev Space session, or un-settles it when it is settled, by sending the command to
-     * Pool in the room. Pool then writes the new status, which moves the room to its section.
+     * Pool in the room. Pool then writes the new status, which moves the room to its section. A failed send is
+     * shown in a dialog, as the header's "New session" button does.
      */
     public onToggleDevSessionSettled = async (): Promise<void> => {
         const command = devSessionStatus(this.props.room) === "settled" ? "unsettle" : "settle";
-        await sendDevSessionCommand(this.props.client, this.props.room.roomId, command);
+        try {
+            await sendDevSessionCommand(this.props.client, this.props.room.roomId, command);
+        } catch (error) {
+            Modal.createDialog(ErrorDialog, {
+                title:
+                    command === "settle"
+                        ? _t("leveragers_dev_sessions|settle_failed")
+                        : _t("leveragers_dev_sessions|unsettle_failed"),
+                description: error instanceof Error ? error.message : String(error),
+            });
+        }
     };
 
     private onCustomSectionsChange = (): void => {
