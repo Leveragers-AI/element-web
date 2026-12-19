@@ -57,6 +57,11 @@ interface RoomItemProps {
     room: Room;
     client: MatrixClient;
     roomListStore: RoomListStoreV3;
+    /**
+     * Leveragers: whether the list shows a Dev Space, the only place a session room shows its status (mark and
+     * Settle / Un-settle). The list rebuilds its items when the selected Space changes.
+     */
+    inDevSpace?: boolean;
 }
 
 /**
@@ -96,6 +101,7 @@ export class RoomListItemViewModel
             props.client,
             notifState,
             availableSections,
+            Boolean(props.inDevSpace),
         );
         super(props, initialItem);
 
@@ -272,6 +278,7 @@ export class RoomListItemViewModel
             this.props.client,
             this.notifState,
             this.availableSections,
+            Boolean(this.props.inDevSpace),
         );
         this.snapshot.merge({
             ...newItem,
@@ -345,6 +352,7 @@ export class RoomListItemViewModel
         client: MatrixClient,
         notifState: RoomNotificationState,
         availableSections: Sections,
+        inDevSpace: boolean,
     ): RoomListItemViewSnapshot {
         // Get room tags for menu state
         const roomTags = room.tags;
@@ -439,7 +447,7 @@ export class RoomListItemViewModel
             sections,
             areSectionsEnabled,
             canChangeSection,
-            devSessionStatus: devSessionStatus(room),
+            devSessionStatus: inDevSpace ? devSessionStatus(room) : undefined,
         };
     }
 

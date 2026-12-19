@@ -14,7 +14,9 @@ import {
     createTestClient,
     flushPromises,
     flushPromisesWithFakeTimers,
+    mkEvent,
     mkStubRoom,
+    mockStateEventImplementation,
     stubClient,
     TestSDKContext,
 } from "test-utils";
@@ -42,7 +44,13 @@ import { CHATS_TAG, CUSTOM_SECTION_TAG_PREFIX, type SectionExpansionState } from
 import { MetaSpace } from "../../stores/spaces";
 import { RoomNotificationStateStore } from "../../stores/notifications/RoomNotificationStateStore";
 import { type RoomNotificationState } from "../../stores/notifications/RoomNotificationState";
-import { DEV_DONE_TAG, DEV_SETTLED_TAG, DEV_WORKING_TAG } from "../../leveragers/devSessions";
+import {
+    DEV_DONE_TAG,
+    DEV_SESSION_STATE_EVENT,
+    DEV_SETTLED_TAG,
+    DEV_SPACE_STATE_EVENT,
+    DEV_WORKING_TAG,
+} from "../../leveragers/devSessions";
 
 vi.mock("../../utils/room/tagRoom", () => ({
     tagRoom: vi.fn(),
@@ -320,6 +328,55 @@ describe("RoomListViewModel", () => {
             expect(() => viewModel.getRoomItemViewModel("!spaceroom:server")).not.toThrow();
             // Old rooms from the home space should not be accessible
             expect(viewModel.getRoomItemViewModel("!room1:server")).toBeUndefined();
+        });
+
+        it("shows the status of a session only once its Dev Space is selected (Leveragers)", () => {
+            const devSpace = mkStubRoom("!dev:server", "Dev", matrixClient);
+            devSpace.currentState.getStateEvents = mockStateEventImplementation([
+                mkEvent({ event: true, type: DEV_SPACE_STATE_EVENT, skey: "", content: {}, user: "@dev:server" }),
+            ]) as Room["currentState"]["getStateEvents"];
+            const session = mkStubRoom("!session:server", "Session", matrixClient);
+            session.currentState.getStateEvents = mockStateEventImplementation([
+                mkEvent({
+                    event: true,
+                    type: DEV_SESSION_STATE_EVENT,
+                    skey: "",
+                    content: { status: "working", at: "2026-12-19T12:00:00Z" },
+                    user: "@dev:server",
+                }),
+            ]) as Room["currentState"]["getStateEvents"];
+            // Home showing all rooms: the session sits in Chats, without its status
+            vi.spyOn(sdkContext.roomListStore, "getSortedRoomsInActiveSpace").mockReturnValue({
+                spaceId: "home",
+                sections: [{ tag: CHATS_TAG, rooms: [room1, session] }],
+            });
+            viewModel = new RoomListViewModel({
+                client: matrixClient,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
+            });
+            expect(viewModel.getRoomItemViewModel("!session:server")!.getSnapshot().devSessionStatus).toBeUndefined();
+
+            vi.spyOn(sdkContext.spaceStore, "activeSpaceRoom", "get").mockReturnValue(devSpace);
+            vi.spyOn(sdkContext.spaceStore, "getLastSelectedRoomIdForSpace").mockReturnValue(null);
+            vi.spyOn(sdkContext.roomListStore, "getSortedRoomsInActiveSpace").mockReturnValue({
+                spaceId: "!dev:server",
+                sections: [{ tag: DEV_WORKING_TAG, rooms: [session] }],
+            });
+            sdkContext.roomListStore.emit(RoomListStoreV3Event.ListsUpdate);
+
+            expect(viewModel.getRoomItemViewModel("!session:server")!.getSnapshot().devSessionStatus).toBe("working");
+
+            // And back to Home
+            vi.spyOn(sdkContext.spaceStore, "activeSpaceRoom", "get").mockReturnValue(null);
+            vi.spyOn(sdkContext.roomListStore, "getSortedRoomsInActiveSpace").mockReturnValue({
+                spaceId: "home",
+                sections: [{ tag: CHATS_TAG, rooms: [room1, session] }],
+            });
+            sdkContext.roomListStore.emit(RoomListStoreV3Event.ListsUpdate);
+
+            expect(viewModel.getRoomItemViewModel("!session:server")!.getSnapshot().devSessionStatus).toBeUndefined();
         });
     });
 

@@ -937,11 +937,13 @@ describe("RoomListItemViewModel", () => {
             ]);
         };
 
+        /** The item of `room` in the list of a Dev Space. */
         const createViewModel = (): RoomListItemViewModel =>
             new RoomListItemViewModel({
                 room,
                 client: matrixClient,
                 roomListStore: SDKContextClass.instance.roomListStore,
+                inDevSpace: true,
             });
 
         it("has no session status for a room that is not a session", () => {
@@ -953,6 +955,19 @@ describe("RoomListItemViewModel", () => {
             setStatus("working");
             viewModel = createViewModel();
             expect(viewModel.getSnapshot().devSessionStatus).toBe("working");
+        });
+
+        it("has no session status outside a Dev Space, so no mark and no Settle item", () => {
+            setStatus("working");
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+                roomListStore: SDKContextClass.instance.roomListStore,
+            });
+            expect(viewModel.getSnapshot().devSessionStatus).toBeUndefined();
+
+            setStatus("done");
+            expect(viewModel.getSnapshot().devSessionStatus).toBeUndefined();
         });
 
         it("follows the status when Pool changes it", () => {

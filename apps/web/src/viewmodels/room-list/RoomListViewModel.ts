@@ -53,7 +53,7 @@ import { SettingLevel } from "../../settings/SettingLevel";
 import { type RoomViewStore } from "../../stores/RoomViewStore.tsx";
 import { UPDATE_EVENT } from "../../stores/AsyncStore";
 import { EffectiveMembership, getEffectiveMembership } from "../../utils/membership";
-import { DEV_DONE_TAG, DEV_SETTLED_TAG, DEV_WORKING_TAG } from "../../leveragers/devSessions";
+import { DEV_DONE_TAG, DEV_SETTLED_TAG, DEV_WORKING_TAG, isDevSpace } from "../../leveragers/devSessions";
 
 /**
  * Tracks the position of the active room within a specific section.
@@ -551,6 +551,8 @@ export class RoomListViewModel
                 room,
                 client: this.props.client,
                 roomListStore: this.props.roomListStore,
+                // Leveragers: a session room shows its status only in a Dev Space
+                inDevSpace: isDevSpace(this.props.spaceStore.activeSpaceRoom),
             });
 
             this.roomItemViewModels.set(roomId, viewModel);
