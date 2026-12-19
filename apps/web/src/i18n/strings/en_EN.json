@@ -1656,6 +1656,17 @@
         "actual_size": "100%",
         "code": "Code",
         "column_n": "Column %(n)s",
+        "copied": "Copied",
+        "copy_all": "Copy all",
+        "copy_code": "Copy the code",
+        "copy_column": "Copy the column %(column)s",
+        "copy_rows": {
+            "one": "Copy %(count)s row",
+            "other": "Copy %(count)s rows"
+        },
+        "copy_shortcut": "Or Ctrl/Cmd + C",
+        "copy_table": "Copy the table",
+        "deselect": "Deselect",
         "empty": "This file is empty.",
         "exit_full_screen": "Exit full screen",
         "filter_rows": "Filter rows…",
@@ -1674,10 +1685,24 @@
             "one": "%(count)s key",
             "other": "%(count)s keys"
         },
+        "n_lines": {
+            "one": "%(count)s line",
+            "other": "%(count)s lines"
+        },
         "network_blocked": "This document loads content from the internet, blocked here for your security, so it may look incomplete. If you trust its source, download it and open it in your browser.",
         "not_text": "This file is not readable text. Download it to open it with the right app.",
         "open": "Open document",
         "open_anyway": "Open anyway",
+        "pick_all_rows": "Select all rows shown",
+        "pick_line": "Select line %(line)s",
+        "pick_line_hint": "Select the line (Shift + click or drag for several)",
+        "pick_row": "Select row %(row)s",
+        "picked_line": "Line %(line)s",
+        "picked_lines": "Lines %(from)s to %(to)s",
+        "picked_rows": {
+            "one": "%(count)s row selected",
+            "other": "%(count)s rows selected"
+        },
         "preview": "Preview",
         "raw": "Raw",
         "reopen_held": "This document did not finish showing the last time it was opened, and the app may have stopped responding. You can open it again, or download it.",

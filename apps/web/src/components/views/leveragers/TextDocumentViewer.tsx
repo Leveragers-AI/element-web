@@ -11,10 +11,21 @@ import { DocumentViewerView, type DocumentViewerStatus } from "@element-hq/web-s
 import { Button } from "@vector-im/compound-web";
 import InfoIcon from "@vector-im/compound-design-tokens/assets/web/icons/info";
 import DownloadIcon from "@vector-im/compound-design-tokens/assets/web/icons/download";
+import CopyIcon from "@vector-im/compound-design-tokens/assets/web/icons/copy";
+import CheckIcon from "@vector-im/compound-design-tokens/assets/web/icons/check";
 
 import { type DocumentMedia } from "../../../@types/document-viewer";
 import { _t } from "../../../languageHandler";
 import { FileDownloader } from "../../../utils/FileDownloader";
+import {
+    CodeLines,
+    CopyBar,
+    type CopyAll,
+    type CopySelection,
+    MAX_SELECTABLE_LINES,
+    useCopiedFlag,
+} from "./DocumentCopy";
+import { columnPayload, splitLines, tablePayload } from "../../../utils/leveragers/documentCopy";
 import {
     compareCells,
     csvTable,
@@ -66,6 +77,9 @@ export function TextDocumentViewer({ media }: { media: DocumentMedia }): JSX.Ele
     /** HTML preview: shrink a page wider than the panel to its width (the default), or show its real size. */
     const [fit, setFit] = useState(true);
     const [htmlFit, setHtmlFit] = useState<HtmlFit | null>(null);
+    /** Lines or rows picked by the reader, and what « Copy all » gives in a table (it follows the filter). */
+    const [selection, setSelection] = useState<CopySelection | null>(null);
+    const [tableAll, setTableAll] = useState<CopyAll | null>(null);
 
     useEffect(() => {
         setStatus("loading");
@@ -171,10 +185,16 @@ export function TextDocumentViewer({ media }: { media: DocumentMedia }): JSX.Ele
                             <p className="mx_LeveragersTextViewer_notice">
                                 {_t("leveragers_document_viewer|table_too_large")}
                             </p>
-                            <CodeView text={loaded.text} />
+                            <CodeView text={loaded.text} onSelection={setSelection} />
                         </div>
                     ) : table ? (
-                        <DataTable key={loaded.text.length} columns={table.columns} rows={table.rows} />
+                        <DataTable
+                            key={loaded.text.length}
+                            columns={table.columns}
+                            rows={table.rows}
+                            onSelection={setSelection}
+                            onCopyAll={setTableAll}
+                        />
                     ) : null;
                 break;
             case "preview":
@@ -208,7 +228,7 @@ export function TextDocumentViewer({ media }: { media: DocumentMedia }): JSX.Ele
                                 {_t("leveragers_document_viewer|invalid_json")}
                             </p>
                         )}
-                        <CodeView text={loaded.text} language={language} />
+                        <CodeView text={loaded.text} language={language} onSelection={setSelection} />
                     </div>
                 );
             }
@@ -237,13 +257,34 @@ export function TextDocumentViewer({ media }: { media: DocumentMedia }): JSX.Ele
                 onChange={(value) => setFit(value === "fit")}
             />
         ) : null;
-    const toolbar =
-        viewToggle || zoomToggle ? (
-            <>
+    // « Copy all » gives the file as it is, except in a table, where it gives the rows shown (`tableAll`).
+    const hasContent = !!loaded && !loaded.problem && loaded.text.trim() !== "" && !!current;
+    const copyAll: CopyAll | null = !hasContent
+        ? null
+        : current === "table" && table !== "too_large"
+          ? tableAll
+          : {
+                label:
+                    current === "preview"
+                        ? _t("leveragers_document_viewer|copy_code")
+                        : _t("leveragers_document_viewer|copy_all"),
+                copy: () => ({ text: loaded.text }),
+            };
+    // A document with a single view says what it holds where the view switch would be.
+    const lineCount =
+        hasContent && !viewToggle && current === "code"
+            ? _t("leveragers_document_viewer|n_lines", { count: splitLines(loaded.text).length })
+            : null;
+    const toolbar = hasContent ? (
+        <>
+            <div className="mx_LeveragersTextViewer_toolbarStart">
                 {viewToggle}
                 {zoomToggle}
-            </>
-        ) : undefined;
+                {lineCount && <span className="mx_LeveragersTextViewer_meta">{lineCount}</span>}
+            </div>
+            <CopyBar all={copyAll} selection={selection} />
+        </>
+    ) : undefined;
 
     return (
         <DocumentViewerView status={status} toolbar={toolbar} className="mx_LeveragersTextViewer">
@@ -296,8 +337,20 @@ export function ViewToggle({
     );
 }
 
-/** Text with syntax colours from highlight.js, loaded on first use like Element's code blocks. */
-function CodeView({ text, language }: { text: string; language?: string }): JSX.Element {
+/**
+ * Text with syntax colours from highlight.js, loaded on first use like Element's code blocks, and line numbers to
+ * pick lines from (up to `MAX_SELECTABLE_LINES`; a longer text is shown as one block).
+ */
+export function CodeView({
+    text,
+    language,
+    onSelection,
+}: {
+    text: string;
+    language?: string;
+    onSelection: (selection: CopySelection | null) => void;
+}): JSX.Element {
+    const selectable = useMemo(() => splitLines(text).length <= MAX_SELECTABLE_LINES, [text]);
     const [html, setHtml] = useState<string | null>(null);
 
     useEffect(() => {
@@ -316,6 +369,13 @@ function CodeView({ text, language }: { text: string; language?: string }): JSX.
         };
     }, [text, language]);
 
+    if (selectable) {
+        return (
+            <div className="mx_LeveragersTextViewer_code mx_LeveragersTextViewer_code--lines">
+                <CodeLines text={text} highlighted={html} onSelection={onSelection} />
+            </div>
+        );
+    }
     return (
         <pre className="mx_LeveragersTextViewer_code">
             {html === null ? <code>{text}</code> : <code className="hljs" dangerouslySetInnerHTML={{ __html: html }} />}
@@ -398,10 +458,26 @@ function JsonNode({ name, value, depth }: { name?: string; value: unknown; depth
     );
 }
 
-/** A table with a filter over every cell and sorting on a click on a column title. */
-function DataTable({ columns, rows }: { columns: string[]; rows: string[][] }): JSX.Element {
+/**
+ * A table with a filter over every cell and sorting on a click on a column title. Rows can be picked (a box in
+ * place of the row number, shown on hover) to copy only them; a column copies from the icon next to its title.
+ */
+function DataTable({
+    columns,
+    rows,
+    onSelection,
+    onCopyAll,
+}: {
+    columns: string[];
+    rows: string[][];
+    onSelection: (selection: CopySelection | null) => void;
+    onCopyAll: (all: CopyAll | null) => void;
+}): JSX.Element {
     const [filter, setFilter] = useState("");
     const [sort, setSort] = useState<{ column: number; ascending: boolean } | null>(null);
+    /** Picked rows, by their place in the file. */
+    const [picked, setPicked] = useState<ReadonlySet<number>>(() => new Set());
+    const [copiedColumn, copyColumn] = useCopiedFlag();
 
     // Stable identities for React: a column by its position and title, a row by its place in the file.
     const columnKeys = useMemo(
@@ -435,6 +511,74 @@ function DataTable({ columns, rows }: { columns: string[]; rows: string[][] }): 
             current?.column === column ? { column, ascending: !current.ascending } : { column, ascending: true },
         );
 
+    // Only rows still shown count: a row hidden by the filter is neither copied nor counted.
+    const pickedShown = useMemo(() => shown.filter((record) => picked.has(record.id)), [shown, picked]);
+    const allPicked = shown.length > 0 && pickedShown.length === shown.length;
+
+    useEffect(() => {
+        onCopyAll({
+            label:
+                shown.length === rows.length
+                    ? _t("leveragers_document_viewer|copy_table")
+                    : _t("leveragers_document_viewer|copy_rows", { count: shown.length }),
+            copy: () =>
+                tablePayload(
+                    columns,
+                    shown.map((record) => record.cells),
+                ),
+        });
+    }, [shown, rows.length, columns, onCopyAll]);
+
+    useEffect(() => {
+        if (pickedShown.length === 0) {
+            onSelection(null);
+            return;
+        }
+        onSelection({
+            label: _t("leveragers_document_viewer|picked_rows", { count: pickedShown.length }),
+            copy: () =>
+                tablePayload(
+                    columns,
+                    pickedShown.map((record) => record.cells),
+                ),
+            clear: () => setPicked(new Set()),
+        });
+    }, [pickedShown, columns, onSelection]);
+
+    useEffect(
+        () => () => {
+            onSelection(null);
+            onCopyAll(null);
+        },
+        [onSelection, onCopyAll],
+    );
+
+    const togglePicked = (id: number): void =>
+        setPicked((current) => {
+            const next = new Set(current);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            return next;
+        });
+    const toggleAll = (): void => setPicked(allPicked ? new Set() : new Set(shown.map((record) => record.id)));
+    // Shift + click on a box sets every row between the last box clicked and this one, like a mail inbox.
+    const lastClicked = useRef<number | null>(null);
+    const onPickClick = (id: number, position: number, extend: boolean): void => {
+        // Found again by its row, not its place: the filter or the sort may have moved it since.
+        const from = shown.findIndex((record) => record.id === lastClicked.current);
+        lastClicked.current = id;
+        if (!extend || from < 0) return togglePicked(id);
+        const value = !picked.has(id);
+        setPicked((current) => {
+            const next = new Set(current);
+            for (const record of shown.slice(Math.min(from, position), Math.max(from, position) + 1)) {
+                if (value) next.add(record.id);
+                else next.delete(record.id);
+            }
+            return next;
+        });
+    };
+
     const summary =
         shown.length === rows.length
             ? _t("leveragers_document_viewer|rows_summary", { rows: rows.length, columns: columns.length })
@@ -454,10 +598,18 @@ function DataTable({ columns, rows }: { columns: string[]; rows: string[][] }): 
                 <span className="mx_LeveragersTextViewer_tableCount">{summary}</span>
             </div>
             <div className="mx_LeveragersTextViewer_scroll">
-                <table className="mx_LeveragersTextViewer_table">
+                <table className="mx_LeveragersTextViewer_table" data-picking={pickedShown.length > 0 || undefined}>
                     <thead>
                         <tr>
-                            <th className="mx_LeveragersTextViewer_rowNumber" aria-hidden />
+                            <th className="mx_LeveragersTextViewer_rowNumber">
+                                <input
+                                    type="checkbox"
+                                    className="mx_LeveragersTextViewer_pick"
+                                    checked={allPicked}
+                                    onChange={toggleAll}
+                                    aria-label={_t("leveragers_document_viewer|pick_all_rows")}
+                                />
+                            </th>
                             {columnKeys.map(({ key, name, index }) => (
                                 <th
                                     key={key}
@@ -480,14 +632,48 @@ function DataTable({ columns, rows }: { columns: string[]; rows: string[][] }): 
                                             {sort?.column === index ? (sort.ascending ? "↑" : "↓") : "↕"}
                                         </span>
                                     </button>
+                                    <button
+                                        type="button"
+                                        className="mx_LeveragersTextViewer_copyColumn"
+                                        data-done={copiedColumn === key || undefined}
+                                        onClick={() =>
+                                            copyColumn(
+                                                key,
+                                                columnPayload(shown.map((record) => record.cells[index] ?? "")),
+                                            )
+                                        }
+                                        title={
+                                            copiedColumn === key
+                                                ? _t("leveragers_document_viewer|copied")
+                                                : _t("leveragers_document_viewer|copy_column", { column: name })
+                                        }
+                                        aria-label={_t("leveragers_document_viewer|copy_column", { column: name })}
+                                    >
+                                        {copiedColumn === key ? (
+                                            <CheckIcon width="16" height="16" aria-hidden />
+                                        ) : (
+                                            <CopyIcon width="16" height="16" aria-hidden />
+                                        )}
+                                    </button>
                                 </th>
                             ))}
                         </tr>
                     </thead>
                     <tbody>
                         {shown.slice(0, MAX_TABLE_ROWS).map((record, position) => (
-                            <tr key={record.id}>
-                                <td className="mx_LeveragersTextViewer_rowNumber">{position + 1}</td>
+                            <tr key={record.id} data-picked={picked.has(record.id) || undefined}>
+                                <td className="mx_LeveragersTextViewer_rowNumber">
+                                    <span className="mx_LeveragersTextViewer_rowIndex">{position + 1}</span>
+                                    <input
+                                        type="checkbox"
+                                        className="mx_LeveragersTextViewer_pick"
+                                        checked={picked.has(record.id)}
+                                        // The click carries Shift; the change itself is applied by onPickClick.
+                                        onChange={() => {}}
+                                        onClick={(event) => onPickClick(record.id, position, event.shiftKey)}
+                                        aria-label={_t("leveragers_document_viewer|pick_row", { row: position + 1 })}
+                                    />
+                                </td>
                                 {columnKeys.map(({ key, index }) => (
                                     <td
                                         key={key}
