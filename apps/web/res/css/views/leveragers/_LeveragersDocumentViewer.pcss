@@ -409,6 +409,7 @@ Please see LICENSE files in the repository root for full details.
         z-index: 1;
         padding: 0;
         background: var(--cpd-color-bg-subtle-secondary);
+        white-space: nowrap;
 
         button {
             display: flex;
@@ -432,6 +433,12 @@ Please see LICENSE files in the repository root for full details.
                 outline-offset: -2px;
             }
         }
+
+        > button:first-child {
+            display: inline-flex;
+            width: auto;
+            vertical-align: middle;
+        }
     }
 
     tbody tr:hover td {
@@ -449,8 +456,89 @@ Please see LICENSE files in the repository root for full details.
 
     .mx_LeveragersTextViewer_rowNumber {
         width: 1%;
+        min-width: 3rem;
         color: var(--cpd-color-text-secondary);
         font-variant-numeric: tabular-nums;
+    }
+
+    /* The box takes the place of the row number on hover, and stays once a row is picked. */
+    /* The header cell is already positioned (sticky): only body cells need it, for their box. */
+    td.mx_LeveragersTextViewer_rowNumber {
+        position: relative;
+    }
+
+    .mx_LeveragersTextViewer_pick {
+        position: absolute;
+        inset-inline-start: var(--cpd-space-3-5x, 14px);
+        top: 50%;
+        width: 16px;
+        height: 16px;
+        margin: 0;
+        transform: translateY(-50%);
+        accent-color: var(--cpd-color-text-primary);
+        cursor: pointer;
+        opacity: 0;
+    }
+
+    tbody tr:hover .mx_LeveragersTextViewer_pick,
+    thead tr:hover .mx_LeveragersTextViewer_pick,
+    &[data-picking] .mx_LeveragersTextViewer_pick,
+    .mx_LeveragersTextViewer_pick:focus-visible {
+        opacity: 1;
+    }
+
+    tbody tr:hover .mx_LeveragersTextViewer_rowIndex,
+    &[data-picking] .mx_LeveragersTextViewer_rowIndex,
+    .mx_LeveragersTextViewer_rowNumber:has(.mx_LeveragersTextViewer_pick:focus-visible)
+        .mx_LeveragersTextViewer_rowIndex {
+        visibility: hidden;
+    }
+
+    tbody tr[data-picked] td,
+    tbody tr[data-picked]:hover td {
+        background: color-mix(in srgb, var(--cpd-color-text-primary) 6%, transparent);
+    }
+
+    tbody tr[data-picked] .mx_LeveragersTextViewer_rowNumber {
+        box-shadow: inset 2px 0 0 var(--cpd-color-text-primary);
+    }
+
+    .mx_LeveragersTextViewer_copyColumn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        margin-inline-end: var(--cpd-space-1x);
+        padding: 0;
+        border-radius: var(--cpd-space-1-5x);
+        vertical-align: middle;
+        color: var(--cpd-color-icon-secondary);
+        visibility: hidden;
+
+        &:hover {
+            background: var(--cpd-color-bg-canvas-default);
+            color: var(--cpd-color-icon-primary);
+        }
+
+        &[data-done] {
+            color: var(--cpd-color-text-success-primary);
+        }
+    }
+
+    th:hover .mx_LeveragersTextViewer_copyColumn,
+    .mx_LeveragersTextViewer_copyColumn:focus-visible,
+    .mx_LeveragersTextViewer_copyColumn[data-done] {
+        visibility: visible;
+    }
+
+    .mx_LeveragersTextViewer_sortMark {
+        visibility: hidden;
+    }
+
+    th:hover .mx_LeveragersTextViewer_sortMark,
+    th[aria-sort] .mx_LeveragersTextViewer_sortMark {
+        visibility: visible;
     }
 }
 
@@ -718,102 +806,6 @@ Please see LICENSE files in the repository root for full details.
     &:focus-visible {
         outline: 2px solid var(--cpd-color-border-focused);
         outline-offset: -2px;
-    }
-}
-
-/* Table: the box takes the place of the row number on hover, and stays once a row is picked. */
-.mx_LeveragersTextViewer_table {
-    /* The header cell is already positioned (sticky): only body cells need it, for their box. */
-    td.mx_LeveragersTextViewer_rowNumber {
-        position: relative;
-    }
-
-    .mx_LeveragersTextViewer_rowNumber {
-        min-width: 3rem;
-    }
-
-    .mx_LeveragersTextViewer_pick {
-        position: absolute;
-        inset-inline-start: var(--cpd-space-3-5x, 14px);
-        top: 50%;
-        width: 16px;
-        height: 16px;
-        margin: 0;
-        transform: translateY(-50%);
-        accent-color: var(--cpd-color-text-primary);
-        cursor: pointer;
-        opacity: 0;
-    }
-
-    tbody tr:hover .mx_LeveragersTextViewer_pick,
-    thead tr:hover .mx_LeveragersTextViewer_pick,
-    &[data-picking] .mx_LeveragersTextViewer_pick,
-    .mx_LeveragersTextViewer_pick:focus-visible {
-        opacity: 1;
-    }
-
-    tbody tr:hover .mx_LeveragersTextViewer_rowIndex,
-    &[data-picking] .mx_LeveragersTextViewer_rowIndex,
-    .mx_LeveragersTextViewer_rowNumber:has(.mx_LeveragersTextViewer_pick:focus-visible)
-        .mx_LeveragersTextViewer_rowIndex {
-        visibility: hidden;
-    }
-
-    tbody tr[data-picked] td,
-    tbody tr[data-picked]:hover td {
-        background: color-mix(in srgb, var(--cpd-color-text-primary) 6%, transparent);
-    }
-
-    tbody tr[data-picked] .mx_LeveragersTextViewer_rowNumber {
-        box-shadow: inset 2px 0 0 var(--cpd-color-text-primary);
-    }
-
-    th {
-        white-space: nowrap;
-
-        > button:first-child {
-            display: inline-flex;
-            width: auto;
-            vertical-align: middle;
-        }
-    }
-
-    .mx_LeveragersTextViewer_copyColumn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 28px;
-        height: 28px;
-        margin-inline-end: var(--cpd-space-1x);
-        padding: 0;
-        border-radius: var(--cpd-space-1-5x);
-        vertical-align: middle;
-        color: var(--cpd-color-icon-secondary);
-        visibility: hidden;
-
-        &:hover {
-            background: var(--cpd-color-bg-canvas-default);
-            color: var(--cpd-color-icon-primary);
-        }
-
-        &[data-done] {
-            color: var(--cpd-color-text-success-primary);
-        }
-    }
-
-    th:hover .mx_LeveragersTextViewer_copyColumn,
-    .mx_LeveragersTextViewer_copyColumn:focus-visible,
-    .mx_LeveragersTextViewer_copyColumn[data-done] {
-        visibility: visible;
-    }
-
-    .mx_LeveragersTextViewer_sortMark {
-        visibility: hidden;
-    }
-
-    th:hover .mx_LeveragersTextViewer_sortMark,
-    th[aria-sort] .mx_LeveragersTextViewer_sortMark {
-        visibility: visible;
     }
 }
 

@@ -21,7 +21,9 @@ describe("<SasWaiting />", () => {
     it("shows a spinner while waiting", () => {
         vi.useFakeTimers();
         const { container, queryByRole } = render(<SasWaiting onGiveUp={vi.fn()} />);
-        act(() => vi.advanceTimersByTime(SAS_WAIT_TIMEOUT_MS - 1));
+        act(() => {
+            vi.advanceTimersByTime(SAS_WAIT_TIMEOUT_MS - 1);
+        });
         expect(container.getElementsByClassName("mx_Spinner")).toHaveLength(1);
         expect(queryByRole("button")).toBeNull();
     });
@@ -30,7 +32,9 @@ describe("<SasWaiting />", () => {
         vi.useFakeTimers();
         const onGiveUp = vi.fn();
         const { container, getByRole, getByText } = render(<SasWaiting onGiveUp={onGiveUp} />);
-        act(() => vi.advanceTimersByTime(SAS_WAIT_TIMEOUT_MS));
+        act(() => {
+            vi.advanceTimersByTime(SAS_WAIT_TIMEOUT_MS);
+        });
         expect(container.getElementsByClassName("mx_Spinner")).toHaveLength(0);
         expect(getByText("The verification didn't go through")).toBeTruthy();
         fireEvent.click(getByRole("button", { name: "Close" }));

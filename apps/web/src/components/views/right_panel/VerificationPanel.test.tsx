@@ -109,7 +109,9 @@ describe("<VerificationPanel />", () => {
                 const onClose = vi.fn();
                 mockRequest.cancel.mockResolvedValue(undefined);
                 const { getByRole } = renderComponent({ request: mockRequest, phase: Phase.Started, onClose });
-                act(() => vi.advanceTimersByTime(15000));
+                act(() => {
+                    vi.advanceTimersByTime(15000);
+                });
                 act(() => getByRole("button", { name: "Close" }).click());
                 expect(mockRequest.cancel).toHaveBeenCalled();
                 expect(onClose).toHaveBeenCalled();

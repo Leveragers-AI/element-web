@@ -272,6 +272,7 @@ export function CodeLines({
             {lines.map((line, index) => (
                 <CodeLine
                     // Lines have no identity of their own: their position is it.
+                    // oxlint-disable-next-line react/no-array-index-key
                     key={index}
                     index={index}
                     text={line}
