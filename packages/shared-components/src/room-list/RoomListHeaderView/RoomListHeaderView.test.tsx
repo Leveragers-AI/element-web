@@ -61,4 +61,22 @@ describe("RoomListHeaderView", () => {
         collapseButton.click();
         expect(CollapseSections.args?.collapseOrExpandSections).toHaveBeenCalled();
     });
+
+    it("renders no New session button outside a Dev Space", () => {
+        const { queryByRole } = render(<Default />);
+        expect(queryByRole("button", { name: "New session" })).not.toBeInTheDocument();
+    });
+
+    it("renders the New session button in a Dev Space and binds it", () => {
+        const { getByRole } = render(<Default canCreateDevSession={true} />);
+        const button = getByRole("button", { name: "New session" });
+        expect(button).toBeEnabled();
+        button.click();
+        expect(Default.args?.createDevSession).toHaveBeenCalled();
+    });
+
+    it("disables the New session button while a session opens", () => {
+        const { getByRole } = render(<Default canCreateDevSession={true} isCreatingDevSession={true} />);
+        expect(getByRole("button", { name: "New session" })).toBeDisabled();
+    });
 });

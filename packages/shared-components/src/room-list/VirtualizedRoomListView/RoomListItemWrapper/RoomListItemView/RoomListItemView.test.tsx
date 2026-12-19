@@ -125,6 +125,26 @@ describe("<RoomListItemView />", () => {
         expect(screen.queryByTestId("notification-decoration")).toBeNull();
     });
 
+    it("shows a still dot on a working session and a check on a done one", () => {
+        const { rerender } = render(<Default devSessionStatus="working" />);
+        expect(screen.getByTestId("dev-session-working")).toBeInTheDocument();
+        expect(screen.queryByTestId("dev-session-done")).toBeNull();
+
+        rerender(<Default devSessionStatus="done" />);
+        expect(screen.getByTestId("dev-session-done")).toBeInTheDocument();
+        expect(screen.queryByTestId("dev-session-working")).toBeNull();
+    });
+
+    it("shows no session mark on a settled session, nor on another room", () => {
+        const { rerender } = render(<Default devSessionStatus="settled" />);
+        expect(screen.queryByTestId("dev-session-working")).toBeNull();
+        expect(screen.queryByTestId("dev-session-done")).toBeNull();
+
+        rerender(<Default />);
+        expect(screen.queryByTestId("dev-session-working")).toBeNull();
+        expect(screen.queryByTestId("dev-session-done")).toBeNull();
+    });
+
     const trigger = (name: string): HTMLElement | null => screen.queryByRole("button", { name });
 
     it("should show hover menu when showMoreOptionsMenu is true", async () => {

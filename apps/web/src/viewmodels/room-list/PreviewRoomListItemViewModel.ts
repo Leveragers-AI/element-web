@@ -109,4 +109,5 @@ export class PreviewRoomListItemViewModel
     public onCreateSection = (): void => {};
     public onToggleSection = (): void => {};
     public onRemoveFromSection = (): void => {};
+    public onToggleDevSessionSettled = (): void => {};
 }

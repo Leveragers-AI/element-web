@@ -8,8 +8,8 @@
 // @vitest-environment happy-dom
 
 import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
-import { JoinRule, type MatrixClient, type Room, RoomEvent, RoomType } from "matrix-js-sdk/src/matrix";
-import { createTestClient, mkSpace, TestSDKContext } from "test-utils";
+import { EventType, JoinRule, type MatrixClient, type Room, RoomEvent, RoomType } from "matrix-js-sdk/src/matrix";
+import { createTestClient, mkEvent, mkRoom, mkSpace, mockStateEventImplementation, TestSDKContext } from "test-utils";
 
 import { RoomListHeaderViewModel } from "./RoomListHeaderViewModel";
 import { MetaSpace, UPDATE_HOME_BEHAVIOUR, UPDATE_SELECTED_SPACE } from "../../stores/spaces";
@@ -29,6 +29,9 @@ import { shouldShowComponent } from "../../customisations/helpers/UIComponents";
 import { UIComponent } from "../../settings/UIFeature";
 import PosthogTrackers from "../../PosthogTrackers";
 import { ReleaseAnnouncementStore } from "../../stores/ReleaseAnnouncementStore";
+import Modal from "../../Modal";
+import ErrorDialog from "../../components/views/dialogs/ErrorDialog";
+import { DEV_LAUNCHER_STATE_EVENT, DEV_SPACE_STATE_EVENT, openDevSession } from "../../leveragers/devSessions";
 
 vi.mock("../../PosthogTrackers", () => ({
     default: {
@@ -53,6 +56,11 @@ vi.mock("../../customisations/helpers/UIComponents", () => ({
 vi.mock("./utils", () => ({
     createRoom: vi.fn(),
     hasCreateRoomRights: vi.fn(),
+}));
+
+vi.mock("../../leveragers/devSessions", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("../../leveragers/devSessions")>()),
+    openDevSession: vi.fn(),
 }));
 
 describe("RoomListHeaderViewModel", () => {
@@ -264,6 +272,130 @@ describe("RoomListHeaderViewModel", () => {
                 roomListStore: sdkContext.roomListStore,
             });
             expect(vm.getSnapshot().displaySectionReleaseAnnouncement).toBe(true);
+        });
+    });
+
+    describe("Dev Space (Leveragers)", () => {
+        const DEV_SPACE_ID = "!dev:server";
+        const LAUNCHER_ID = "!launcher:server";
+        let devSpace: Room;
+        let launcher: Room;
+
+        /** Gives the room the given state events, by type and state key. */
+        const setState = (room: Room, events: Array<{ type: string; stateKey: string; content: object }>): void => {
+            vi.mocked(room.currentState.getStateEvents).mockImplementation(
+                mockStateEventImplementation(
+                    events.map(({ type, stateKey, content }) =>
+                        mkEvent({ event: true, type, skey: stateKey, content, user: "@dev:server", room: room.roomId }),
+                    ),
+                ),
+            );
+        };
+
+        const createViewModel = (): RoomListHeaderViewModel =>
+            new RoomListHeaderViewModel({
+                matrixClient,
+                spaceStore: sdkContext.spaceStore,
+                roomListStore: sdkContext.roomListStore,
+            });
+
+        beforeEach(() => {
+            vi.mocked(openDevSession).mockReset();
+            devSpace = mkSpace(matrixClient, DEV_SPACE_ID);
+            setState(devSpace, [
+                { type: DEV_SPACE_STATE_EVENT, stateKey: "", content: {} },
+                { type: EventType.SpaceChild, stateKey: LAUNCHER_ID, content: { via: ["server"] } },
+            ]);
+            launcher = mkRoom(matrixClient, LAUNCHER_ID);
+            setState(launcher, [{ type: DEV_LAUNCHER_STATE_EVENT, stateKey: "", content: {} }]);
+            vi.mocked(matrixClient.getRooms).mockReturnValue([launcher]);
+            vi.spyOn(sdkContext.spaceStore, "activeSpace", "get").mockReturnValue(DEV_SPACE_ID);
+            vi.spyOn(sdkContext.spaceStore, "activeSpaceRoom", "get").mockReturnValue(devSpace);
+        });
+
+        it("shows the New session button in a Dev Space with a launcher", () => {
+            vm = createViewModel();
+            expect(vm.getSnapshot().canCreateDevSession).toBe(true);
+        });
+
+        it("shows no button in a Dev Space without a launcher", () => {
+            vi.mocked(matrixClient.getRooms).mockReturnValue([]);
+            vm = createViewModel();
+            expect(vm.getSnapshot().canCreateDevSession).toBe(false);
+        });
+
+        it("shows no button in an ordinary space, nor in Home", () => {
+            vi.spyOn(sdkContext.spaceStore, "activeSpace", "get").mockReturnValue(mockSpace.roomId);
+            vi.spyOn(sdkContext.spaceStore, "activeSpaceRoom", "get").mockReturnValue(mockSpace);
+            vm = createViewModel();
+            expect(vm.getSnapshot().canCreateDevSession).toBe(false);
+
+            vi.spyOn(sdkContext.spaceStore, "activeSpace", "get").mockReturnValue(MetaSpace.Home);
+            vi.spyOn(sdkContext.spaceStore, "activeSpaceRoom", "get").mockReturnValue(null);
+            sdkContext.spaceStore.emit(UPDATE_SELECTED_SPACE);
+            expect(vm.getSnapshot().canCreateDevSession).toBe(false);
+        });
+
+        it("shows the button once the Dev Space is selected", () => {
+            vi.spyOn(sdkContext.spaceStore, "activeSpace", "get").mockReturnValue(MetaSpace.Home);
+            vi.spyOn(sdkContext.spaceStore, "activeSpaceRoom", "get").mockReturnValue(null);
+            vm = createViewModel();
+
+            vi.spyOn(sdkContext.spaceStore, "activeSpace", "get").mockReturnValue(DEV_SPACE_ID);
+            vi.spyOn(sdkContext.spaceStore, "activeSpaceRoom", "get").mockReturnValue(devSpace);
+            sdkContext.spaceStore.emit(UPDATE_SELECTED_SPACE);
+
+            expect(vm.getSnapshot().canCreateDevSession).toBe(true);
+        });
+
+        it("opens a session through the launcher, then shows the room Pool created", async () => {
+            let answer: (roomId: string) => void = () => {};
+            vi.mocked(openDevSession).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+            const dispatchSpy = vi.spyOn(defaultDispatcher, "dispatch");
+            vm = createViewModel();
+
+            const creating = vm.createDevSession();
+            expect(openDevSession).toHaveBeenCalledWith(matrixClient, LAUNCHER_ID);
+            expect(vm.getSnapshot().isCreatingDevSession).toBe(true);
+
+            answer("!session:server");
+            await creating;
+
+            expect(dispatchSpy).toHaveBeenCalledWith({
+                action: Action.ViewRoom,
+                room_id: "!session:server",
+                metricsTrigger: "RoomList",
+            });
+            expect(vm.getSnapshot().isCreatingDevSession).toBe(false);
+        });
+
+        it("ignores a second click while a session is opening", async () => {
+            let answer: (roomId: string) => void = () => {};
+            vi.mocked(openDevSession).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+            vm = createViewModel();
+
+            const creating = vm.createDevSession();
+            await vm.createDevSession();
+            answer("!session:server");
+            await creating;
+
+            expect(openDevSession).toHaveBeenCalledTimes(1);
+        });
+
+        it("shows the reason in an error dialog when the session cannot be opened", async () => {
+            vi.mocked(openDevSession).mockRejectedValue(new Error("No answer after 30 seconds."));
+            const dialogSpy = vi.spyOn(Modal, "createDialog").mockReturnValue({ close: vi.fn() } as any);
+            const dispatchSpy = vi.spyOn(defaultDispatcher, "dispatch");
+            vm = createViewModel();
+
+            await vm.createDevSession();
+
+            expect(dialogSpy).toHaveBeenCalledWith(ErrorDialog, {
+                title: "Couldn't open a new session",
+                description: "No answer after 30 seconds.",
+            });
+            expect(dispatchSpy).not.toHaveBeenCalledWith(expect.objectContaining({ action: Action.ViewRoom }));
+            expect(vm.getSnapshot().isCreatingDevSession).toBe(false);
         });
     });
 

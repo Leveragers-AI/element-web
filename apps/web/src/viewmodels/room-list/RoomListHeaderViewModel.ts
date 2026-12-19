@@ -35,6 +35,10 @@ import { createRoom, hasCreateRoomRights } from "./utils";
 import { shouldShowComponent } from "../../customisations/helpers/UIComponents";
 import { UIComponent } from "../../settings/UIFeature";
 import { ReleaseAnnouncementStore } from "../../stores/ReleaseAnnouncementStore";
+import Modal from "../../Modal";
+import ErrorDialog from "../../components/views/dialogs/ErrorDialog";
+import { _t } from "../../languageHandler";
+import { findDevLauncher, isDevSpace, openDevSession } from "../../leveragers/devSessions";
 
 export interface Props {
     /**
@@ -269,6 +273,32 @@ export class RoomListHeaderViewModel
             ReleaseAnnouncementStore.instance.getReleaseAnnouncement() === "room_list_section";
         this.snapshot.merge({ displaySectionReleaseAnnouncement });
     };
+
+    /**
+     * Leveragers: opens a new session of the active Dev Space through its launcher room, then shows the room Pool
+     * created. On failure the reason is shown in a dialog and the list stays as it was.
+     */
+    public createDevSession = async (): Promise<void> => {
+        const launcher = this.activeSpace && findDevLauncher(this.props.matrixClient, this.activeSpace);
+        if (!launcher || this.snapshot.current.isCreatingDevSession) return;
+
+        this.snapshot.merge({ isCreatingDevSession: true });
+        try {
+            const roomId = await openDevSession(this.props.matrixClient, launcher.roomId);
+            defaultDispatcher.dispatch<ViewRoomPayload>({
+                action: Action.ViewRoom,
+                room_id: roomId,
+                metricsTrigger: "RoomList",
+            });
+        } catch (error) {
+            Modal.createDialog(ErrorDialog, {
+                title: _t("leveragers_dev_sessions|open_failed"),
+                description: error instanceof Error ? error.message : String(error),
+            });
+        } finally {
+            this.snapshot.merge({ isCreatingDevSession: false });
+        }
+    };
 }
 
 /**
@@ -344,6 +374,10 @@ function computeHeaderSpaceState(
         activeSpace?.getJoinRule() === JoinRule.Public || activeSpace?.canInvite(matrixClient.getSafeUserId()),
     );
     const canAccessSpaceSettings = Boolean(activeSpace && shouldShowSpaceSettings(activeSpace));
+    // Leveragers: a Dev Space with a launcher room gets the "New session" button
+    const canCreateDevSession = Boolean(
+        activeSpace && isDevSpace(activeSpace) && findDevLauncher(matrixClient, activeSpace),
+    );
 
     return {
         title,
@@ -357,5 +391,6 @@ function computeHeaderSpaceState(
         areSectionsEnabled,
         // Leveragers: no "+" outside a space, nothing can be created there.
         hideComposeMenu: !activeSpace,
+        canCreateDevSession,
     };
 }

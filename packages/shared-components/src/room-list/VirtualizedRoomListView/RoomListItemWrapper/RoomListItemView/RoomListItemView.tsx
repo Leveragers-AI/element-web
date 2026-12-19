@@ -106,6 +106,12 @@ export interface RoomListItemViewSnapshot {
      * that assign a section (Favourited, Low priority and "Move to").
      */
     canChangeSection: boolean;
+    /**
+     * Leveragers: the status of a coding session of a Dev Space (plan 55 of Pool), undefined for any other room.
+     * The row shows a still dot while working and a check when done; the options menu offers to settle or
+     * un-settle the session.
+     */
+    devSessionStatus?: "working" | "done" | "settled";
 }
 
 /**
@@ -137,6 +143,8 @@ export interface RoomListItemViewActions {
     onToggleSection: (tag: string) => void;
     /** Called when removing the room from a section */
     onRemoveFromSection: () => void;
+    /** Leveragers: called to settle a Dev Space session, or to un-settle it when it is settled */
+    onToggleDevSessionSettled: () => void;
 }
 
 /**

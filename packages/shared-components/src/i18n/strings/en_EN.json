@@ -257,8 +257,11 @@
             "mark_read": "Mark as read",
             "mark_unread": "Mark as unread",
             "move_to_section": "Move to",
-            "remove_from_section": "Remove from section"
+            "remove_from_section": "Remove from section",
+            "settle": "Settle",
+            "unsettle": "Un-settle"
         },
+        "new_dev_session": "New session",
         "notification_options": "Notification options",
         "open_space_menu": "Open space menu",
         "primary_filters": "Room list filters",

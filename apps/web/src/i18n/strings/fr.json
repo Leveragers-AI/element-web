@@ -1650,6 +1650,10 @@
         "space_rejoin_warning": "Cet espace est privé et l'accès est impossible sans invitation.",
         "space_rejoin_warning_restricted": "Cet espace est réservé et vous ne pourrez y accéder uniquement si vous êtes dans un espace autorisé ou si vous y êtes invité."
     },
+    "leveragers_dev_sessions": {
+        "no_answer": "Pas de réponse au bout de %(seconds)s secondes.",
+        "open_failed": "Impossible d'ouvrir une nouvelle session"
+    },
     "leveragers_document_viewer": {
         "actual_size": "100 %",
         "code": "Code",

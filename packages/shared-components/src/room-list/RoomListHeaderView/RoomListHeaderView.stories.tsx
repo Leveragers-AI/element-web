@@ -33,6 +33,7 @@ const RoomListHeaderViewWrapperImpl = ({
     createSection,
     collapseOrExpandSections,
     closeSectionReleaseAnnouncement,
+    createDevSession,
     ...rest
 }: RoomListHeaderProps): JSX.Element => {
     const vm = useMockedViewModel(rest, {
@@ -48,6 +49,7 @@ const RoomListHeaderViewWrapperImpl = ({
         createSection,
         collapseOrExpandSections,
         closeSectionReleaseAnnouncement,
+        createDevSession,
     });
     return <RoomListHeaderView vm={vm} />;
 };
@@ -71,6 +73,7 @@ const meta = {
         createSection: fn(),
         collapseOrExpandSections: fn(),
         closeSectionReleaseAnnouncement: fn(),
+        createDevSession: fn(),
     },
     parameters: {
         design: {

@@ -19,6 +19,8 @@ import {
     ArrowRightIcon,
     CheckIcon,
     MinusIcon,
+    CollapseIcon,
+    ExpandIcon,
 } from "@vector-im/compound-design-tokens/assets/web/icons";
 
 import { _t } from "../../../../core/i18n/i18n";
@@ -182,6 +184,20 @@ export function MoreOptionContent({ vm }: MoreOptionContentProps): JSX.Element {
                         />
                     )}
                 </>
+            )}
+            {/* Leveragers: a Dev Space session is settled, or brought back, by a command Pool reads in the room */}
+            {snapshot.devSessionStatus && (
+                <MenuItem
+                    Icon={snapshot.devSessionStatus === "settled" ? ExpandIcon : CollapseIcon}
+                    label={
+                        snapshot.devSessionStatus === "settled"
+                            ? _t("room_list|more_options|unsettle")
+                            : _t("room_list|more_options|settle")
+                    }
+                    onSelect={vm.onToggleDevSessionSettled}
+                    onClick={(evt) => evt.stopPropagation()}
+                    hideChevron={true}
+                />
             )}
             <Separator />
             <MenuItem

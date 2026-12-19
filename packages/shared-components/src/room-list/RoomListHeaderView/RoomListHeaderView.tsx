@@ -6,8 +6,9 @@
  */
 
 import React, { type JSX } from "react";
-import { IconButton, H1 } from "@vector-im/compound-web";
-import { CollapseAllIcon, ExpandAllIcon, ChatIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
+import { Button, IconButton, H1 } from "@vector-im/compound-web";
+import { CollapseAllIcon, ExpandAllIcon, ChatIcon, PlusIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
+import classNames from "classnames";
 
 import { type ViewModel, useViewModel } from "../../core/viewmodel";
 import { Flex } from "../../core/utils/Flex";
@@ -81,6 +82,15 @@ export interface RoomListHeaderViewSnapshot {
      *  Whether to display the section release announcement
      */
     displaySectionReleaseAnnouncement: boolean;
+    /**
+     * Leveragers: whether to show the "New session" button, in a Dev Space that has a launcher room (plan 55 of
+     * Pool).
+     */
+    canCreateDevSession?: boolean;
+    /**
+     * Leveragers: whether a new session is being opened; the "New session" button is disabled meanwhile.
+     */
+    isCreatingDevSession?: boolean;
 }
 
 export interface RoomListHeaderViewActions {
@@ -132,6 +142,10 @@ export interface RoomListHeaderViewActions {
      * Close the section release announcement
      */
     closeSectionReleaseAnnouncement: () => void;
+    /**
+     * Leveragers: open a new session in the active Dev Space, then show it
+     */
+    createDevSession: () => void;
 }
 
 /**
@@ -166,6 +180,8 @@ export function RoomListHeaderView({ vm }: Readonly<RoomListHeaderViewProps>): J
         canCreateRoom,
         canCreateVideoRoom,
         hideComposeMenu,
+        canCreateDevSession,
+        isCreatingDevSession,
     } = useViewModel(vm);
     // Without any other option, the compose menu is replaced by a single start chat button
     const canOnlyStartChat = !areSectionsEnabled && !canCreateRoom && !canCreateVideoRoom && canStartChat;
@@ -174,7 +190,7 @@ export function RoomListHeaderView({ vm }: Readonly<RoomListHeaderViewProps>): J
     return (
         <Flex
             as="header"
-            className={styles.header}
+            className={classNames(styles.header, { [styles.withDevSession]: canCreateDevSession })}
             aria-label={_t("room|context_menu|title")}
             align="end"
             data-testid="room-list-header"
@@ -222,6 +238,19 @@ export function RoomListHeaderView({ vm }: Readonly<RoomListHeaderViewProps>): J
                         ))}
                 </Flex>
             </Flex>
+            {/* Leveragers: in a Dev Space, opens a new session under the title */}
+            {canCreateDevSession && (
+                <Button
+                    className={styles.devSessionButton}
+                    kind="secondary"
+                    size="md"
+                    Icon={PlusIcon}
+                    disabled={isCreatingDevSession}
+                    onClick={() => vm.createDevSession()}
+                >
+                    {_t("room_list|new_dev_session")}
+                </Button>
+            )}
         </Flex>
     );
 }

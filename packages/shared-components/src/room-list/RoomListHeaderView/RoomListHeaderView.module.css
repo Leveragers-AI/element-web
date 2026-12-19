@@ -28,3 +28,17 @@
         user-select: none; /* currently supported by Chrome, Edge, Opera and Firefox */
     }
 }
+
+/*
+ * Leveragers: in a Dev Space, the "New session" button sits under the title row. The title row keeps the place it
+ * has in the 60px header: the space left above it by its 28px buttons and bottom padding.
+ */
+.header.withDevSession {
+    flex-direction: column;
+    align-items: stretch;
+    padding-top: calc(60px - 28px - var(--cpd-space-3x));
+}
+
+.devSessionButton {
+    margin-bottom: var(--cpd-space-3x);
+}

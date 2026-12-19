@@ -13,11 +13,11 @@ import {
     type Section,
     type UserStatus,
 } from "@element-hq/web-shared-components";
-import { ClientEvent, KnownMembership, RoomEvent } from "matrix-js-sdk/src/matrix";
+import { ClientEvent, KnownMembership, RoomEvent, RoomStateEvent } from "matrix-js-sdk/src/matrix";
 import { CallType } from "matrix-js-sdk/src/webrtc/call";
 import { logger } from "matrix-js-sdk/src/logger";
 
-import type { Room, MatrixClient, RoomMember, ClientEventHandlerMap } from "matrix-js-sdk/src/matrix";
+import type { Room, MatrixClient, MatrixEvent, RoomMember, ClientEventHandlerMap } from "matrix-js-sdk/src/matrix";
 import type { RoomNotificationState } from "../../stores/notifications/RoomNotificationState";
 import { RoomNotificationStateStore } from "../../stores/notifications/RoomNotificationStateStore";
 import { NotificationStateEvents } from "../../stores/notifications/NotificationState";
@@ -46,6 +46,7 @@ import type RoomListStoreV3 from "../../stores/room-list-v3/RoomListStoreV3";
 import { getCustomSectionData, isDefaultSectionTag } from "../../stores/room-list-v3/section";
 import { _t } from "../../languageHandler";
 import { fetchUserStatus } from "../../utils/userStatus";
+import { DEV_SESSION_STATE_EVENT, devSessionStatus, sendDevSessionCommand } from "../../leveragers/devSessions";
 
 /**
  * View section type without `isSelected` field
@@ -145,6 +146,9 @@ export class RoomListItemViewModel
         // Subscribe to room-specific events
         this.disposables.trackListener(props.room, RoomEvent.Name, this.onRoomChanged);
         this.disposables.trackListener(props.room, RoomEvent.Tags, this.onRoomChanged);
+        // Leveragers: the mark of a Dev Space session follows the status Pool writes in the room state
+        props.room.on(RoomStateEvent.Events, this.onRoomStateEvent);
+        this.disposables.track(() => props.room.off(RoomStateEvent.Events, this.onRoomStateEvent));
 
         // Rebuild the available sections when their order changes or when one is created/renamed/removed
         const orderSectionsRef = SettingsStore.watchSetting("RoomList.OrderedCustomSections", null, () =>
@@ -252,6 +256,10 @@ export class RoomListItemViewModel
 
     private onRoomChanged = (): void => {
         this.updateItem();
+    };
+
+    private onRoomStateEvent = (event: MatrixEvent): void => {
+        if (event.getType() === DEV_SESSION_STATE_EVENT) this.updateItem();
     };
 
     /**
@@ -431,6 +439,7 @@ export class RoomListItemViewModel
             sections,
             areSectionsEnabled,
             canChangeSection,
+            devSessionStatus: devSessionStatus(room),
         };
     }
 
@@ -527,6 +536,15 @@ export class RoomListItemViewModel
         if (sectionTag) {
             tagRoom(this.props.room, sectionTag, true);
         }
+    };
+
+    /**
+     * Leveragers: settles a Dev Space session, or un-settles it when it is settled, by sending the command to
+     * Pool in the room. Pool then writes the new status, which moves the room to its section.
+     */
+    public onToggleDevSessionSettled = async (): Promise<void> => {
+        const command = devSessionStatus(this.props.room) === "settled" ? "unsettle" : "settle";
+        await sendDevSessionCommand(this.props.client, this.props.room.roomId, command);
     };
 
     private onCustomSectionsChange = (): void => {

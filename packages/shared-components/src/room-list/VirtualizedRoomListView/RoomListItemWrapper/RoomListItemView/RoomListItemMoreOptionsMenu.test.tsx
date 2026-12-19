@@ -312,4 +312,43 @@ describe("<RoomListItemMoreOptionsMenu />", () => {
         // The remaining entries are unaffected
         expect(screen.getByRole("menuitem", { name: "Leave room" })).toBeInTheDocument();
     });
+
+    it.each(["working", "done"] as const)(
+        "should show Settle for a %s session and call onToggleDevSessionSettled",
+        async (devSessionStatus) => {
+            const user = userEvent.setup();
+            const TestComponent = (): JSX.Element => {
+                const vm = useMockedViewModel({ ...defaultSnapshot, devSessionStatus }, mockCallbacks);
+                return <MoreOptionContent vm={vm} />;
+            };
+            render(<TestComponent />);
+
+            expect(screen.queryByRole("menuitem", { name: "Un-settle" })).not.toBeInTheDocument();
+            await user.click(screen.getByRole("menuitem", { name: "Settle" }));
+            expect(mockCallbacks.onToggleDevSessionSettled).toHaveBeenCalled();
+        },
+    );
+
+    it("should show Un-settle for a settled session", () => {
+        const snapshot: RoomListItemViewSnapshot = { ...defaultSnapshot, devSessionStatus: "settled" };
+        const TestComponent = (): JSX.Element => {
+            const vm = useMockedViewModel(snapshot, mockCallbacks);
+            return <MoreOptionContent vm={vm} />;
+        };
+        render(<TestComponent />);
+
+        expect(screen.getByRole("menuitem", { name: "Un-settle" })).toBeInTheDocument();
+        expect(screen.queryByRole("menuitem", { name: "Settle" })).not.toBeInTheDocument();
+    });
+
+    it("should show neither Settle nor Un-settle for a room that is not a session", () => {
+        const TestComponent = (): JSX.Element => {
+            const vm = useMockedViewModel(defaultSnapshot, mockCallbacks);
+            return <MoreOptionContent vm={vm} />;
+        };
+        render(<TestComponent />);
+
+        expect(screen.queryByRole("menuitem", { name: "Settle" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("menuitem", { name: "Un-settle" })).not.toBeInTheDocument();
+    });
 });

@@ -5,7 +5,18 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import { type Room } from "matrix-js-sdk/src/matrix";
+import {
+    EventType,
+    KnownMembership,
+    type MatrixClient,
+    type MatrixEvent,
+    MatrixEventEvent,
+    MsgType,
+    type Room,
+    RoomEvent,
+} from "matrix-js-sdk/src/matrix";
+
+import { _t } from "../languageHandler";
 
 /**
  * The status Pool gives a session room of a Dev Space: the agent is working on it, it has answered
@@ -79,4 +90,101 @@ export function devSessionStatus(room: Room): DevSessionStatus | undefined {
  */
 export function devSectionTag(status: DevSessionStatus): string {
     return SECTION_TAG_BY_STATUS[status];
+}
+
+/**
+ * Whether `room` holds a space link (`m.space.parent` or `m.space.child`) to `stateKey` that was not removed.
+ * A removed link is left in the state with empty content, without `via`.
+ */
+function hasSpaceLink(room: Room, eventType: EventType.SpaceParent | EventType.SpaceChild, stateKey: string): boolean {
+    return Array.isArray(room.currentState.getStateEvents(eventType, stateKey)?.getContent().via);
+}
+
+/**
+ * The launcher room of a Dev Space: a joined room carrying the launcher event and linked to the space, by its
+ * own `m.space.parent` or by the space's `m.space.child`.
+ * @param client - The Matrix client.
+ * @param space - The Dev Space.
+ */
+export function findDevLauncher(client: MatrixClient, space: Room): Room | undefined {
+    return client
+        .getRooms()
+        .find(
+            (room) =>
+                room.getMyMembership() === KnownMembership.Join &&
+                isDevLauncher(room) &&
+                (hasSpaceLink(room, EventType.SpaceParent, space.roomId) ||
+                    hasSpaceLink(space, EventType.SpaceChild, room.roomId)),
+        );
+}
+
+/**
+ * Opens a new session: sends `!session` to the launcher room, then waits for Pool's notice in reply to it, which
+ * names the new session room in {@link DEV_SESSION_ROOM_FIELD}.
+ * @param client - The Matrix client.
+ * @param launcherRoomId - The id of the Dev Space's launcher room.
+ * @param timeoutMs - How long to wait for Pool's notice.
+ * @returns The id of the new session room. Rejects when the send fails or when no notice came in time.
+ */
+export function openDevSession(client: MatrixClient, launcherRoomId: string, timeoutMs = 30_000): Promise<string> {
+    return new Promise((resolve, reject) => {
+        let commandId: string | undefined;
+        // Pool may answer before the send returns the id of `!session`: its answers are kept until then, by the
+        // id of the event they reply to.
+        const earlyAnswers = new Map<string, string>();
+
+        // Called for each new event, and again once an encrypted event is decrypted: the launcher is encrypted.
+        const onEvent = (event: MatrixEvent): void => {
+            const content = event.getContent();
+            const sessionRoomId = content[DEV_SESSION_ROOM_FIELD];
+            const replyTo = event.replyEventId;
+            if (event.getRoomId() !== launcherRoomId || content.msgtype !== MsgType.Notice) return;
+            if (!replyTo || typeof sessionRoomId !== "string" || !sessionRoomId) return;
+
+            if (commandId === undefined) {
+                if (!earlyAnswers.has(replyTo)) earlyAnswers.set(replyTo, sessionRoomId);
+            } else if (replyTo === commandId) {
+                finish(() => resolve(sessionRoomId));
+            }
+        };
+
+        const finish = (settle: () => void): void => {
+            clearTimeout(timer);
+            client.off(RoomEvent.Timeline, onEvent);
+            client.off(MatrixEventEvent.Decrypted, onEvent);
+            settle();
+        };
+
+        const timer = setTimeout(
+            () =>
+                finish(() => reject(new Error(_t("leveragers_dev_sessions|no_answer", { seconds: timeoutMs / 1000 })))),
+            timeoutMs,
+        );
+        client.on(RoomEvent.Timeline, onEvent);
+        client.on(MatrixEventEvent.Decrypted, onEvent);
+
+        client.sendMessage(launcherRoomId, { msgtype: MsgType.Text, body: "!session" }).then(
+            ({ event_id: eventId }) => {
+                commandId = eventId;
+                const answer = earlyAnswers.get(eventId);
+                if (answer) finish(() => resolve(answer));
+            },
+            (error) => finish(() => reject(error)),
+        );
+    });
+}
+
+/**
+ * Sends a session command, `!settle` or `!unsettle`, as a text message in a session room. Pool then writes the
+ * new status in the room state.
+ * @param client - The Matrix client.
+ * @param roomId - The id of the session room.
+ * @param command - The command to send.
+ */
+export async function sendDevSessionCommand(
+    client: MatrixClient,
+    roomId: string,
+    command: "settle" | "unsettle",
+): Promise<void> {
+    await client.sendMessage(roomId, { msgtype: MsgType.Text, body: `!${command}` });
 }

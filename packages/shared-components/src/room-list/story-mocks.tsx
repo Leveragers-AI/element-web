@@ -137,6 +137,7 @@ export function createMockRoomItemViewModel(
         onCreateSection: fn(),
         onToggleSection: fn(),
         onRemoveFromSection: fn(),
+        onToggleDevSessionSettled: fn(),
     };
 }
 

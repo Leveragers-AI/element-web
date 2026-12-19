@@ -23,7 +23,7 @@ import {
 } from "matrix-js-sdk/src/matrix";
 import { RoomNotifState } from "@element-hq/web-shared-components";
 import { CallType } from "matrix-js-sdk/src/webrtc/call";
-import { createTestClient, flushPromises, tearDownAfterTest } from "test-utils";
+import { createTestClient, flushPromises, mkEvent, tearDownAfterTest } from "test-utils";
 
 import { RoomNotificationState } from "../../stores/notifications/RoomNotificationState";
 import { RoomNotificationStateStore } from "../../stores/notifications/RoomNotificationStateStore";
@@ -43,6 +43,7 @@ import { SDKContextClass } from "../../contexts/SDKContextClass.ts";
 import { EchoChamber } from "../../stores/local-echo/EchoChamber";
 import { RoomEchoChamber } from "../../stores/local-echo/RoomEchoChamber";
 import { RoomEchoContext } from "../../stores/local-echo/RoomEchoContext";
+import { DEV_SESSION_STATE_EVENT } from "../../leveragers/devSessions";
 
 vi.mock("./utils", () => ({
     hasAccessToOptionsMenu: vi.fn().mockReturnValue(true),
@@ -918,6 +919,62 @@ describe("RoomListItemViewModel", () => {
                 roomListStore: SDKContextClass.instance.roomListStore,
             });
             expect(viewModel.getSnapshot().canChangeSection).toBe(expected);
+        });
+    });
+
+    describe("Dev Space session (Leveragers)", () => {
+        /** Writes the session status into the room state, as Pool does. */
+        const setStatus = (status: string): void => {
+            room.currentState.setStateEvents([
+                mkEvent({
+                    event: true,
+                    type: DEV_SESSION_STATE_EVENT,
+                    skey: "",
+                    user: "@dev:server",
+                    room: room.roomId,
+                    content: { status, at: "2026-12-19T12:00:00Z" },
+                }),
+            ]);
+        };
+
+        const createViewModel = (): RoomListItemViewModel =>
+            new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+                roomListStore: SDKContextClass.instance.roomListStore,
+            });
+
+        it("has no session status for a room that is not a session", () => {
+            viewModel = createViewModel();
+            expect(viewModel.getSnapshot().devSessionStatus).toBeUndefined();
+        });
+
+        it("exposes the status of a session room", () => {
+            setStatus("working");
+            viewModel = createViewModel();
+            expect(viewModel.getSnapshot().devSessionStatus).toBe("working");
+        });
+
+        it("follows the status when Pool changes it", () => {
+            setStatus("working");
+            viewModel = createViewModel();
+
+            setStatus("done");
+
+            expect(viewModel.getSnapshot().devSessionStatus).toBe("done");
+        });
+
+        it.each([
+            { status: "working", command: "!settle" },
+            { status: "done", command: "!settle" },
+            { status: "settled", command: "!unsettle" },
+        ])("sends $command from the menu when the session is $status", async ({ status, command }) => {
+            setStatus(status);
+            viewModel = createViewModel();
+
+            await viewModel.onToggleDevSessionSettled();
+
+            expect(matrixClient.sendMessage).toHaveBeenCalledWith("!room:server", { msgtype: "m.text", body: command });
         });
     });
 

@@ -109,6 +109,28 @@
     padding-left: var(--cpd-space-1-5x);
 }
 
+/*
+ * Leveragers: still marks of a Dev Space session before its name, a dot while working, a check when done. Both take
+ * 20px, so the names of the two sections line up.
+ */
+.devSessionWorking {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin: 0 var(--cpd-space-2x) 0 var(--cpd-space-1x);
+    border-radius: 50%;
+    background-color: var(--cpd-color-icon-accent-primary);
+    vertical-align: middle;
+}
+
+.devSessionDone {
+    width: 16px;
+    height: 16px;
+    margin-right: var(--cpd-space-1x);
+    color: var(--cpd-color-icon-success-primary);
+    vertical-align: middle;
+}
+
 .selected {
     .container {
         background-color: var(--cpd-color-bg-action-tertiary-selected);

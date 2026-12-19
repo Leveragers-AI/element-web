@@ -243,8 +243,11 @@
             "mark_read": "Marquer comme lu",
             "mark_unread": "Marquer comme non lu",
             "move_to_section": "Déplacer vers",
-            "remove_from_section": "Supprimer de la section"
+            "remove_from_section": "Supprimer de la section",
+            "settle": "Ranger",
+            "unsettle": "Ressortir"
         },
+        "new_dev_session": "Nouvelle session",
         "notification_options": "Paramètres de notifications",
         "open_space_menu": "Ouvrir le menu de l’espace",
         "primary_filters": "Filtre de la liste des salons",

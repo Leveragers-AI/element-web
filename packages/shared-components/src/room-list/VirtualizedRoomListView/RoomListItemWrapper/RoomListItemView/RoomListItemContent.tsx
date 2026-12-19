@@ -7,6 +7,7 @@
 
 import React, { type JSX, memo, type ReactNode } from "react";
 import { Text, Tooltip } from "@vector-im/compound-web";
+import { CheckIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 import classNames from "classnames";
 
 import { Flex } from "../../../../core/utils/Flex";
@@ -59,6 +60,13 @@ export const RoomListItemContent = memo(function RoomListItemContent({
                 {/* We truncate the room name when too long. Title here is to show the full name on hover */}
                 <div className={styles.ellipsis}>
                     <div className={styles.roomName} title={item.name} data-testid="room-name">
+                        {/* Leveragers: still mark of a Dev Space session, the section header already says the status */}
+                        {item.devSessionStatus === "working" && (
+                            <span className={styles.devSessionWorking} aria-hidden data-testid="dev-session-working" />
+                        )}
+                        {item.devSessionStatus === "done" && (
+                            <CheckIcon className={styles.devSessionDone} aria-hidden data-testid="dev-session-done" />
+                        )}
                         {item.name}
                         {item.userStatus && (
                             <Tooltip description={item.userStatus.text} maxWidth="30ch" maxLines={1}>

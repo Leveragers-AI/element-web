@@ -38,6 +38,7 @@ const RoomListItemDragOverlayWrapperImpl = ({
     onCreateSection,
     onToggleSection,
     onRemoveFromSection,
+    onToggleDevSessionSettled,
     renderAvatar: renderAvatarProp,
     ...rest
 }: RoomListItemDragOverlayProps): JSX.Element => {
@@ -54,6 +55,7 @@ const RoomListItemDragOverlayWrapperImpl = ({
         onCreateSection,
         onToggleSection,
         onRemoveFromSection,
+        onToggleDevSessionSettled,
     });
     return <RoomListItemDragOverlayView vm={vm} renderAvatar={renderAvatarProp} />;
 };
