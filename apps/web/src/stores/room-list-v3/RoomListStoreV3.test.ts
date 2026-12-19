@@ -10,7 +10,15 @@ Please see LICENSE files in the repository root for full details.
 import { describe, it, expect, beforeEach, afterEach, onTestFinished, vi } from "vitest";
 import { EventType, KnownMembership, MatrixEvent, Room } from "matrix-js-sdk/src/matrix";
 import { logger } from "matrix-js-sdk/src/logger";
-import { mkEvent, mkMessage, mkSpace, mkStubRoom, stubClient, upsertRoomStateEvents } from "test-utils";
+import {
+    mkEvent,
+    mkMessage,
+    mkSpace,
+    mkStubRoom,
+    mockStateEventImplementation,
+    stubClient,
+    upsertRoomStateEvents,
+} from "test-utils";
 
 import type { MatrixClient } from "matrix-js-sdk/src/matrix";
 import type { RoomNotificationState } from "../notifications/RoomNotificationState";
@@ -40,6 +48,14 @@ import { SettingLevel } from "../../settings/SettingLevel.ts";
 import { CHATS_TAG } from "./section";
 import { SDKContextClass } from "../../contexts/SDKContextClass.ts";
 import { UPDATE_EVENT } from "../AsyncStore.ts";
+import {
+    DEV_DONE_TAG,
+    DEV_LAUNCHER_STATE_EVENT,
+    DEV_SESSION_STATE_EVENT,
+    DEV_SETTLED_TAG,
+    DEV_SPACE_STATE_EVENT,
+    DEV_WORKING_TAG,
+} from "../../leveragers/devSessions";
 
 describe("RoomListStoreV3", () => {
     /** Creates a store which is destroyed when the test finishes, so stores do not pile up across tests. */
@@ -1705,6 +1721,149 @@ describe("RoomListStoreV3", () => {
             // Room 3 should be in the Favourite section specifically
             const favSection = findSection(sections, DefaultTagID.Favourite)!;
             expect(favSection.rooms).toContain(rooms[3]);
+        });
+
+        describe("Dev Space (Leveragers)", () => {
+            const spaceId = "!dev-space:matrix.org";
+
+            /** Replace the room state of the given room with the given state events, all with an empty state key. */
+            function setState(room: Room, state: Record<string, object>): void {
+                const events = Object.entries(state).map(([type, content]) =>
+                    mkEvent({ event: true, type, content, skey: "", room: room.roomId, user: "@dev:matrix.org" }),
+                );
+                room.currentState.getStateEvents = mockStateEventImplementation(
+                    events,
+                ) as Room["currentState"]["getStateEvents"];
+            }
+
+            function setSessionStatus(room: Room, status: string): void {
+                setState(room, { [DEV_SESSION_STATE_EVENT]: { status, at: "2026-12-19T12:00:00Z" } });
+            }
+
+            /**
+             * Make rooms 0 to 9 the children of the active space, a Dev Space unless told otherwise:
+             * room 1 is working, rooms 2 and 4 are done, room 3 is settled, room 5 is the launcher and the
+             * others are ordinary rooms.
+             */
+            function setupSpace(isDevSpace = true) {
+                const { client, rooms } = getClientAndRooms();
+                vi.spyOn(client, "getRoom").mockImplementation(
+                    (id) => rooms.find((room) => room.roomId === id) ?? null,
+                );
+
+                const space = mkStubRoom(spaceId, "Dev", client);
+                setState(space, isDevSpace ? { [DEV_SPACE_STATE_EVENT]: {} } : {});
+                vi.spyOn(SDKContextClass.instance.spaceStore, "activeSpace", "get").mockReturnValue(spaceId);
+                vi.spyOn(SDKContextClass.instance.spaceStore, "activeSpaceRoom", "get").mockReturnValue(space);
+                const inSpaceIds = rooms.slice(0, 10).map((room) => room.roomId);
+                vi.spyOn(SDKContextClass.instance.spaceStore, "isRoomInSpace").mockImplementation(
+                    (key, id) => key === spaceId && inSpaceIds.includes(id),
+                );
+
+                setSessionStatus(rooms[1], "working");
+                setSessionStatus(rooms[2], "done");
+                setSessionStatus(rooms[3], "settled");
+                setSessionStatus(rooms[4], "done");
+                setState(rooms[5], { [DEV_LAUNCHER_STATE_EVENT]: {} });
+                return { client, rooms };
+            }
+
+            function roomIdsOf(sections: Section[], tag: string): string[] | undefined {
+                return findSection(sections, tag)?.rooms.map((room) => room.roomId);
+            }
+
+            beforeEach(() => {
+                enableSections();
+            });
+
+            it("shows only the Done, Working and Settled sections, without the launcher", async () => {
+                const { rooms } = setupSpace();
+                const store = createStore();
+                await store.start();
+
+                const { sections } = store.getSortedRoomsInActiveSpace();
+                expect(sections.map((s) => s.tag)).toEqual([DEV_DONE_TAG, DEV_WORKING_TAG, DEV_SETTLED_TAG]);
+                expect(roomIdsOf(sections, DEV_DONE_TAG)).toEqual(
+                    expect.arrayContaining([rooms[2].roomId, rooms[4].roomId]),
+                );
+                expect(roomIdsOf(sections, DEV_DONE_TAG)).toHaveLength(2);
+                expect(roomIdsOf(sections, DEV_WORKING_TAG)).toEqual([rooms[1].roomId]);
+                expect(roomIdsOf(sections, DEV_SETTLED_TAG)).toEqual([rooms[3].roomId]);
+                expect(store.getSortedRooms()).not.toContain(rooms[5]);
+            });
+
+            it("leaves out the empty sections", async () => {
+                const { rooms } = setupSpace();
+                setState(rooms[3], {});
+                const store = createStore();
+                await store.start();
+
+                const { sections } = store.getSortedRoomsInActiveSpace();
+                expect(sections.map((s) => s.tag)).toEqual([DEV_DONE_TAG, DEV_WORKING_TAG]);
+            });
+
+            it("shows no session section in an ordinary space", async () => {
+                const { rooms } = setupSpace(false);
+                const store = createStore();
+                await store.start();
+
+                const { sections } = store.getSortedRoomsInActiveSpace();
+                expect(sections.map((s) => s.tag)).toEqual([
+                    DefaultTagID.Invite,
+                    DefaultTagID.Favourite,
+                    CHATS_TAG,
+                    DefaultTagID.LowPriority,
+                ]);
+                expect(findSection(sections, CHATS_TAG)!.rooms).toContain(rooms[0]);
+            });
+
+            it("moves a session to its new section when Pool changes its status", async () => {
+                const { rooms } = setupSpace();
+                const store = createStore();
+                await store.start();
+                const fn = vi.fn();
+                store.on(LISTS_UPDATE_EVENT, fn);
+
+                // The agent has answered: Pool writes the new status in the room
+                setSessionStatus(rooms[1], "done");
+                const event = rooms[1].currentState.getStateEvents(DEV_SESSION_STATE_EVENT, "")!;
+                dispatcher.dispatch(
+                    {
+                        action: "MatrixActions.RoomState.events",
+                        event,
+                        state: rooms[1].currentState,
+                        lastStateEvent: null,
+                    },
+                    true,
+                );
+
+                expect(fn).toHaveBeenCalled();
+                const { sections } = store.getSortedRoomsInActiveSpace();
+                expect(roomIdsOf(sections, DEV_DONE_TAG)).toContain(rooms[1].roomId);
+                // Working is now empty, so it is left out
+                expect(findSection(sections, DEV_WORKING_TAG)).toBeUndefined();
+            });
+
+            it("removes a room from the list when it becomes the launcher", async () => {
+                const { rooms } = setupSpace();
+                const store = createStore();
+                await store.start();
+                expect(store.getSortedRooms()).toContain(rooms[6]);
+
+                setState(rooms[6], { [DEV_LAUNCHER_STATE_EVENT]: {} });
+                const event = rooms[6].currentState.getStateEvents(DEV_LAUNCHER_STATE_EVENT, "")!;
+                dispatcher.dispatch(
+                    {
+                        action: "MatrixActions.RoomState.events",
+                        event,
+                        state: rooms[6].currentState,
+                        lastStateEvent: null,
+                    },
+                    true,
+                );
+
+                expect(store.getSortedRooms()).not.toContain(rooms[6]);
+            });
         });
 
         describe("createSection", () => {

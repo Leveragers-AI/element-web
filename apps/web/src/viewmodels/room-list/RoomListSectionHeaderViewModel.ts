@@ -34,6 +34,7 @@ import PosthogTrackers from "../../PosthogTrackers";
 import { CallStore, CallStoreEvent } from "../../stores/CallStore";
 import { type Call, CallEvent } from "../../models/Call";
 import throttle from "lodash/throttle";
+import { DEV_SECTION_TAGS } from "../../leveragers/devSessions";
 
 /**
  * The kind of room the section with the given tag accepts. A room is in the People section because
@@ -44,6 +45,8 @@ import throttle from "lodash/throttle";
 function getAcceptedRoomKind(tag: string): AcceptedRoomKind {
     // Membership decides what is in the Invites section, so rooms can't be moved into it
     if (tag === DefaultTagID.Invite) return "none";
+    // Leveragers: Pool's session status decides what is in the sections of a Dev Space
+    if (DEV_SECTION_TAGS.includes(tag)) return "none";
     if (tag === DefaultTagID.DM) return "dm";
     if (tag === CHATS_TAG) {
         // Chats holds the direct messages too when the People section is not shown. The setting is
@@ -85,7 +88,8 @@ export class RoomListSectionHeaderViewModel
             title: props.title,
             isExpanded: isSectionExpanded(props.spaceId, props.tag),
             isUnread: false,
-            displaySectionMenu: !isDefaultSection,
+            // Leveragers: the sections of a Dev Space can't be edited or removed either
+            displaySectionMenu: !isDefaultSection && !DEV_SECTION_TAGS.includes(props.tag),
             canBeReordered: isReorderableSection(props.tag, getCustomSectionData()),
             acceptedRoomKind: getAcceptedRoomKind(props.tag),
         });

@@ -2436,6 +2436,9 @@
         "notification_options": "Paramètres de notifications",
         "section": {
             "chats": "Discussions",
+            "dev_done": "Done",
+            "dev_settled": "Settled",
+            "dev_working": "Working",
             "direct_messages": "Messages privés",
             "favourites": "Favoris",
             "invites": "Invitations",

@@ -36,6 +36,7 @@ import { MetaSpace } from "../spaces";
 import { SDKContextClass } from "../../contexts/SDKContextClass.ts";
 import { mkStubRoom } from "test-utils";
 import { tagRoom } from "../../utils/room/tagRoom.ts";
+import { DEV_DONE_TAG, DEV_SETTLED_TAG, DEV_WORKING_TAG } from "../../leveragers/devSessions";
 
 vi.mock("../../utils/room/tagRoom.ts", () => ({
     tagRoom: vi.fn(),
@@ -176,6 +177,20 @@ describe("section", () => {
         ])("returns false for the Invites section when $description", ({ value }) => {
             vi.spyOn(SettingsStore, "getValue").mockReturnValue(value);
             expect(isSectionExpanded(spaceId, DefaultTagID.Invite)).toBe(false);
+        });
+
+        // Leveragers: the Settled section of a Dev Space stays collapsed until the person opens it
+        it.each([
+            { description: "nothing is stored", value: {}, result: false },
+            { description: "the person opened it", value: { [spaceId]: { [DEV_SETTLED_TAG]: true } }, result: true },
+        ])("returns $result for the Settled section when $description", ({ value, result }) => {
+            vi.spyOn(SettingsStore, "getValue").mockReturnValue(value);
+            expect(isSectionExpanded(spaceId, DEV_SETTLED_TAG)).toBe(result);
+        });
+
+        it.each([DEV_DONE_TAG, DEV_WORKING_TAG])("returns true for the %s section when nothing is stored", (devTag) => {
+            vi.spyOn(SettingsStore, "getValue").mockReturnValue({});
+            expect(isSectionExpanded(spaceId, devTag)).toBe(true);
         });
     });
 

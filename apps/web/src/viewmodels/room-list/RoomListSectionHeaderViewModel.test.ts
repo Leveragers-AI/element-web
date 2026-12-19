@@ -23,6 +23,7 @@ import { SettingLevel } from "../../settings/SettingLevel";
 import { DefaultTagID } from "../../stores/room-list-v3/skip-list/tag";
 import { CHATS_TAG, type SectionExpansionState } from "../../stores/room-list-v3/section";
 import { SDKContextClass } from "../../contexts/SDKContextClass.ts";
+import { DEV_DONE_TAG, DEV_SETTLED_TAG, DEV_WORKING_TAG } from "../../leveragers/devSessions";
 
 describe("RoomListSectionHeaderViewModel", () => {
     let onToggleExpanded: Mock;
@@ -194,6 +195,9 @@ describe("RoomListSectionHeaderViewModel", () => {
             [CHATS_TAG, false],
             [DefaultTagID.DM, false],
             ["element.io.section.custom", true],
+            [DEV_DONE_TAG, false],
+            [DEV_WORKING_TAG, false],
+            [DEV_SETTLED_TAG, false],
         ])("should be %s for tag %s", (tag, expected) => {
             const vm = new RoomListSectionHeaderViewModel({
                 tag,
@@ -263,6 +267,9 @@ describe("RoomListSectionHeaderViewModel", () => {
             [DefaultTagID.Favourite, "any"],
             [DefaultTagID.LowPriority, "any"],
             ["element.io.section.custom", "any"],
+            [DEV_DONE_TAG, "none"],
+            [DEV_WORKING_TAG, "none"],
+            [DEV_SETTLED_TAG, "none"],
         ])("should be %s for tag %s when the People section is shown", (tag, expected) => {
             expect(makeViewModel(tag).getSnapshot().acceptedRoomKind).toBe(expected);
         });

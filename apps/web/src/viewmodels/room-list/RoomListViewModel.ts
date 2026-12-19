@@ -53,6 +53,7 @@ import { SettingLevel } from "../../settings/SettingLevel";
 import { type RoomViewStore } from "../../stores/RoomViewStore.tsx";
 import { UPDATE_EVENT } from "../../stores/AsyncStore";
 import { EffectiveMembership, getEffectiveMembership } from "../../utils/membership";
+import { DEV_DONE_TAG, DEV_SETTLED_TAG, DEV_WORKING_TAG } from "../../leveragers/devSessions";
 
 /**
  * Tracks the position of the active room within a specific section.
@@ -145,6 +146,12 @@ function getSectionTitle(tag: string): string {
             return SettingsStore.getValue("RoomList.showPeopleSection")
                 ? _t("common|rooms")
                 : _t("room_list|section|chats");
+        case DEV_DONE_TAG:
+            return _t("room_list|section|dev_done");
+        case DEV_WORKING_TAG:
+            return _t("room_list|section|dev_working");
+        case DEV_SETTLED_TAG:
+            return _t("room_list|section|dev_settled");
         default:
             return (isCustomSectionTag(tag) && getCustomSectionData()[tag]?.name) || tag;
     }

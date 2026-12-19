@@ -42,6 +42,7 @@ import { CHATS_TAG, CUSTOM_SECTION_TAG_PREFIX, type SectionExpansionState } from
 import { MetaSpace } from "../../stores/spaces";
 import { RoomNotificationStateStore } from "../../stores/notifications/RoomNotificationStateStore";
 import { type RoomNotificationState } from "../../stores/notifications/RoomNotificationState";
+import { DEV_DONE_TAG, DEV_SETTLED_TAG, DEV_WORKING_TAG } from "../../leveragers/devSessions";
 
 vi.mock("../../utils/room/tagRoom", () => ({
     tagRoom: vi.fn(),
@@ -1518,6 +1519,9 @@ describe("RoomListViewModel", () => {
                 { tag: CHATS_TAG, showPeopleSection: false, title: "Chats" },
                 { tag: CHATS_TAG, showPeopleSection: true, title: "Rooms" },
                 { tag: DefaultTagID.DM, showPeopleSection: true, title: "Direct messages" },
+                { tag: DEV_DONE_TAG, showPeopleSection: false, title: "Done" },
+                { tag: DEV_WORKING_TAG, showPeopleSection: false, title: "Working" },
+                { tag: DEV_SETTLED_TAG, showPeopleSection: false, title: "Settled" },
             ])(
                 'should title the $tag section header "$title" when showPeopleSection is $showPeopleSection',
                 ({ tag, showPeopleSection, title }) => {

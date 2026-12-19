@@ -2428,6 +2428,9 @@
         "notification_options": "Notification options",
         "section": {
             "chats": "Chats",
+            "dev_done": "Done",
+            "dev_settled": "Settled",
+            "dev_working": "Working",
             "direct_messages": "Direct messages",
             "favourites": "Favourites",
             "invites": "Invites",

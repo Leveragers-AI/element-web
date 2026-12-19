@@ -41,6 +41,13 @@ import { CHATS_TAG, createSection, deleteSection, editSection, getOrderedSection
 import { DefaultTagID, type TagID } from "./skip-list/tag";
 import { type SDKContextClass } from "../../contexts/SDKContextClass.ts";
 import { RoomListStoreV3Event } from "./RoomListStoreV3Event";
+import {
+    DEV_LAUNCHER_STATE_EVENT,
+    DEV_SECTION_TAGS,
+    DEV_SESSION_STATE_EVENT,
+    isDevLauncher,
+    isDevSpace,
+} from "../../leveragers/devSessions";
 
 export { RoomListStoreV3Event };
 
@@ -199,7 +206,8 @@ export default class RoomListStoreV3 extends AsyncStoreWithClient<EmptyObject> {
      */
     public getRooms(): Room[] {
         let rooms = this.matrixClient?.getVisibleRooms() ?? [];
-        rooms = rooms.filter((r) => isRoomVisible(r));
+        // Leveragers: the launcher of a Dev Space only receives the commands of the "New session" button
+        rooms = rooms.filter((r) => isRoomVisible(r) && !isDevLauncher(r));
         return rooms;
     }
 
@@ -416,6 +424,16 @@ export default class RoomListStoreV3 extends AsyncStoreWithClient<EmptyObject> {
                 this.scheduleEmit();
                 break;
             }
+
+            case "MatrixActions.RoomState.events": {
+                // Leveragers: Pool writes a session's status, and marks the launcher, in state events.
+                // Re-inserting the room moves it to the section of its new status, or out of the list.
+                const eventType = payload.event.getType();
+                if (eventType !== DEV_SESSION_STATE_EVENT && eventType !== DEV_LAUNCHER_STATE_EVENT) return;
+                const room = this.matrixClient.getRoom(payload.event.getRoomId());
+                if (room) this.addRoomAndEmit(room);
+                break;
+            }
         }
     }
 
@@ -513,6 +531,12 @@ export default class RoomListStoreV3 extends AsyncStoreWithClient<EmptyObject> {
      */
     private addRoomAndEmit(room: Room, isNewRoom = false): void {
         if (!this.roomSkipList) throw new Error("roomSkipList hasn't been created yet!");
+        // Leveragers: a room can become the launcher of a Dev Space after it entered the list
+        if (isDevLauncher(room)) {
+            this.roomSkipList.removeRoom(room);
+            this.scheduleEmit();
+            return;
+        }
         if (isNewRoom) {
             if (!isRoomVisible(room)) {
                 logger.info(
@@ -547,7 +571,10 @@ export default class RoomListStoreV3 extends AsyncStoreWithClient<EmptyObject> {
      * @returns An array of sections
      */
     private getSections(filterKeys?: FilterKey[]): Section[] {
-        return this.sortedTags
+        // Leveragers: a Dev Space shows only its session sections, without the empty ones. They are
+        // not in sortedTags, so no other space shows them.
+        const inDevSpace = isDevSpace(this.sdkContext.spaceStore.activeSpaceRoom);
+        return (inDevSpace ? DEV_SECTION_TAGS : this.sortedTags)
             .map((tag) => {
                 // The key of a section's filter is the section tag itself, see SectionFilter.
                 const filters = filterBoolean([tag, ...(filterKeys ?? [])]);
@@ -557,7 +584,7 @@ export default class RoomListStoreV3 extends AsyncStoreWithClient<EmptyObject> {
                     rooms: Array.from(this.roomSkipList?.getRoomsInActiveSpace(filters) || []),
                 };
             })
-            .filter((section) => !filterKeys || section.rooms.length > 0);
+            .filter((section) => (!filterKeys && !inDevSpace) || section.rooms.length > 0);
     }
 
     /**

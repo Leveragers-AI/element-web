@@ -16,6 +16,7 @@ import { DefaultTagID, type TagID } from "./skip-list/tag";
 import { isMetaSpace, MetaSpace, type SpaceKey } from "../spaces";
 import { SDKContextClass } from "../../contexts/SDKContextClass.ts";
 import { tagRoom } from "../../utils/room/tagRoom.ts";
+import { DEV_SETTLED_TAG } from "../../leveragers/devSessions";
 
 /**
  * A synthetic tag used to represent the "Rooms" or "Chats" section, which contains
@@ -155,12 +156,15 @@ export type SectionExpansionState = { [spaceId: string]: { [sectionTag: string]:
  * The Invites section is the exception: it appears on its own when an invitation arrives and is
  * collapsed every time it does, so that it does not push the rest of the room list down. Expanding
  * it only lasts while it is on screen, which is why nothing is persisted or read back for it.
+ *
+ * Leveragers: the Settled section of a Dev Space defaults to collapsed, its state is persisted like
+ * any other section's.
  * @param spaceId - The id of the space.
  * @param tag - The tag of the section.
  */
 export function isSectionExpanded(spaceId: string, tag: string): boolean {
     if (tag === DefaultTagID.Invite) return false;
-    return SettingsStore.getValue("RoomList.SectionExpansionState")[spaceId]?.[tag] ?? true;
+    return SettingsStore.getValue("RoomList.SectionExpansionState")[spaceId]?.[tag] ?? tag !== DEV_SETTLED_TAG;
 }
 
 /**

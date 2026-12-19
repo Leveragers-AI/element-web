@@ -11,6 +11,7 @@ import { type FilterKey, type MultiKeyFilter } from ".";
 import DMRoomMap from "../../../../utils/DMRoomMap";
 import { CHATS_TAG } from "../../section";
 import { DefaultTagID } from "../tag";
+import { devSectionTag, devSessionStatus } from "../../../../leveragers/devSessions";
 
 /**
  * Works out which section a room belongs to. A room belongs to exactly one section: the Invites
@@ -20,6 +21,9 @@ import { DefaultTagID } from "../tag";
  *
  * The People section is optional, see the "RoomList.showPeopleSection" setting. When it is absent
  * from the section tags, direct messages go to the Chats section like any other room.
+ *
+ * Leveragers: a session room of a Dev Space belongs to the section of its session status instead,
+ * whatever its tags, see `leveragers/devSessions.ts`.
  */
 export class SectionFilter implements MultiKeyFilter {
     /**
@@ -39,6 +43,10 @@ export class SectionFilter implements MultiKeyFilter {
         // The invite tag comes from the membership rather than from account data, so it is not in
         // room.tags. A pending invitation wins over every tag the user applied.
         if (room.getMyMembership() === KnownMembership.Invite) return DefaultTagID.Invite;
+
+        // Leveragers: Pool's status, not the user's tags, places a session room
+        const sessionStatus = devSessionStatus(room);
+        if (sessionStatus) return devSectionTag(sessionStatus);
 
         // A tag the user applied wins over being a direct message. A room carrying the invite tag
         // without a pending invitation belongs to no section.
