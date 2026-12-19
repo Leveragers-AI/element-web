@@ -19,6 +19,7 @@ import {
     type Room,
     RoomEvent,
 } from "matrix-js-sdk/src/matrix";
+import { decryptExistingEvent } from "matrix-js-sdk/src/testing";
 import { mkEvent, mkStubRoom, mockStateEventImplementation } from "test-utils";
 
 import {
@@ -64,24 +65,31 @@ const LAUNCHER_ID = "!launcher:example.org";
 const COMMAND_ID = "$command";
 const SESSION_ID = "!session:example.org";
 
-/** A client that only sends messages and emits events, enough for {@link openDevSession}. */
+/** A client that only sends messages and receipts and emits events, enough for {@link openDevSession}. */
 class FakeClient extends EventEmitter {
     public sendMessage = vi.fn().mockResolvedValue({ event_id: COMMAND_ID });
+    public sendReadReceipt = vi.fn().mockResolvedValue({});
 }
 
-/** A notice from Pool in the launcher room, in reply to `replyTo`, with the given extra content. */
-function mkNotice(replyTo: string, extra: IContent = { [DEV_SESSION_ROOM_FIELD]: SESSION_ID }, roomId = LAUNCHER_ID) {
+/**
+ * Pool's answer in the launcher room, in reply to `replyTo`: by default its real content, an `m.text` message naming
+ * the new room (Pool's channel sends its notices as `m.text`).
+ */
+function mkAnswer(
+    replyTo: string,
+    content: IContent = {
+        msgtype: "m.text",
+        body: `Session ouverte : https://matrix.to/#/${SESSION_ID}`,
+        [DEV_SESSION_ROOM_FIELD]: SESSION_ID,
+    },
+    roomId = LAUNCHER_ID,
+) {
     return new MatrixEvent({
         type: EventType.RoomMessage,
         room_id: roomId,
         sender: "@dev:example.org",
-        event_id: "$notice" + Math.random(),
-        content: {
-            "msgtype": "m.notice",
-            "body": "Session ouverte",
-            "m.relates_to": { "m.in_reply_to": { event_id: replyTo } },
-            ...extra,
-        },
+        event_id: "$answer" + Math.random(),
+        content: { ...content, "m.relates_to": { "m.in_reply_to": { event_id: replyTo } } },
     });
 }
 
@@ -158,7 +166,7 @@ describe("devSessions", () => {
             const opening = openDevSession(client as unknown as MatrixClient, LAUNCHER_ID);
             await flush();
 
-            client.emit(RoomEvent.Timeline, mkNotice(COMMAND_ID));
+            client.emit(RoomEvent.Timeline, mkAnswer(COMMAND_ID));
 
             await expect(opening).resolves.toBe(SESSION_ID);
             expect(client.sendMessage).toHaveBeenCalledWith(LAUNCHER_ID, { msgtype: "m.text", body: "!session" });
@@ -166,24 +174,105 @@ describe("devSessions", () => {
             expect(client.listenerCount(MatrixEventEvent.Decrypted)).toBe(0);
         });
 
-        it("ignores notices replying to another event, without the room field, or in another room", async () => {
+        it("resolves on Pool's real answer, whatever its msgtype", async () => {
+            const client = new FakeClient();
+            const opening = openDevSession(client as unknown as MatrixClient, LAUNCHER_ID);
+            await flush();
+
+            client.emit(
+                RoomEvent.Timeline,
+                new MatrixEvent({
+                    type: EventType.RoomMessage,
+                    room_id: LAUNCHER_ID,
+                    sender: "@dev:example.org",
+                    event_id: "$answer",
+                    content: {
+                        "msgtype": "m.text",
+                        "body": "Session ouverte : https://matrix.to/#/!new:x",
+                        "com.leveragers.session_room": "!new:x",
+                        "m.relates_to": { "m.in_reply_to": { event_id: COMMAND_ID } },
+                    },
+                }),
+            );
+
+            await expect(opening).resolves.toBe("!new:x");
+        });
+
+        it("marks Pool's answer as read, so the hidden launcher leaves no unread dot", async () => {
+            const client = new FakeClient();
+            const opening = openDevSession(client as unknown as MatrixClient, LAUNCHER_ID);
+            await flush();
+            const answer = mkAnswer(COMMAND_ID);
+
+            client.emit(RoomEvent.Timeline, answer);
+
+            await expect(opening).resolves.toBe(SESSION_ID);
+            expect(client.sendReadReceipt).toHaveBeenCalledWith(answer);
+        });
+
+        it("ignores messages replying to another event, replying to nothing, or in another room", async () => {
             const client = new FakeClient();
             const opening = openDevSession(client as unknown as MatrixClient, LAUNCHER_ID);
             await flush();
             const settled = vi.fn();
             opening.then(settled, settled);
 
-            client.emit(RoomEvent.Timeline, mkNotice("$other", { [DEV_SESSION_ROOM_FIELD]: "!wrong:example.org" }));
-            client.emit(RoomEvent.Timeline, mkNotice(COMMAND_ID, {}));
             client.emit(
                 RoomEvent.Timeline,
-                mkNotice(COMMAND_ID, { [DEV_SESSION_ROOM_FIELD]: "!wrong:example.org" }, "!elsewhere:example.org"),
+                mkAnswer("$other", { msgtype: "m.text", body: "x", [DEV_SESSION_ROOM_FIELD]: "!wrong:example.org" }),
+            );
+            client.emit(RoomEvent.Timeline, mkAnswer("$other", { msgtype: "m.text", body: "Refus d'autre chose" }));
+            client.emit(
+                RoomEvent.Timeline,
+                new MatrixEvent({
+                    type: EventType.RoomMessage,
+                    room_id: LAUNCHER_ID,
+                    sender: "@dev:example.org",
+                    event_id: "$plain",
+                    content: { msgtype: "m.text", body: "x", [DEV_SESSION_ROOM_FIELD]: "!wrong:example.org" },
+                }),
+            );
+            client.emit(
+                RoomEvent.Timeline,
+                mkAnswer(
+                    COMMAND_ID,
+                    { msgtype: "m.text", body: "x", [DEV_SESSION_ROOM_FIELD]: "!wrong:example.org" },
+                    "!elsewhere:example.org",
+                ),
             );
             await flush();
             expect(settled).not.toHaveBeenCalled();
+            expect(client.sendReadReceipt).not.toHaveBeenCalled();
 
-            client.emit(RoomEvent.Timeline, mkNotice(COMMAND_ID));
+            client.emit(RoomEvent.Timeline, mkAnswer(COMMAND_ID));
             await expect(opening).resolves.toBe(SESSION_ID);
+        });
+
+        it.each([
+            { description: "without the room field", extra: {} },
+            { description: "with an empty room field", extra: { [DEV_SESSION_ROOM_FIELD]: "" } },
+        ])("rejects at once with the text of Pool's reply $description", async ({ extra }) => {
+            vi.useFakeTimers();
+            const client = new FakeClient();
+            const opening = openDevSession(client as unknown as MatrixClient, LAUNCHER_ID);
+            await vi.advanceTimersByTimeAsync(0);
+            const refusal = mkAnswer(COMMAND_ID, {
+                msgtype: "m.text",
+                body: "Les sessions dev ne sont pas ouvertes pour ce compte.",
+                ...extra,
+            });
+
+            const settled = vi.fn();
+            opening.then(settled, settled);
+
+            client.emit(RoomEvent.Timeline, refusal);
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(settled).toHaveBeenCalled();
+            await expect(opening).rejects.toThrow("Les sessions dev ne sont pas ouvertes pour ce compte.");
+            expect(client.sendReadReceipt).toHaveBeenCalledWith(refusal);
+            expect(client.listenerCount(RoomEvent.Timeline)).toBe(0);
+            expect(client.listenerCount(MatrixEventEvent.Decrypted)).toBe(0);
         });
 
         it("reads the answer once it is decrypted, the launcher being encrypted", async () => {
@@ -191,7 +280,49 @@ describe("devSessions", () => {
             const opening = openDevSession(client as unknown as MatrixClient, LAUNCHER_ID);
             await flush();
 
-            client.emit(MatrixEventEvent.Decrypted, mkNotice(COMMAND_ID));
+            client.emit(MatrixEventEvent.Decrypted, mkAnswer(COMMAND_ID));
+
+            await expect(opening).resolves.toBe(SESSION_ID);
+        });
+
+        it("ignores a reply not decrypted yet or that failed to decrypt, then reads it once decrypted", async () => {
+            const client = new FakeClient();
+            const opening = openDevSession(client as unknown as MatrixClient, LAUNCHER_ID);
+            await flush();
+            const settled = vi.fn();
+            opening.then(settled, settled);
+            // As sent by Pool's encrypted launcher: the reply relation stays in clear, the rest is encrypted
+            const answer = new MatrixEvent({
+                type: EventType.RoomMessageEncrypted,
+                room_id: LAUNCHER_ID,
+                sender: "@dev:example.org",
+                event_id: "$encrypted",
+                content: {
+                    "algorithm": "m.megolm.v1.aes-sha2",
+                    "ciphertext": "AwgA",
+                    "m.relates_to": { "m.in_reply_to": { event_id: COMMAND_ID } },
+                },
+            });
+
+            client.emit(RoomEvent.Timeline, answer);
+            await answer.attemptDecryption({
+                decryptEvent: async () => {
+                    throw new Error("The sender's device has not sent us the keys for this message.");
+                },
+            } as unknown as Parameters<MatrixEvent["attemptDecryption"]>[0]);
+            client.emit(MatrixEventEvent.Decrypted, answer);
+            await flush();
+            expect(settled).not.toHaveBeenCalled();
+
+            await decryptExistingEvent(answer, {
+                plainType: EventType.RoomMessage,
+                plainContent: {
+                    msgtype: "m.text",
+                    body: `Session ouverte : https://matrix.to/#/${SESSION_ID}`,
+                    [DEV_SESSION_ROOM_FIELD]: SESSION_ID,
+                },
+            });
+            client.emit(MatrixEventEvent.Decrypted, answer);
 
             await expect(opening).resolves.toBe(SESSION_ID);
         });
@@ -202,7 +333,7 @@ describe("devSessions", () => {
             client.sendMessage.mockReturnValue(new Promise((resolve) => (returnSend = resolve)));
             const opening = openDevSession(client as unknown as MatrixClient, LAUNCHER_ID);
 
-            client.emit(RoomEvent.Timeline, mkNotice(COMMAND_ID));
+            client.emit(RoomEvent.Timeline, mkAnswer(COMMAND_ID));
             returnSend({ event_id: COMMAND_ID });
 
             await expect(opening).resolves.toBe(SESSION_ID);
