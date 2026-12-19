@@ -149,3 +149,25 @@ Please see LICENSE files in the repository root for full details.
         }
     }
 }
+
+/*
+ * Leveragers: the action bar of a message from someone else stays inside the conversation.
+ * Element hangs it off the right edge of the bubble, outside it. When the conversation gets narrow
+ * (right panel open, document open, small window), the bar sticks out and the message list, which
+ * hides what overflows sideways, cuts off its last buttons: « Copier le texte » and « Options ».
+ * Here it lines up with the bubble's right edge, inside, as it already does on one's own messages;
+ * on a bubble narrower than the bar (« Ok »), `safe` lines it up with the bubble's left edge instead.
+ * The slot's classes come from a CSS module (shared-components), hence the attribute match.
+ */
+[class*="_layoutBubble_"]:not([class*="_stateOwnEvent_"]) [class*="_slotActionBar_"] {
+    inset-inline-start: 0;
+    inset-inline-end: 0;
+    display: flex;
+    justify-content: safe flex-end;
+    /* The slot now spans the bubble: only the bar itself takes the pointer. */
+    pointer-events: none;
+
+    > * {
+        pointer-events: auto;
+    }
+}
