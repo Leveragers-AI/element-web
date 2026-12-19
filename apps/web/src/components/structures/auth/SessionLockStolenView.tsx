@@ -8,20 +8,21 @@ Please see LICENSE files in the repository root for full details.
 
 import React, { type JSX } from "react";
 
-import SplashPage from "../SplashPage";
-import { _t } from "../../../languageHandler";
-import SdkConfig from "../../../SdkConfig";
+import { SessionLockScreen } from "../../views/leveragers/SessionLockScreen";
+import { requestSessionLockTakeOver } from "../../../utils/leveragers/sessionLockTakeOver";
 
 /**
- * Component shown by {@link MatrixChat} when another session is started in the same browser.
+ * Leveragers: our "paused" screen instead of Element's splash page (`SessionLockScreen`), with "Reprendre ici":
+ * the reload that follows takes the session back without asking again (`sessionLockTakeOver`).
  */
 export function SessionLockStolenView(): JSX.Element {
-    const brand = SdkConfig.get().brand;
-
     return (
-        <SplashPage className="mx_SessionLockStolenView">
-            <h1>{_t("error_app_open_in_another_tab_title", { brand })}</h1>
-            <h2>{_t("error_app_open_in_another_tab", { brand })}</h2>
-        </SplashPage>
+        <SessionLockScreen
+            kind="paused"
+            onAction={() => {
+                requestSessionLockTakeOver();
+                window.location.reload();
+            }}
+        />
     );
 }

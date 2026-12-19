@@ -8,31 +8,14 @@ Please see LICENSE files in the repository root for full details.
 
 import React, { type JSX } from "react";
 
-import { _t } from "../../../languageHandler";
-import SdkConfig from "../../../SdkConfig";
-import AccessibleButton from "../../views/elements/AccessibleButton";
+import { SessionLockScreen } from "../../views/leveragers/SessionLockScreen";
 
 interface Props {
     /** Callback which the view will call if the user confirms they want to use this window */
     onConfirm: () => void;
 }
 
-/**
- * Component shown by {@link MatrixChat} when another session is already active in the same browser and we need to
- * confirm if we should steal its lock
- */
+/** Leveragers: our "already open elsewhere" screen instead of Element's paragraph (`SessionLockScreen`). */
 export function ConfirmSessionLockTheftView(props: Props): JSX.Element {
-    const brand = SdkConfig.get().brand;
-
-    return (
-        <div className="mx_ConfirmSessionLockTheftView">
-            <div className="mx_ConfirmSessionLockTheftView_body">
-                <p>{_t("error_app_opened_in_another_window", { brand, label: _t("action|continue") })}</p>
-
-                <AccessibleButton kind="primary" onClick={props.onConfirm}>
-                    {_t("action|continue")}
-                </AccessibleButton>
-            </div>
-        </div>
-    );
+    return <SessionLockScreen kind="here" onAction={props.onConfirm} />;
 }
