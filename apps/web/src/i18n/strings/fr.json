@@ -1795,6 +1795,14 @@
         "success_title_mac": "Dernière étape : gardez-la dans le Dock",
         "success_title_windows": "Dernière étape : épinglez l’application à la barre des tâches"
     },
+    "leveragers_session_lock": {
+        "here_action": "Continuer ici",
+        "here_description": "Agents s’utilise dans une seule fenêtre à la fois. Continuez ici, et l’autre fenêtre se mettra en pause.",
+        "here_title": "Agents est déjà ouvert ailleurs",
+        "paused_action": "Reprendre ici",
+        "paused_description": "Cette fenêtre est en pause. Vous pouvez la fermer, ou reprendre ici.",
+        "paused_title": "Agents s’est ouvert dans une autre fenêtre"
+    },
     "leveragers_upload": {
         "add_files": "Ajouter des fichiers",
         "drop_hint": "Déposez pour ajouter les fichiers",
