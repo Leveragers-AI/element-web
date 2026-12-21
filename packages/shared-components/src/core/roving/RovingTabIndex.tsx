@@ -217,7 +217,10 @@ const handleRemovedActiveNode = (state: IState, removedIndex: number): void => {
 
     if (document.activeElement === document.body) {
         // if the focus got reverted to the body then the user was likely focused on the unmounted element
-        setTimeout(() => state.activeNode?.focus(), 0);
+        // Leveragers: never scroll while doing so. With focus on the body, hovering messages while scrolling
+        // mounts and unmounts their action bars; the replacement button can sit at the top of a long message,
+        // far above the screen, and focusing it made the timeline jump up.
+        setTimeout(() => state.activeNode?.focus({ preventScroll: true }), 0);
     }
 };
 
