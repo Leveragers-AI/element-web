@@ -749,3 +749,36 @@ Please see LICENSE files in the repository root for full details.
         animation: none;
     }
 }
+
+/* In a window over the app (Settings, banner): no brand header, no full page. */
+.mx_LeveragersIdentityDialog {
+    width: 540px;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.mx_LeveragersIdentity.mx_LeveragersIdentity_inDialog {
+    position: static;
+    inset: auto;
+    z-index: auto;
+    overflow: visible;
+    display: block;
+    padding: 8px 4px 4px;
+    background: transparent;
+
+    .mx_LeveragersIdentity_box {
+        max-width: none;
+    }
+
+    .mx_LeveragersIdentity_back {
+        position: static;
+        align-self: flex-start;
+        margin: -4px 0 8px -6px;
+    }
+
+    .mx_LeveragersIdentity_emoji {
+        width: 100%;
+        margin-inline: 0;
+        gap: 6px;
+    }
+}

@@ -218,6 +218,16 @@ interface IState {
     forceTimeline?: boolean; // see props
 }
 
+/** Leveragers: true if the account's identity (cross-signing keys) was set up on some device. */
+async function leveragersAccountHasIdentity(client: MatrixClient): Promise<boolean> {
+    try {
+        return !!(await client.getCrypto()?.userHasCrossSigningKeys(client.getSafeUserId(), true));
+    } catch (e) {
+        logger.warn("Could not check the account's cross-signing keys", e);
+        return false;
+    }
+}
+
 export default class MatrixChat extends React.PureComponent<IProps, IState> {
     public static displayName = "MatrixChat";
 
@@ -1391,12 +1401,15 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
     private async shouldForceVerification(): Promise<boolean> {
         if (!SdkConfig.get("force_verification")) return false;
         const mustVerifyFlag = localStorage.getItem("force_verification_on_at_login");
-        if (!mustVerifyFlag) return false;
 
         const client = MatrixClientPeg.safeGet();
         if (client.isGuest()) return false;
 
         const crypto = client.getCrypto();
+        // Leveragers: every computer not yet confirmed, not only the ones that signed in after the setting was turned
+        // on (Arnaud, 21/12). An account whose identity was never set up has nothing to confirm against: it is left to
+        // Element's own setup, as before.
+        if (!mustVerifyFlag && !(await leveragersAccountHasIdentity(client))) return false;
         const crossSigningReady = await crypto?.isCrossSigningReady();
 
         return !crossSigningReady;

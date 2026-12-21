@@ -5,7 +5,17 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type ComponentProps, type JSX, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import React, {
+    type ComponentProps,
+    type JSX,
+    type ReactNode,
+    createContext,
+    useCallback,
+    useContext,
+    useEffect,
+    useRef,
+    useState,
+} from "react";
 import {
     type ShowSasCallbacks,
     type VerificationRequest,
@@ -31,7 +41,12 @@ export const REQUEST_SILENCE_MS = 45000;
 interface Props {
     /** Called when the person is through (device confirmed and "Open Agents" clicked). */
     onFinished: () => void;
+    /** Shown in a window over the app (Settings, banner) instead of a full page. */
+    inDialog?: boolean;
 }
+
+/** True when the screen is shown in a window over the app: no brand header, no sign out, no full page. */
+const InDialog = createContext(false);
 
 const svg = (body: ReactNode, size = 24, strokeWidth = 1.6): JSX.Element => (
     <svg
@@ -201,6 +216,23 @@ interface PageProps {
 
 /** The plain layout of our passage and error pages: brand on top, one centred column, sign out at the bottom. */
 function Page({ children, onBack, footer }: PageProps): JSX.Element {
+    const inDialog = useContext(InDialog);
+    const back = onBack && (
+        <button type="button" className="mx_LeveragersIdentity_back" onClick={onBack}>
+            <BackIcon />
+            <span>{_t("action|back")}</span>
+        </button>
+    );
+    if (inDialog) {
+        return (
+            <div className="mx_LeveragersIdentity mx_LeveragersIdentity_inDialog">
+                <div className="mx_LeveragersIdentity_box">
+                    {back}
+                    {children}
+                </div>
+            </div>
+        );
+    }
     return (
         <div className="mx_LeveragersIdentity">
             <header className="mx_LeveragersIdentity_header">
@@ -214,12 +246,7 @@ function Page({ children, onBack, footer }: PageProps): JSX.Element {
             </header>
             <main className="mx_LeveragersIdentity_main">
                 <div className="mx_LeveragersIdentity_box">
-                    {onBack && (
-                        <button type="button" className="mx_LeveragersIdentity_back" onClick={onBack}>
-                            <BackIcon />
-                            <span>{_t("action|back")}</span>
-                        </button>
-                    )}
+                    {back}
                     {children}
                 </div>
             </main>
@@ -244,7 +271,16 @@ function Page({ children, onBack, footer }: PageProps): JSX.Element {
  * device, the recovery key, which the Leveragers team hands out on request. Everything happens in the page: the request
  * sent to the other device, the symbols to compare and the recovery key, which Element showed in dialogs on top.
  */
-export function IdentityConfirm({ onFinished }: Props): JSX.Element | null {
+export function IdentityConfirm({ onFinished, inDialog }: Props): JSX.Element {
+    return (
+        <InDialog.Provider value={!!inDialog}>
+            <IdentityConfirmScreens onFinished={onFinished} />
+        </InDialog.Provider>
+    );
+}
+
+function IdentityConfirmScreens({ onFinished }: Props): JSX.Element {
+    const inDialog = useContext(InDialog);
     const store = SetupEncryptionStore.sharedInstance();
     const [phase, setPhase] = useState<Phase | undefined>(store.phase);
     const [request, setRequest] = useState<VerificationRequest | null>(store.verificationRequest);
@@ -273,6 +309,8 @@ export function IdentityConfirm({ onFinished }: Props): JSX.Element | null {
             if (store.verificationRequest) setRequest(store.verificationRequest);
         };
         store.on("update", onUpdate);
+        // The store may have moved on between the first render and this subscription.
+        onUpdate();
         return () => {
             store.off("update", onUpdate);
         };
@@ -469,7 +507,7 @@ export function IdentityConfirm({ onFinished }: Props): JSX.Element | null {
                 <p>{_t("leveragers_identity|done_description")}</p>
                 <div className="mx_LeveragersIdentity_actions">
                     <button type="button" className="mx_LeveragersIdentity_button" onClick={() => store.done()}>
-                        {_t("leveragers_identity|done_action")}
+                        {inDialog ? _t("action|continue") : _t("leveragers_identity|done_action")}
                     </button>
                 </div>
             </Page>

@@ -128,7 +128,9 @@ function createMockCrypto(): CryptoApi {
         isDehydrationSupported: vi.fn().mockReturnValue(false),
         getDeviceVerificationStatus: vi.fn().mockResolvedValue({ signedByOwner: true } as DeviceVerificationStatus),
         isCrossSigningReady: vi.fn().mockReturnValue(false),
-        requestOwnUserVerification: vi.fn().mockResolvedValue({ cancel: vi.fn(), on: vi.fn() }),
+        requestOwnUserVerification: vi
+            .fn()
+            .mockResolvedValue({ cancel: vi.fn().mockResolvedValue(undefined), on: vi.fn(), off: vi.fn() }),
     } as any;
 }
 
@@ -1385,14 +1387,10 @@ describe("<MatrixChat />", () => {
                 getComponent();
 
                 // Then we are asked to verify our device
-                await expect(
-                    screen.findByRole("heading", { name: "Confirm your digital identity", level: 2 }),
-                ).resolves.toBeVisible();
+                await expect(screen.findByRole("heading", { name: "Confirm it's you" })).resolves.toBeVisible();
 
                 // Sanity: we are not racing with another screen update, so this heading stays visible
-                await expect(
-                    screen.findByRole("heading", { name: "Confirm your digital identity", level: 2 }),
-                ).resolves.toBeVisible();
+                await expect(screen.findByRole("heading", { name: "Confirm it's you" })).resolves.toBeVisible();
             });
 
             it("should not open app after cancelling device verify if unskippable verification is on", async () => {
@@ -1409,19 +1407,36 @@ describe("<MatrixChat />", () => {
                 // And MatrixChat is rendered
                 getComponent();
 
-                // When we click "Use another device"
-                await screen.findByRole("heading", { name: "Confirm your digital identity", level: 2 });
-                const verify = screen.getByRole("button", { name: "Use another device" });
-                act(() => verify.click());
-
-                // And close the device verification dialog
-                const closeButton = screen.getByRole("button", { name: "Close dialog" });
-                act(() => closeButton.click());
+                // Leveragers: the request and the symbols are in the page (IdentityConfirm), not in a dialog.
+                // When we send the request to another device, then cancel it
+                await screen.findByRole("heading", { name: "Confirm it's you" });
+                const store = SetupEncryptionStore.sharedInstance();
+                act(() => {
+                    store.hasDevicesToVerifyAgainst = true;
+                    store.emit("update");
+                });
+                await act(async () => screen.getByRole("button", { name: /With another device/ }).click());
+                await screen.findByRole("heading", { name: "Accept the request on your other device" });
+                await act(async () => screen.getByRole("button", { name: "Cancel" }).click());
 
                 // Then we are not allowed in - we are still being asked to verify
-                await expect(
-                    screen.findByRole("heading", { name: "Confirm your digital identity", level: 2 }),
-                ).resolves.toBeVisible();
+                await expect(screen.findByRole("heading", { name: "Confirm it's you" })).resolves.toBeVisible();
+            });
+
+            it("Leveragers: should also ask a session that signed in before the setting to verify", async () => {
+                // Given a session that signed in before force_verification was turned on (no flag)
+                localStorage.removeItem("force_verification_on_at_login");
+                // And an account whose identity was set up on another device
+                mockClient.getCrypto.mockReturnValue({
+                    ...createMockCrypto(),
+                    userHasCrossSigningKeys: vi.fn().mockResolvedValue(true),
+                } as any);
+
+                // When we render MatrixChat
+                getComponent();
+
+                // Then we are asked to verify our device too
+                await expect(screen.findByRole("heading", { name: "Confirm it's you" })).resolves.toBeVisible();
             });
 
             describe("when query params have a loginToken", () => {
@@ -1471,7 +1486,7 @@ describe("<MatrixChat />", () => {
                     );
 
                     // Then we are not allowed in - we are being asked to verify
-                    await screen.findByRole("heading", { name: "Confirm your digital identity", level: 2 });
+                    await screen.findByRole("heading", { name: "Confirm it's you" });
                 }, 15000);
             });
         });
@@ -1670,7 +1685,7 @@ describe("<MatrixChat />", () => {
                 await getComponentAndLogin();
 
                 // Complete security begin screen is rendered
-                await screen.findByText("Confirm your digital identity");
+                await screen.findByText("Confirm it's you");
 
                 expect(loginClient.getCrypto()!.userHasCrossSigningKeys).toHaveBeenCalled();
             });
