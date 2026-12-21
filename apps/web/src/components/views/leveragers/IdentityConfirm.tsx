@@ -1,0 +1,646 @@
+/*
+Copyright 2026 Leveragers.
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+import React, { type ComponentProps, type JSX, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import {
+    type ShowSasCallbacks,
+    type VerificationRequest,
+    VerificationPhase,
+    VerificationRequestEvent,
+    VerifierEvent,
+} from "matrix-js-sdk/src/crypto-api";
+import { VerificationMethod } from "matrix-js-sdk/src/types";
+import { logger } from "matrix-js-sdk/src/logger";
+import { SasEmoji } from "@element-hq/web-shared-components";
+
+import { _t } from "../../../languageHandler";
+import { MatrixClientPeg } from "../../../MatrixClientPeg";
+import Modal from "../../../Modal";
+import dispatcher from "../../../dispatcher/dispatcher";
+import { Phase, SetupEncryptionStore } from "../../../stores/SetupEncryptionStore";
+import { ResetIdentityDialog } from "../dialogs/ResetIdentityDialog";
+import Spinner from "../elements/Spinner";
+import { type KeyParams } from "../dialogs/security/AccessSecretStorageDialog";
+import { type KeyPromptRequest, setKeyPrompt } from "../../../utils/leveragers/keyPrompt";
+
+/** After this long without an answer from the other device, we say so and offer to send the request again. */
+export const REQUEST_SILENCE_MS = 45000;
+
+interface Props {
+    /** Called when the person is through (device confirmed and "Open Agents" clicked). */
+    onFinished: () => void;
+    /** True if the account already has encrypted conversations (only for the last-resort reset). */
+    anyEncryptedRooms?: boolean;
+}
+
+const svg = (body: ReactNode, size = 24, strokeWidth = 1.6): JSX.Element => (
+    <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+    >
+        {body}
+    </svg>
+);
+
+const ShieldIcon = (): JSX.Element =>
+    svg(
+        <>
+            <path d="M12 3 19 6v6c0 3.6-2.9 6.9-7 8-4.1-1.1-7-4.4-7-8V6z" />
+            <path d="m9 12 2 2 4-4" />
+        </>,
+        26,
+    );
+const DevicesIcon = (): JSX.Element =>
+    svg(
+        <>
+            <rect x="2.5" y="5" width="13" height="9.5" rx="1.5" />
+            <path d="M1.5 18h11" />
+            <rect x="16" y="9" width="6" height="11" rx="1.5" />
+            <path d="M18.5 17.5h1" />
+        </>,
+        22,
+    );
+const KeyIcon = (): JSX.Element =>
+    svg(
+        <>
+            <circle cx="8" cy="15" r="4" />
+            <path d="m11 12 8.5-8.5" />
+            <path d="m16.5 6.5 2.5 2.5" />
+            <path d="m14 9 1.5 1.5" />
+        </>,
+        26,
+    );
+const ChevronIcon = (): JSX.Element => svg(<path d="m9 6 6 6-6 6" />, 18);
+const BackIcon = (): JSX.Element => svg(<path d="M15 6 9 12l6 6" />, 18);
+const CheckIcon = (): JSX.Element => svg(<path d="m5 12.5 4.5 4.5L19 7.5" />, 30, 2);
+
+function Mark({ size = 28 }: { size?: number }): JSX.Element {
+    return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true">
+            <path
+                d="M25.4887 0H2.51132C1.12436 0 0 1.12436 0 2.51132V25.4887C0 26.8756 1.12436 28 2.51132 28H25.4887C26.8756 28 28 26.8756 28 25.4887V2.51132C28 1.12436 26.8756 0 25.4887 0Z"
+                fill="#2CF8E5"
+            />
+            <path
+                d="M10.6581 5.47342C11.1541 4.97743 12.0029 5.32902 12.0029 6.03093V20.4271C12.0029 21.1692 12.9333 21.4994 13.4017 20.9243L19.7955 13.0689C20.2639 12.4938 21.1943 12.8253 21.1943 13.5662V21.9866C21.1943 22.4223 20.8415 22.7752 20.4058 22.7752H7.35569C6.91998 22.7752 6.56714 22.4223 6.56714 21.9866V10.7849C6.56714 10.6041 6.62992 10.4283 6.74419 10.2876L10.6581 5.47342Z"
+                fill="#0A082B"
+            />
+            <path
+                d="M19.2042 9.68116C20.4345 9.68116 21.4318 8.68386 21.4318 7.45362C21.4318 6.22338 20.4345 5.22607 19.2042 5.22607C17.974 5.22607 16.9767 6.22338 16.9767 7.45362C16.9767 8.68386 17.974 9.68116 19.2042 9.68116Z"
+                fill="#0A082B"
+            />
+        </svg>
+    );
+}
+
+/** The two devices, each receiving the request: shows the person where to look. */
+function DevicesArt(): JSX.Element {
+    const card = (small: boolean): JSX.Element => (
+        <div
+            className={
+                small ? "mx_LeveragersIdentity_notif mx_LeveragersIdentity_notif_small" : "mx_LeveragersIdentity_notif"
+            }
+        >
+            <div className="mx_LeveragersIdentity_notifTop">
+                <Mark size={small ? 9 : 11} />
+                <b>Agents</b>
+                <span>{_t("leveragers_identity|notif_time")}</span>
+            </div>
+            <span className="mx_LeveragersIdentity_notifTitle">{_t("leveragers_identity|notif_title")}</span>
+            <span className="mx_LeveragersIdentity_notifBody">{_t("leveragers_identity|notif_body")}</span>
+            <div className="mx_LeveragersIdentity_notifActions">
+                <span>{_t("leveragers_identity|notif_decline")}</span>
+                <span className="mx_LeveragersIdentity_notifOk">{_t("leveragers_identity|notif_accept")}</span>
+            </div>
+        </div>
+    );
+    return (
+        <div className="mx_LeveragersIdentity_devices" aria-hidden="true">
+            <div className="mx_LeveragersIdentity_laptop">
+                <div className="mx_LeveragersIdentity_screen">
+                    <div className="mx_LeveragersIdentity_app">
+                        <div className="mx_LeveragersIdentity_appSide">
+                            <i />
+                            <i />
+                            <i />
+                            <i />
+                        </div>
+                        <div className="mx_LeveragersIdentity_appMain">
+                            <i />
+                            <i className="mx_LeveragersIdentity_appMine" />
+                            <i />
+                        </div>
+                    </div>
+                    {card(false)}
+                </div>
+                <div className="mx_LeveragersIdentity_base" />
+            </div>
+            <div className="mx_LeveragersIdentity_phone">
+                <div className="mx_LeveragersIdentity_notch" />
+                <span className="mx_LeveragersIdentity_time">9:41</span>
+                {card(true)}
+            </div>
+        </div>
+    );
+}
+
+/** A pending request for the recovery key, answered by the key screen. */
+interface PendingKey extends KeyPromptRequest {
+    resolve: (result: KeyParams | false) => void;
+}
+
+/** Checks what the person typed, as a recovery key first, then as a passphrase if the key has one. */
+async function checkKeyEntry(pending: KeyPromptRequest, typed: string): Promise<KeyParams | null> {
+    const value = typed.trim();
+    if (!value) return null;
+    try {
+        const input = { recoveryKey: value };
+        if (await pending.checkPrivateKey(input)) return input;
+    } catch {
+        // not a recovery key
+    }
+    if (pending.keyInfo.passphrase?.salt && pending.keyInfo.passphrase?.iterations) {
+        try {
+            const input = { passphrase: value };
+            if (await pending.checkPrivateKey(input)) return input;
+        } catch {
+            // not the passphrase either
+        }
+    }
+    return null;
+}
+
+/**
+ * After the other device has confirmed this one, the cross-signing keys arrive a moment later (they are sent by the
+ * other device): wait for them, up to 30 seconds.
+ */
+async function waitForCrossSigning(): Promise<boolean> {
+    for (let i = 0; i < 30; i++) {
+        try {
+            if (await MatrixClientPeg.safeGet().getCrypto()?.getCrossSigningKeyId()) return true;
+        } catch (e) {
+            logger.error("Failed to read the cross-signing key", e);
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, 1000));
+    }
+    return false;
+}
+
+interface PageProps {
+    children: ReactNode;
+    onBack?: () => void;
+    footer?: boolean;
+}
+
+/** The plain layout of our passage and error pages: brand on top, one centred column, sign out at the bottom. */
+function Page({ children, onBack, footer }: PageProps): JSX.Element {
+    return (
+        <div className="mx_LeveragersIdentity">
+            <header className="mx_LeveragersIdentity_header">
+                <div className="mx_LeveragersIdentity_lockup">
+                    <Mark />
+                    <div>
+                        <b>Agents</b>
+                        <i>by Leveragers</i>
+                    </div>
+                </div>
+            </header>
+            <main className="mx_LeveragersIdentity_main">
+                <div className="mx_LeveragersIdentity_box">
+                    {onBack && (
+                        <button type="button" className="mx_LeveragersIdentity_back" onClick={onBack}>
+                            <BackIcon />
+                            <span>{_t("action|back")}</span>
+                        </button>
+                    )}
+                    {children}
+                </div>
+            </main>
+            <footer className="mx_LeveragersIdentity_footer">
+                {footer && (
+                    <button
+                        type="button"
+                        className="mx_LeveragersIdentity_footLink"
+                        onClick={() => dispatcher.dispatch({ action: "logout" })}
+                    >
+                        {_t("leveragers_identity|sign_out")}
+                    </button>
+                )}
+            </footer>
+        </div>
+    );
+}
+
+/**
+ * Leveragers: the screen shown at sign-in on a new computer, in place of Element's "Confirm your digital identity".
+ * Confirming is required: there is no "later" and no reset of the identity, except when the account has neither
+ * another device nor a recovery key (nothing else could ever unlock it). Everything happens in the page: the request
+ * sent to the other device, the symbols to compare and the recovery key, which Element showed in dialogs on top.
+ */
+export function IdentityConfirm({ onFinished, anyEncryptedRooms }: Props): JSX.Element | null {
+    const store = SetupEncryptionStore.sharedInstance();
+    const [phase, setPhase] = useState<Phase | undefined>(store.phase);
+    const [request, setRequest] = useState<VerificationRequest | null>(store.verificationRequest);
+    const [requestPhase, setRequestPhase] = useState<VerificationPhase | undefined>(store.verificationRequest?.phase);
+    // Kept with the request they belong to, so that a new request starts clean.
+    const [sasOf, setSasOf] = useState<{ request: VerificationRequest; callbacks: ShowSasCallbacks } | null>(null);
+    const [sasSentFor, setSasSentFor] = useState<VerificationRequest | null>(null);
+    const [silentFor, setSilentFor] = useState<VerificationRequest | null>(null);
+    const [cancelled, setCancelled] = useState(false);
+    const [pendingKey, setPendingKey] = useState<PendingKey | null>(null);
+    const [keyText, setKeyText] = useState("");
+    const [keyWrong, setKeyWrong] = useState(false);
+    const [keyChecking, setKeyChecking] = useState(false);
+    const [finishing, setFinishing] = useState(false);
+    const [confirmed, setConfirmed] = useState(false);
+    const startedSas = useRef(false);
+
+    // Follow the store: phase, and a request started from another device.
+    useEffect(() => {
+        const onUpdate = (): void => {
+            if (store.phase === Phase.Finished) {
+                onFinished();
+                return;
+            }
+            setPhase(store.phase);
+            if (store.verificationRequest) setRequest(store.verificationRequest);
+        };
+        store.on("update", onUpdate);
+        return () => {
+            store.off("update", onUpdate);
+        };
+    }, [store, onFinished]);
+
+    // Ask for the recovery key in this page while it is shown.
+    useEffect(() => {
+        setKeyPrompt(
+            (req) =>
+                new Promise<KeyParams | false>((resolve) => {
+                    setKeyText("");
+                    setKeyWrong(false);
+                    setPendingKey({ ...req, resolve });
+                }),
+        );
+        return () => setKeyPrompt(null);
+    }, []);
+
+    // Follow the request: start the emoji comparison once the other device has accepted.
+    useEffect(() => {
+        if (!request) return;
+        startedSas.current = false;
+        let verifierWatched = false;
+        const onShowSas = (): void => {
+            const callbacks = request.verifier?.getShowSasCallbacks();
+            if (callbacks) setSasOf({ request, callbacks });
+        };
+        const onChange = (): void => {
+            setRequestPhase(request.phase);
+            if (request.phase === VerificationPhase.Cancelled) {
+                setCancelled(true);
+                setRequest(null);
+                return;
+            }
+            if (request.phase === VerificationPhase.Done) {
+                // The store only follows requests started from another device: say so ourselves once the
+                // cross-signing keys can be read (the store would show Done at that point too).
+                setFinishing(true);
+                setRequest(null);
+                void waitForCrossSigning().then((ok) => {
+                    if (ok) setConfirmed(true);
+                    else setFinishing(false);
+                });
+                return;
+            }
+            if (
+                request.phase === VerificationPhase.Ready &&
+                !request.verifier &&
+                !startedSas.current &&
+                request.otherPartySupportsMethod(VerificationMethod.Sas)
+            ) {
+                startedSas.current = true;
+                request.startVerification(VerificationMethod.Sas).catch((e) => logger.error("Failed to start SAS", e));
+            }
+            if (request.verifier && !verifierWatched) {
+                verifierWatched = true;
+                request.verifier.on(VerifierEvent.ShowSas, onShowSas);
+                onShowSas();
+                request.verifier.verify().catch((e) => logger.error("Verification failed", e));
+            }
+        };
+        request.on(VerificationRequestEvent.Change, onChange);
+        onChange();
+        return () => {
+            request.off(VerificationRequestEvent.Change, onChange);
+            request.verifier?.off(VerifierEvent.ShowSas, onShowSas);
+        };
+    }, [request]);
+
+    // Say so when the other device does not answer.
+    useEffect(() => {
+        if (!request || requestPhase !== VerificationPhase.Requested) return;
+        const id = window.setTimeout(() => setSilentFor(request), REQUEST_SILENCE_MS);
+        return () => window.clearTimeout(id);
+    }, [request, requestPhase]);
+
+    const sendRequest = useCallback((): void => {
+        setCancelled(false);
+        const previous = request;
+        if (previous && previous.phase !== VerificationPhase.Done) {
+            previous.cancel().catch((e) => logger.error("Failed to cancel verification", e));
+        }
+        MatrixClientPeg.safeGet()
+            .getCrypto()!
+            .requestOwnUserVerification()
+            .then((r) => {
+                setRequestPhase(r.phase);
+                setRequest(r);
+            })
+            .catch((e) => logger.error("Failed to request verification", e));
+    }, [request]);
+
+    const cancelRequest = (): void => {
+        request?.cancel().catch((e) => logger.error("Failed to cancel verification", e));
+        setRequest(null);
+        setCancelled(false);
+    };
+
+    const onUseKey = (): void => {
+        setCancelled(false);
+        if (request) cancelRequest();
+        void store.usePassPhrase();
+    };
+
+    const submitKey = async (): Promise<void> => {
+        if (!pendingKey || keyChecking) return;
+        setKeyChecking(true);
+        const params = await checkKeyEntry(pendingKey, keyText);
+        setKeyChecking(false);
+        if (!params) {
+            setKeyWrong(true);
+            return;
+        }
+        pendingKey.resolve(params);
+        setPendingKey(null);
+    };
+
+    const leaveKey = (): void => {
+        pendingKey?.resolve(false);
+        setPendingKey(null);
+    };
+
+    const resetIdentity = (): void => {
+        Modal.createDialog(ResetIdentityDialog, {
+            onReset: () => store.done(),
+            onSignOut: () => dispatcher.dispatch({ action: "logout" }),
+            variant: anyEncryptedRooms ? "no_verification_method" : "no_encrypted_rooms",
+        });
+    };
+
+    const sas = request && sasOf?.request === request ? sasOf.callbacks : null;
+    const sasSent = !!request && sasSentFor === request;
+    const silent = !!request && silentFor === request && requestPhase === VerificationPhase.Requested;
+
+    // ── Recovery key ──
+    if (pendingKey) {
+        return (
+            <Page onBack={leaveKey}>
+                <div className="mx_LeveragersIdentity_icon">
+                    <KeyIcon />
+                </div>
+                <h1>{_t("leveragers_identity|key_title")}</h1>
+                <p>{_t("leveragers_identity|key_description")}</p>
+                <form
+                    className="mx_LeveragersIdentity_form"
+                    onSubmit={(ev) => {
+                        ev.preventDefault();
+                        void submitKey();
+                    }}
+                >
+                    <label
+                        className={
+                            keyWrong
+                                ? "mx_LeveragersIdentity_field mx_LeveragersIdentity_field_wrong"
+                                : "mx_LeveragersIdentity_field"
+                        }
+                    >
+                        <span>{_t("leveragers_identity|key_label")}</span>
+                        <textarea
+                            rows={2}
+                            spellCheck={false}
+                            autoComplete="off"
+                            autoFocus
+                            value={keyText}
+                            placeholder="EsTx 1234 …"
+                            onChange={(ev) => {
+                                setKeyText(ev.target.value);
+                                setKeyWrong(false);
+                            }}
+                            onKeyDown={(ev) => {
+                                if (ev.key === "Enter" && !ev.shiftKey) {
+                                    ev.preventDefault();
+                                    void submitKey();
+                                }
+                            }}
+                        />
+                        {keyWrong && <span role="alert">{_t("leveragers_identity|key_wrong")}</span>}
+                    </label>
+                    <div className="mx_LeveragersIdentity_actions">
+                        <button
+                            type="submit"
+                            className="mx_LeveragersIdentity_button"
+                            disabled={!keyText.trim() || keyChecking}
+                        >
+                            {_t("leveragers_identity|key_confirm")}
+                        </button>
+                    </div>
+                </form>
+                <p className="mx_LeveragersIdentity_tip">{_t("leveragers_identity|key_help")}</p>
+            </Page>
+        );
+    }
+
+    // ── Confirmed ──
+    if (phase === Phase.Done || confirmed) {
+        return (
+            <Page>
+                <div className="mx_LeveragersIdentity_done">
+                    <CheckIcon />
+                </div>
+                <h1>{_t("leveragers_identity|done_title")}</h1>
+                <p>{_t("leveragers_identity|done_description")}</p>
+                <div className="mx_LeveragersIdentity_actions">
+                    <button type="button" className="mx_LeveragersIdentity_button" onClick={() => store.done()}>
+                        {_t("leveragers_identity|done_action")}
+                    </button>
+                </div>
+            </Page>
+        );
+    }
+
+    // ── Symbols to compare ──
+    if (request && sas?.sas.emoji) {
+        return (
+            <Page>
+                <p className="mx_LeveragersIdentity_step">{_t("leveragers_identity|step", { n: 2 })}</p>
+                <h1>{_t("leveragers_identity|sas_title")}</h1>
+                <p>{_t("leveragers_identity|sas_description")}</p>
+                <SasEmoji
+                    className="mx_LeveragersIdentity_emoji"
+                    emoji={sas.sas.emoji.map((e) => e[0]) as ComponentProps<typeof SasEmoji>["emoji"]}
+                />
+                <div className="mx_LeveragersIdentity_actions">
+                    <button
+                        type="button"
+                        className="mx_LeveragersIdentity_button"
+                        disabled={sasSent}
+                        onClick={() => {
+                            setSasSentFor(request);
+                            sas.confirm().catch((e) => logger.error("Failed to confirm SAS", e));
+                        }}
+                    >
+                        {sasSent ? _t("leveragers_identity|sas_waiting") : _t("leveragers_identity|sas_match")}
+                    </button>
+                    <button
+                        type="button"
+                        className="mx_LeveragersIdentity_button mx_LeveragersIdentity_button_ghost"
+                        disabled={sasSent}
+                        onClick={() => sas.mismatch()}
+                    >
+                        {_t("leveragers_identity|sas_no_match")}
+                    </button>
+                </div>
+            </Page>
+        );
+    }
+
+    // ── Waiting for the other device ──
+    if (request) {
+        const hasKey = !!store.keyInfo;
+        if (silent) {
+            return (
+                <Page onBack={cancelRequest}>
+                    <div className="mx_LeveragersIdentity_icon">
+                        <DevicesIcon />
+                    </div>
+                    <h1>{_t("leveragers_identity|silent_title")}</h1>
+                    <p>{_t("leveragers_identity|silent_description")}</p>
+                    <div className="mx_LeveragersIdentity_actions">
+                        <button type="button" className="mx_LeveragersIdentity_button" onClick={sendRequest}>
+                            {_t("leveragers_identity|silent_resend")}
+                        </button>
+                        {hasKey && (
+                            <button type="button" className="mx_LeveragersIdentity_link" onClick={onUseKey}>
+                                {_t("leveragers_identity|use_key")}
+                            </button>
+                        )}
+                    </div>
+                </Page>
+            );
+        }
+        return (
+            <Page>
+                <DevicesArt />
+                <p className="mx_LeveragersIdentity_step">{_t("leveragers_identity|step", { n: 1 })}</p>
+                <h1>{_t("leveragers_identity|waiting_title")}</h1>
+                <p>{_t("leveragers_identity|waiting_description")}</p>
+                <p className="mx_LeveragersIdentity_status">
+                    <span className="mx_LeveragersIdentity_dot" />
+                    {_t("leveragers_identity|waiting_status")}
+                </p>
+                <div className="mx_LeveragersIdentity_actions">
+                    <button
+                        type="button"
+                        className="mx_LeveragersIdentity_button mx_LeveragersIdentity_button_ghost"
+                        onClick={cancelRequest}
+                    >
+                        {_t("action|cancel")}
+                    </button>
+                </div>
+            </Page>
+        );
+    }
+
+    // ── Choice ──
+    if (phase === Phase.Intro && !finishing) {
+        const hasDevice = !!store.hasDevicesToVerifyAgainst;
+        const hasKey = !!store.keyInfo;
+        return (
+            <Page footer>
+                <div className="mx_LeveragersIdentity_icon">
+                    <ShieldIcon />
+                </div>
+                <h1>{_t("leveragers_identity|intro_title")}</h1>
+                <p>
+                    {hasDevice
+                        ? _t("leveragers_identity|intro_description")
+                        : _t("leveragers_identity|alone_description")}
+                </p>
+                {cancelled && <p className="mx_LeveragersIdentity_notice">{_t("leveragers_identity|cancelled")}</p>}
+                <button
+                    type="button"
+                    className="mx_LeveragersIdentity_option"
+                    disabled={!hasDevice}
+                    onClick={sendRequest}
+                >
+                    <span className="mx_LeveragersIdentity_optionIcon">
+                        <DevicesIcon />
+                    </span>
+                    <span className="mx_LeveragersIdentity_optionText">
+                        <b>{_t("leveragers_identity|device_title")}</b>
+                        <small>
+                            {hasDevice
+                                ? _t("leveragers_identity|device_description")
+                                : _t("leveragers_identity|device_none")}
+                        </small>
+                    </span>
+                    {hasDevice && (
+                        <span className="mx_LeveragersIdentity_optionChevron">
+                            <ChevronIcon />
+                        </span>
+                    )}
+                </button>
+                {!hasDevice && hasKey && (
+                    <p className="mx_LeveragersIdentity_tip">{_t("leveragers_identity|alone_tip")}</p>
+                )}
+                <div className="mx_LeveragersIdentity_actions">
+                    {hasKey && (
+                        <button
+                            type="button"
+                            className={
+                                hasDevice
+                                    ? "mx_LeveragersIdentity_link"
+                                    : "mx_LeveragersIdentity_button mx_LeveragersIdentity_button_ghost"
+                            }
+                            onClick={onUseKey}
+                        >
+                            {_t("leveragers_identity|use_key")}
+                        </button>
+                    )}
+                    {!hasDevice && !hasKey && (
+                        <button type="button" className="mx_LeveragersIdentity_link" onClick={resetIdentity}>
+                            {_t("leveragers_identity|start_over")}
+                        </button>
+                    )}
+                </div>
+            </Page>
+        );
+    }
+
+    // ── Loading, or keys being restored ──
+    return (
+        <Page>
+            <Spinner />
+        </Page>
+    );
+}

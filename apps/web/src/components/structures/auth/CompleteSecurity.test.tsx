@@ -9,14 +9,17 @@ Please see LICENSE files in the repository root for full details.
 
 import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 import React from "react";
-import { act, render, screen } from "test-utils-rtl";
+import { act, fireEvent, render, screen } from "test-utils-rtl";
 import EventEmitter from "node:events";
 import { stubClient, tearDownAfterTest } from "test-utils";
 
 import CompleteSecurity from "./CompleteSecurity";
 import { Phase, SetupEncryptionStore } from "../../../stores/SetupEncryptionStore";
 import SdkConfig from "../../../SdkConfig";
-import { KnownMembership, Room } from "matrix-js-sdk/src/matrix";
+import { KnownMembership, Room, type SecretStorage } from "matrix-js-sdk/src/matrix";
+import { VerificationPhase, VerificationRequestEvent } from "matrix-js-sdk/src/crypto-api";
+
+import { getKeyPrompt } from "../../../utils/leveragers/keyPrompt";
 
 class MockSetupEncryptionStore extends EventEmitter {
     public phase: Phase = Phase.Intro;
@@ -50,63 +53,23 @@ describe("CompleteSecurity", () => {
         vi.restoreAllMocks();
     });
 
-    it("should not render with a cancel button by default", () => {
-        render(<CompleteSecurity onFinished={() => {}} />);
+    // Leveragers: Element's screen (skip button, three equal buttons, "Can't confirm?") is replaced by
+    // IdentityConfirm: confirming is required, another device first, the recovery key as a secondary link, a reset
+    // only when there is neither another device nor a key.
 
-        expect(screen.queryByRole("button", { name: "Skip verification for now" })).not.toBeInTheDocument();
-    });
-
-    it("Renders with a cancel button if forceVerification false", () => {
+    it("never offers to skip, even when verification is not forced", () => {
         vi.spyOn(SdkConfig, "get").mockImplementation((key: string) => {
-            if (key === "forceVerification") {
-                return false;
-            }
-        });
-
-        render(<CompleteSecurity onFinished={() => {}} />);
-
-        expect(screen.getByRole("button", { name: "Skip verification for now" })).toBeInTheDocument();
-    });
-
-    it("Renders without a cancel button if forceVerification true", () => {
-        vi.spyOn(SdkConfig, "get").mockImplementation((key: string) => {
-            if (key === "force_verification") {
-                return true;
-            }
+            if (key === "force_verification") return false;
         });
 
         render(<CompleteSecurity onFinished={() => {}} />);
 
         expect(screen.queryByRole("button", { name: "Skip verification for now" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Can't confirm?" })).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
     });
 
-    it("Renders a warning if user hits Reset", async () => {
-        // Given there is no recovery key and no other devices
-        const store = tearDownAfterTest(new SetupEncryptionStore());
-        vi.spyOn(SetupEncryptionStore, "sharedInstance").mockReturnValue(store);
-        const panel = await act(() => render(<CompleteSecurity onFinished={() => {}} />));
-
-        // No recovery methods are available, so their buttons are disabled.
-        expect(screen.getByText("Use recovery key")).toHaveAttribute("aria-disabled", "true");
-        expect(screen.getByText("Use another device")).toHaveAttribute("aria-disabled", "true");
-
-        // The "Can't confirm?" button is visible, enabled and is primary.
-        expect(screen.queryByRole("button", { name: "Can't confirm?" })).toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Can't confirm?" })).toHaveAttribute("data-kind", "primary");
-
-        // And you also have the option to sign out
-        expect(screen.queryByRole("button", { name: "Sign out" })).toBeInTheDocument();
-
-        // When we hit "Can't confirm?"
-        await act(async () => panel.getByRole("button", { name: "Can't confirm?" }).click());
-
-        // Then the reset identity dialog appears
-        expect(screen.getByRole("heading", { name: "You need to reset your digital identity" })).toBeInTheDocument();
-        expect(panel.getByRole("button", { name: "Continue" })).toBeInTheDocument();
-    });
-
-    it("Allows verifying with another device if one is available", async () => {
-        // Given there is no recovery key but there are other devices
+    it("offers another device first, without a recovery key link when there is no key", async () => {
         const store = tearDownAfterTest(new SetupEncryptionStore());
         vi.spyOn(store, "fetchKeyInfo").mockImplementation(async () => {
             store.hasDevicesToVerifyAgainst = true;
@@ -114,30 +77,15 @@ describe("CompleteSecurity", () => {
             store.emit("update");
         });
         vi.spyOn(SetupEncryptionStore, "sharedInstance").mockReturnValue(store);
-        const panel = await act(() => render(<CompleteSecurity onFinished={() => {}} />));
+        await act(() => render(<CompleteSecurity onFinished={() => {}} />));
 
-        // "Use recovery key" should be disabled
-        expect(screen.getByText("Use recovery key")).toHaveAttribute("aria-disabled", "true");
-
-        // But "Use another device" and "Can't confirm?" are visible and enabled.
-        expect(screen.queryByRole("button", { name: "Use another device" })).toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Can't confirm?" })).toBeInTheDocument();
-
-        // The "Can't confirm?" button is secondary because it is a last resort
-        expect(screen.queryByRole("button", { name: "Can't confirm?" })).toHaveAttribute("data-kind", "secondary");
-
-        // When we hit "Can't confirm?"
-        await act(async () => panel.getByRole("button", { name: "Can't confirm?" }).click());
-
-        // Then the reset identity dialog appears, and should have a different
-        // title from when there were no verification methods available.
-        expect(
-            screen.getByRole("heading", { name: "Can't confirm? You’ll need to reset your digital identity." }),
-        ).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "Confirm it's you" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: /With another device/ })).toBeEnabled();
+        expect(screen.queryByRole("button", { name: "Use a recovery key" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Start over on this computer" })).not.toBeInTheDocument();
     });
 
-    it("Allows verifying with recovery key if one is available", async () => {
-        // Given there are no other devices but there is a recovery key
+    it("offers the recovery key when there is no other device", async () => {
         const store = tearDownAfterTest(new SetupEncryptionStore());
         vi.spyOn(store, "fetchKeyInfo").mockImplementation(async () => {
             store.keyInfo = {} as any;
@@ -145,76 +93,126 @@ describe("CompleteSecurity", () => {
             store.emit("update");
         });
         vi.spyOn(SetupEncryptionStore, "sharedInstance").mockReturnValue(store);
-        const panel = await act(() => render(<CompleteSecurity onFinished={() => {}} />));
+        await act(() => render(<CompleteSecurity onFinished={() => {}} />));
 
-        // "Use another device" should be disabled
-        expect(screen.getByText("Use another device")).toHaveAttribute("aria-disabled", "true");
-
-        // But "Use recovery key" and "Can't confirm?" are visible and enabled.
-        expect(screen.queryByRole("button", { name: "Use recovery key" })).toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Can't confirm?" })).toBeInTheDocument();
-
-        // The "Can't confirm?" button is secondary because it is a last resort
-        expect(screen.queryByRole("button", { name: "Can't confirm?" })).toHaveAttribute("data-kind", "secondary");
-
-        // When we hit "Can't confirm?"
-        await act(async () => panel.getByRole("button", { name: "Can't confirm?" }).click());
-
-        // Then the reset identity dialog appears, and should have a different
-        // title from when there were no verification methods available.
-        expect(
-            screen.getByRole("heading", { name: "Can't confirm? You’ll need to reset your digital identity." }),
-        ).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: /With another device/ })).toBeDisabled();
+        expect(screen.getByRole("button", { name: "Use a recovery key" })).toBeEnabled();
+        expect(screen.queryByRole("button", { name: "Start over on this computer" })).not.toBeInTheDocument();
     });
 
-    it("Launches reset dialog with 'no_recovery_key' variant when I have no way to verify", async () => {
-        // Given there are no other devices, no recovery key but I do have encrypted rooms
+    it("asks for the recovery key in the page and checks it", async () => {
         const store = tearDownAfterTest(new SetupEncryptionStore());
+        vi.spyOn(store, "fetchKeyInfo").mockImplementation(async () => {
+            store.keyInfo = {} as any;
+            store.phase = Phase.Intro;
+            store.emit("update");
+        });
+        const keyInfo = {} as SecretStorage.SecretStorageKeyDescription;
+        const checkPrivateKey = vi.fn(async (input: { recoveryKey?: string }) => input.recoveryKey === "good key");
+        let answer: Promise<unknown> | undefined;
+        vi.spyOn(store, "usePassPhrase").mockImplementation(async () => {
+            answer = getKeyPrompt()!({ keyInfo, checkPrivateKey });
+        });
         vi.spyOn(SetupEncryptionStore, "sharedInstance").mockReturnValue(store);
-        const panel = await act(() => render(<CompleteSecurity onFinished={() => {}} anyEncryptedRooms={true} />));
+        await act(() => render(<CompleteSecurity onFinished={() => {}} />));
 
-        // When we hit "Can't confirm?"
-        await act(async () => panel.getByRole("button", { name: "Can't confirm?" }).click());
+        await act(async () => screen.getByRole("button", { name: "Use a recovery key" }).click());
+        expect(screen.getByRole("heading", { name: "Enter your recovery key" })).toBeInTheDocument();
+        expect(screen.getByText("Don't have your key? Ask the Leveragers team for it.")).toBeInTheDocument();
 
-        // Then the reset identity dialog appears, telling you that you have no
-        // option, so you may as well reset.
-        expect(screen.getByRole("heading", { name: "You need to reset your digital identity" })).toBeInTheDocument();
+        const field = screen.getByRole("textbox", { name: "Recovery key" });
+        await act(async () => fireEvent.change(field, { target: { value: "bad key" } }));
+        await act(async () => screen.getByRole("button", { name: "Confirm" }).click());
+        expect(screen.getByRole("alert")).toHaveTextContent("This key doesn't match.");
 
-        expect(
-            screen.getByText(
-                "You don't have access to any other verified devices or a recovery key, so you'll need to reset your digital identity to continue using the app.",
-            ),
-        ).toBeInTheDocument();
-
-        // Including a warning about losing chat history
-        expect(
-            screen.getByText("You'll lose any encrypted chat history that's stored only on the server"),
-        ).toBeInTheDocument();
+        await act(async () => fireEvent.change(field, { target: { value: "good key" } }));
+        await act(async () => screen.getByRole("button", { name: "Confirm" }).click());
+        await expect(answer).resolves.toEqual({ recoveryKey: "good key" });
     });
 
-    it("Launches reset dialog with 'no_encrypted_rooms' variant when I have no encrypted rooms", async () => {
-        // Given there are no other devices, no recovery key and no encrypted rooms
+    it("offers to start over only when there is neither another device nor a key", async () => {
         const store = tearDownAfterTest(new SetupEncryptionStore());
         vi.spyOn(SetupEncryptionStore, "sharedInstance").mockReturnValue(store);
-        const panel = await act(() => render(<CompleteSecurity onFinished={() => {}} anyEncryptedRooms={false} />));
+        await act(() => render(<CompleteSecurity onFinished={() => {}} anyEncryptedRooms={true} />));
 
-        // When we hit "Can't confirm?"
-        await act(async () => panel.getByRole("button", { name: "Can't confirm?" }).click());
+        expect(screen.getByRole("button", { name: /With another device/ })).toBeDisabled();
+        expect(screen.queryByRole("button", { name: "Use a recovery key" })).not.toBeInTheDocument();
 
-        // Then the reset identity dialog appears, telling you that you have no
-        // encrypted rooms, so this is not too bad.
+        await act(async () => screen.getByRole("button", { name: "Start over on this computer" }).click());
         expect(screen.getByRole("heading", { name: "You need to reset your digital identity" })).toBeInTheDocument();
+    });
 
-        expect(
-            screen.getByText(
-                "You don't have access to any other verified devices or a recovery key, so you'll need to reset your digital identity to continue using the app.",
-            ),
-        ).toBeInTheDocument();
+    it("compares the symbols in the page once the other device accepts", async () => {
+        const client = stubClient();
+        const store = tearDownAfterTest(new SetupEncryptionStore());
+        vi.spyOn(store, "fetchKeyInfo").mockImplementation(async () => {
+            store.hasDevicesToVerifyAgainst = true;
+            store.phase = Phase.Intro;
+            store.emit("update");
+        });
+        vi.spyOn(SetupEncryptionStore, "sharedInstance").mockReturnValue(store);
 
-        // In particular, there is NO warning about losing chat history
-        expect(
-            screen.queryByText("You'll lose any encrypted chat history that's stored only on the server"),
-        ).not.toBeInTheDocument();
+        const sasCallbacks = {
+            sas: { emoji: Array(7).fill(["🐶", "dog"]) },
+            confirm: vi.fn().mockResolvedValue(undefined),
+            mismatch: vi.fn(),
+            cancel: vi.fn(),
+        };
+        const verifier = Object.assign(new EventEmitter(), {
+            getShowSasCallbacks: vi.fn().mockReturnValue(sasCallbacks),
+            verify: vi.fn().mockResolvedValue(undefined),
+        });
+        const request = Object.assign(new EventEmitter(), {
+            phase: VerificationPhase.Requested,
+            verifier: undefined as unknown,
+            otherPartySupportsMethod: vi.fn().mockReturnValue(true),
+            startVerification: vi.fn(async () => {
+                request.verifier = verifier;
+                request.phase = VerificationPhase.Started;
+                request.emit(VerificationRequestEvent.Change);
+            }),
+            cancel: vi.fn().mockResolvedValue(undefined),
+        });
+        (client.getCrypto() as any).requestOwnUserVerification = vi.fn().mockResolvedValue(request);
+        await act(() => render(<CompleteSecurity onFinished={() => {}} />));
+
+        await act(async () => screen.getByRole("button", { name: /With another device/ }).click());
+        expect(screen.getByRole("heading", { name: "Accept the request on your other device" })).toBeInTheDocument();
+
+        // the other device accepts: we start the emoji comparison ourselves
+        await act(async () => {
+            request.phase = VerificationPhase.Ready;
+            request.emit(VerificationRequestEvent.Change);
+        });
+        expect(request.startVerification).toHaveBeenCalled();
+        expect(screen.getByRole("heading", { name: "Do the symbols match?" })).toBeInTheDocument();
+
+        await act(async () => screen.getByRole("button", { name: "Yes, they match" }).click());
+        expect(sasCallbacks.confirm).toHaveBeenCalled();
+        expect(screen.getByRole("button", { name: "Waiting for your other device…" })).toBeDisabled();
+
+        // both devices agree: the page says so
+        (client.getCrypto() as any).getCrossSigningKeyId = vi.fn().mockResolvedValue("master key");
+        await act(async () => {
+            request.phase = VerificationPhase.Done;
+            request.emit(VerificationRequestEvent.Change);
+        });
+        expect(screen.getByRole("heading", { name: "You're all set" })).toBeInTheDocument();
+    });
+
+    it("ends on a confirmation page that opens the app", async () => {
+        const store = tearDownAfterTest(new SetupEncryptionStore());
+        vi.spyOn(store, "fetchKeyInfo").mockImplementation(async () => {
+            store.phase = Phase.Done;
+            store.emit("update");
+        });
+        vi.spyOn(SetupEncryptionStore, "sharedInstance").mockReturnValue(store);
+        const onFinished = vi.fn();
+        await act(() => render(<CompleteSecurity onFinished={onFinished} />));
+
+        expect(screen.getByRole("heading", { name: "You're all set" })).toBeInTheDocument();
+        await act(async () => screen.getByRole("button", { name: "Open Agents" }).click());
+        expect(onFinished).toHaveBeenCalled();
     });
 
     it("Finds encrypted rooms when they exist", () => {

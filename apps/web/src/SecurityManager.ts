@@ -18,6 +18,7 @@ import AccessSecretStorageDialog, {
     type KeyParams,
 } from "./components/views/dialogs/security/AccessSecretStorageDialog";
 import InteractiveAuthDialog from "./components/views/dialogs/InteractiveAuthDialog";
+import { getKeyPrompt } from "./utils/leveragers/keyPrompt";
 
 // This stores the secret storage private keys in memory for the JS SDK. This is
 // only meant to act as a cache to avoid prompting the user multiple times
@@ -107,18 +108,19 @@ async function getSecretStorageKey(
 
     logger.debug(`getSecretStorageKey: prompting user for key ${keyId}`);
     const inputToKey = makeInputToKey(keyInfo);
-    const { finished } = Modal.createDialog(
-        AccessSecretStorageDialog,
-        /* props= */
-        {
-            keyInfo,
-            checkPrivateKey: async (input: KeyParams): Promise<boolean> => {
-                const key = await inputToKey(input);
-                return MatrixClientPeg.safeGet().secretStorage.checkKey(key, keyInfo);
-            },
-        },
-    );
-    const [keyParams] = await finished;
+    const checkPrivateKey = async (input: KeyParams): Promise<boolean> => {
+        const key = await inputToKey(input);
+        return MatrixClientPeg.safeGet().secretStorage.checkKey(key, keyInfo);
+    };
+    // Leveragers: the identity confirmation screen asks for the key in its own page when it is shown
+    const keyPrompt = getKeyPrompt();
+    let keyParams: KeyParams | false | undefined;
+    if (keyPrompt) {
+        keyParams = await keyPrompt({ keyInfo, checkPrivateKey });
+    } else {
+        const { finished } = Modal.createDialog(AccessSecretStorageDialog, /* props= */ { keyInfo, checkPrivateKey });
+        [keyParams] = await finished;
+    }
     if (!keyParams) {
         throw new AccessCancelledError();
     }
