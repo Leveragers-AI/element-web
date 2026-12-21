@@ -19,10 +19,8 @@ import { SasEmoji } from "@element-hq/web-shared-components";
 
 import { _t } from "../../../languageHandler";
 import { MatrixClientPeg } from "../../../MatrixClientPeg";
-import Modal from "../../../Modal";
 import dispatcher from "../../../dispatcher/dispatcher";
 import { Phase, SetupEncryptionStore } from "../../../stores/SetupEncryptionStore";
-import { ResetIdentityDialog } from "../dialogs/ResetIdentityDialog";
 import Spinner from "../elements/Spinner";
 import { type KeyParams } from "../dialogs/security/AccessSecretStorageDialog";
 import { type KeyPromptRequest, setKeyPrompt } from "../../../utils/leveragers/keyPrompt";
@@ -33,8 +31,6 @@ export const REQUEST_SILENCE_MS = 45000;
 interface Props {
     /** Called when the person is through (device confirmed and "Open Agents" clicked). */
     onFinished: () => void;
-    /** True if the account already has encrypted conversations (only for the last-resort reset). */
-    anyEncryptedRooms?: boolean;
 }
 
 const svg = (body: ReactNode, size = 24, strokeWidth = 1.6): JSX.Element => (
@@ -244,11 +240,11 @@ function Page({ children, onBack, footer }: PageProps): JSX.Element {
 
 /**
  * Leveragers: the screen shown at sign-in on a new computer, in place of Element's "Confirm your digital identity".
- * Confirming is required: there is no "later" and no reset of the identity, except when the account has neither
- * another device nor a recovery key (nothing else could ever unlock it). Everything happens in the page: the request
+ * Confirming is required: there is no "later" and no reset of the identity (decided by Arnaud, 21/12): without another
+ * device, the recovery key, which the Leveragers team hands out on request. Everything happens in the page: the request
  * sent to the other device, the symbols to compare and the recovery key, which Element showed in dialogs on top.
  */
-export function IdentityConfirm({ onFinished, anyEncryptedRooms }: Props): JSX.Element | null {
+export function IdentityConfirm({ onFinished }: Props): JSX.Element | null {
     const store = SetupEncryptionStore.sharedInstance();
     const [phase, setPhase] = useState<Phase | undefined>(store.phase);
     const [request, setRequest] = useState<VerificationRequest | null>(store.verificationRequest);
@@ -397,14 +393,6 @@ export function IdentityConfirm({ onFinished, anyEncryptedRooms }: Props): JSX.E
     const leaveKey = (): void => {
         pendingKey?.resolve(false);
         setPendingKey(null);
-    };
-
-    const resetIdentity = (): void => {
-        Modal.createDialog(ResetIdentityDialog, {
-            onReset: () => store.done(),
-            onSignOut: () => dispatcher.dispatch({ action: "logout" }),
-            variant: anyEncryptedRooms ? "no_verification_method" : "no_encrypted_rooms",
-        });
     };
 
     const sas = request && sasOf?.request === request ? sasOf.callbacks : null;
@@ -610,26 +598,19 @@ export function IdentityConfirm({ onFinished, anyEncryptedRooms }: Props): JSX.E
                         </span>
                     )}
                 </button>
-                {!hasDevice && hasKey && (
-                    <p className="mx_LeveragersIdentity_tip">{_t("leveragers_identity|alone_tip")}</p>
+                {!hasDevice && (
+                    <p className="mx_LeveragersIdentity_tip">
+                        {hasKey ? _t("leveragers_identity|alone_tip") : _t("leveragers_identity|no_key_contact")}
+                    </p>
                 )}
                 <div className="mx_LeveragersIdentity_actions">
                     {hasKey && (
                         <button
                             type="button"
-                            className={
-                                hasDevice
-                                    ? "mx_LeveragersIdentity_link"
-                                    : "mx_LeveragersIdentity_button mx_LeveragersIdentity_button_ghost"
-                            }
+                            className={hasDevice ? "mx_LeveragersIdentity_link" : "mx_LeveragersIdentity_button"}
                             onClick={onUseKey}
                         >
                             {_t("leveragers_identity|use_key")}
-                        </button>
-                    )}
-                    {!hasDevice && !hasKey && (
-                        <button type="button" className="mx_LeveragersIdentity_link" onClick={resetIdentity}>
-                            {_t("leveragers_identity|start_over")}
                         </button>
                     )}
                 </div>

@@ -54,8 +54,8 @@ describe("CompleteSecurity", () => {
     });
 
     // Leveragers: Element's screen (skip button, three equal buttons, "Can't confirm?") is replaced by
-    // IdentityConfirm: confirming is required, another device first, the recovery key as a secondary link, a reset
-    // only when there is neither another device nor a key.
+    // IdentityConfirm: confirming is required, another device first, the recovery key as a secondary link, no reset
+    // is ever offered (Arnaud, 21/12).
 
     it("never offers to skip, even when verification is not forced", () => {
         vi.spyOn(SdkConfig, "get").mockImplementation((key: string) => {
@@ -82,7 +82,6 @@ describe("CompleteSecurity", () => {
         expect(screen.getByRole("heading", { name: "Confirm it's you" })).toBeInTheDocument();
         expect(screen.getByRole("button", { name: /With another device/ })).toBeEnabled();
         expect(screen.queryByRole("button", { name: "Use a recovery key" })).not.toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Start over on this computer" })).not.toBeInTheDocument();
     });
 
     it("offers the recovery key when there is no other device", async () => {
@@ -97,7 +96,6 @@ describe("CompleteSecurity", () => {
 
         expect(screen.getByRole("button", { name: /With another device/ })).toBeDisabled();
         expect(screen.getByRole("button", { name: "Use a recovery key" })).toBeEnabled();
-        expect(screen.queryByRole("button", { name: "Start over on this computer" })).not.toBeInTheDocument();
     });
 
     it("asks for the recovery key in the page and checks it", async () => {
@@ -130,16 +128,17 @@ describe("CompleteSecurity", () => {
         await expect(answer).resolves.toEqual({ recoveryKey: "good key" });
     });
 
-    it("offers to start over only when there is neither another device nor a key", async () => {
+    it("never offers a reset: without another device nor a key, the person contacts the team", async () => {
         const store = tearDownAfterTest(new SetupEncryptionStore());
         vi.spyOn(SetupEncryptionStore, "sharedInstance").mockReturnValue(store);
         await act(() => render(<CompleteSecurity onFinished={() => {}} anyEncryptedRooms={true} />));
 
         expect(screen.getByRole("button", { name: /With another device/ })).toBeDisabled();
         expect(screen.queryByRole("button", { name: "Use a recovery key" })).not.toBeInTheDocument();
-
-        await act(async () => screen.getByRole("button", { name: "Start over on this computer" }).click());
-        expect(screen.getByRole("heading", { name: "You need to reset your digital identity" })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /reset|start over/i })).not.toBeInTheDocument();
+        expect(
+            screen.getByText("Contact the Leveragers team: they will help you confirm this computer."),
+        ).toBeInTheDocument();
     });
 
     it("compares the symbols in the page once the other device accepts", async () => {

@@ -55,7 +55,7 @@ export default class CompleteSecurity extends React.Component<IProps, IState> {
     public render(): React.ReactNode {
         // Leveragers: our own screen (plain layout, required confirmation, every step in the page) instead of
         // Element's dialog with "Confirm your digital identity".
-        return <IdentityConfirm onFinished={this.props.onFinished} anyEncryptedRooms={this.props.anyEncryptedRooms} />;
+        return <IdentityConfirm onFinished={this.props.onFinished} />;
     }
 
     public static anyEncryptedRooms(client: MatrixClient | null): boolean {
