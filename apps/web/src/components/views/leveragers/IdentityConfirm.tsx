@@ -64,33 +64,36 @@ const svg = (body: ReactNode, size = 24, strokeWidth = 1.6): JSX.Element => (
     </svg>
 );
 
+// Leveragers (Arnaud, 21/12): Lucide icons (ISC licence, lucide-static 0.469.0): shield-check, monitor-smartphone,
+// key-round.
 const ShieldIcon = (): JSX.Element =>
     svg(
         <>
-            <path d="M12 3 19 6v6c0 3.6-2.9 6.9-7 8-4.1-1.1-7-4.4-7-8V6z" />
+            <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
             <path d="m9 12 2 2 4-4" />
         </>,
         26,
+        1.75,
     );
 const DevicesIcon = (): JSX.Element =>
     svg(
         <>
-            <rect x="2.5" y="5" width="13" height="9.5" rx="1.5" />
-            <path d="M1.5 18h11" />
-            <rect x="16" y="9" width="6" height="11" rx="1.5" />
-            <path d="M18.5 17.5h1" />
+            <path d="M18 8V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h8" />
+            <path d="M10 19v-3.96 3.15" />
+            <path d="M7 19h5" />
+            <rect width="6" height="10" x="16" y="12" rx="2" />
         </>,
         22,
+        1.75,
     );
 const KeyIcon = (): JSX.Element =>
     svg(
         <>
-            <circle cx="8" cy="15" r="4" />
-            <path d="m11 12 8.5-8.5" />
-            <path d="m16.5 6.5 2.5 2.5" />
-            <path d="m14 9 1.5 1.5" />
+            <path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+            <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
         </>,
         26,
+        1.75,
     );
 const ChevronIcon = (): JSX.Element => svg(<path d="m9 6 6 6-6 6" />, 18);
 const BackIcon = (): JSX.Element => svg(<path d="M15 6 9 12l6 6" />, 18);
