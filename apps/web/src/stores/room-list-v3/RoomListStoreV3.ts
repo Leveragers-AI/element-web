@@ -102,6 +102,12 @@ export default class RoomListStoreV3 extends AsyncStoreWithClient<EmptyObject> {
      */
     private pendingEmit = false;
 
+    /** Leveragers: the space whose content is being watched, see {@link watchActiveSpace}. */
+    private watchedSpace?: SpaceKey;
+
+    /** Leveragers: whether {@link onActiveSpaceContentChanged} is waiting for the next frame. */
+    private pendingSpaceContent = false;
+
     /** References to the settings watchers, released on {@link destroy}. */
     private readonly settingWatcherRefs: string[];
 
@@ -136,11 +142,39 @@ export default class RoomListStoreV3 extends AsyncStoreWithClient<EmptyObject> {
         super.destroy();
         this.sdkContext.spaceStore.off(UPDATE_SELECTED_SPACE, this.onSpaceStoreUpdate);
         this.sdkContext.spaceStore.off(UPDATE_HOME_BEHAVIOUR, this.onSpaceStoreUpdate);
+        if (this.watchedSpace) this.sdkContext.spaceStore.off(this.watchedSpace, this.onActiveSpaceContentChanged);
         this.settingWatcherRefs.forEach((ref) => SettingsStore.unwatchSetting(ref));
     }
 
     private onSpaceStoreUpdate = (): void => {
+        this.watchActiveSpace();
         this.onActiveSpaceChanged();
+    };
+
+    /**
+     * Leveragers: whether a room belongs to the active space is worked out when the room is inserted. A room that is
+     * added to the space after it was joined stayed out of the list until something happened in it, so follow the
+     * content of the active space: the space store emits the id of a space whose rooms or members changed.
+     */
+    private watchActiveSpace(): void {
+        const { spaceStore } = this.sdkContext;
+        if (this.watchedSpace === spaceStore.activeSpace) return;
+        if (this.watchedSpace) spaceStore.off(this.watchedSpace, this.onActiveSpaceContentChanged);
+        this.watchedSpace = spaceStore.activeSpace;
+        spaceStore.on(this.watchedSpace, this.onActiveSpaceContentChanged);
+    }
+
+    /**
+     * Leveragers: at most once per frame, as every room is checked again and the space store can emit many times in a
+     * row (once per person we have a DM with while the members of a space load).
+     */
+    private onActiveSpaceContentChanged = (): void => {
+        if (this.pendingSpaceContent) return;
+        this.pendingSpaceContent = true;
+        requestAnimationFrame(() => {
+            this.pendingSpaceContent = false;
+            this.onActiveSpaceChanged();
+        });
     };
 
     /**
@@ -261,6 +295,7 @@ export default class RoomListStoreV3 extends AsyncStoreWithClient<EmptyObject> {
         await this.sdkContext.spaceStore.storeReadyPromise;
         const rooms = this.getRooms();
         this.roomSkipList.seed(rooms);
+        this.watchActiveSpace();
         this.emit(LISTS_LOADED_EVENT);
         this.emit(LISTS_UPDATE_EVENT);
     }
