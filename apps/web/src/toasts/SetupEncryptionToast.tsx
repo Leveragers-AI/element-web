@@ -33,6 +33,7 @@ import { MatrixClientPeg } from "../MatrixClientPeg";
 import { resetKeyBackupAndWait } from "../utils/crypto/resetKeyBackup";
 import { PosthogAnalytics } from "../PosthogAnalytics";
 import { encryptionSettingsStateForKeyStorageOutOfSyncForgotRecovery } from "../components/views/settings/tabs/user/EncryptionUserSettingsTab.tsx";
+import { offersIdentityReset } from "../utils/leveragers/offersIdentityReset";
 
 const TOAST_KEY = "setupencryption";
 
@@ -91,7 +92,7 @@ const getSetupCaption = (state: DeviceStateForToast): string => {
         case "turn_on_key_storage":
             return _t("action|continue");
         case "identity_needs_reset":
-            return _t("encryption|continue_with_reset");
+            return offersIdentityReset ? _t("encryption|continue_with_reset") : _t("action|ok");
     }
 };
 
@@ -146,7 +147,9 @@ const getDescription = (state: DeviceStateForToast): string | React.ReactNode =>
         case "turn_on_key_storage":
             return _t("encryption|turn_on_key_storage_description");
         case "identity_needs_reset":
-            return _t("encryption|identity_needs_reset_description");
+            return offersIdentityReset
+                ? _t("encryption|identity_needs_reset_description")
+                : _t("leveragers_identity|no_key_contact");
     }
 };
 
@@ -249,6 +252,11 @@ export const showToast = (state: DeviceStateForToast): void => {
                 break;
             }
             case "identity_needs_reset": {
+                if (!offersIdentityReset) {
+                    // Leveragers: the toast says to contact the team, there is nothing to open
+                    DeviceListener.sharedInstance().dismissEncryptionSetup();
+                    break;
+                }
                 myLogger.debug("Primary button clicked: opening encryption settings dialog");
                 // Open the user settings dialog to reset identity
                 const payload: OpenToTabPayload = {
