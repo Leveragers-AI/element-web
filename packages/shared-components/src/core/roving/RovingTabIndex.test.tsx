@@ -245,6 +245,26 @@ describe("RovingTabIndex", () => {
             });
         });
 
+        it("Unregister of the active node restores focus without scrolling", () => {
+            const removed = createButtonElement("Removed");
+            const next = createButtonElement("Next");
+            document.body.append(next); // the replacement must be rendered to be picked
+            const focus = vi.spyOn(next, "focus");
+            vi.useFakeTimers();
+            try {
+                const state = reducer(
+                    { nodes: [removed, next], activeNode: removed },
+                    { type: RovingStateActionType.Unregister, payload: { node: removed } },
+                );
+                expect(state.activeNode).toBe(next);
+                vi.runAllTimers();
+                expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+            } finally {
+                vi.useRealTimers();
+                next.remove();
+            }
+        });
+
         it("Register works as expected", () => {
             const ref1 = React.createRef<HTMLElement>();
             const ref2 = React.createRef<HTMLElement>();

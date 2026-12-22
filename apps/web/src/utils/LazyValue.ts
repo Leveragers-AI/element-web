@@ -37,12 +37,19 @@ export class LazyValue<T> {
      */
     public get value(): Promise<T> {
         if (this.prom) return this.prom;
-        this.prom = this.getFn();
-
-        return this.prom.then((v) => {
-            this.val = v;
-            this.done = true;
-            return v;
-        });
+        // Leveragers: a failure is not kept, so the next call tries again (a file whose first download
+        // failed could otherwise never be downloaded until the app was reopened).
+        this.prom = this.getFn().then(
+            (v) => {
+                this.val = v;
+                this.done = true;
+                return v;
+            },
+            (e) => {
+                this.prom = undefined;
+                throw e;
+            },
+        );
+        return this.prom;
     }
 }
