@@ -1929,6 +1929,18 @@ describe("<MatrixChat />", () => {
             Lifecycle.setSessionLockNotStolen();
         });
 
+        it("takes the session without asking after 'Resume here' (Leveragers)", async () => {
+            vi.spyOn(Lifecycle, "attemptDelegatedAuthLogin");
+            localStorage.setItem("react_sdk_session_lock_ping", String(Date.now()));
+            sessionStorage.setItem("lvg_take_session_lock", "1");
+
+            const rendered = getComponent({});
+            await flushPromises();
+
+            expect(rendered.queryByRole("button", { name: "Continue here" })).toBeNull();
+            expect(sessionStorage.getItem("lvg_take_session_lock")).toBeNull();
+        });
+
         // Flaky test, see https://github.com/element-hq/element-web/issues/30337
         it("waits for other tab to stop during startup", async () => {
             vi.spyOn(Lifecycle, "attemptDelegatedAuthLogin");
@@ -1941,7 +1953,7 @@ describe("<MatrixChat />", () => {
             expect(rendered.container).toMatchSnapshot();
 
             // user confirms
-            rendered.getByRole("button", { name: "Continue" }).click();
+            rendered.getByRole("button", { name: "Continue here" }).click();
             await flushPromises();
 
             // we should have claimed the session, but gone no further
@@ -2004,7 +2016,7 @@ describe("<MatrixChat />", () => {
                 await flushPromises();
 
                 // user confirms continue
-                rendered.getByRole("button", { name: "Continue" }).click();
+                rendered.getByRole("button", { name: "Continue here" }).click();
                 await flushPromises();
                 expect(rendered.getByTestId("spinner")).toBeInTheDocument();
 
@@ -2049,7 +2061,7 @@ describe("<MatrixChat />", () => {
                 await flushPromises();
 
                 // now we should see the error page
-                rendered.getByText("Test is connected in another tab");
+                rendered.getByText("Agents opened in another window");
 
                 // let initCrypto complete, and check we don't get a modal
                 initCryptoCompleteDefer.resolve();

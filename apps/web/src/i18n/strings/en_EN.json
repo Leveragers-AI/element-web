@@ -1147,9 +1147,6 @@
         "update_history_visibility": "Failed to change history visibility",
         "update_power_level": "Failed to change power level"
     },
-    "error_app_open_in_another_tab": "Switch to the other tab to connect to %(brand)s. This tab can now be closed.",
-    "error_app_open_in_another_tab_title": "%(brand)s is connected in another tab",
-    "error_app_opened_in_another_window": "%(brand)s is open in another window. Select \"%(label)s\" to use %(brand)s here and disconnect the other window.",
     "error_database_closed_description": {
         "for_desktop": "Your disk may be full. Please clear up some space and reload.",
         "for_web": "If you cleared browsing data then this message is expected. %(brand)s may also be open in another tab, or your disk is full. Please clear up some space and reload."
@@ -1827,6 +1824,14 @@
         "success_label": "App installed",
         "success_title_mac": "Last step: keep it in the Dock",
         "success_title_windows": "Last step: pin it to the taskbar"
+    },
+    "leveragers_session_lock": {
+        "here_action": "Continue here",
+        "here_description": "Agents works in one window at a time. Continue here, and the other window will pause.",
+        "here_title": "Agents is already open elsewhere",
+        "paused_action": "Resume here",
+        "paused_description": "This window is paused. You can close it, or resume here.",
+        "paused_title": "Agents opened in another window"
     },
     "leveragers_upload": {
         "add_files": "Add files",

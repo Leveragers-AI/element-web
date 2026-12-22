@@ -134,6 +134,7 @@ import { shouldSkipSetupEncryption } from "../../utils/crypto/shouldSkipSetupEnc
 import { Filter } from "../views/dialogs/spotlight/Filter";
 import { SessionLockStolenView } from "./auth/SessionLockStolenView";
 import { ConfirmSessionLockTheftView } from "./auth/ConfirmSessionLockTheftView";
+import { consumeSessionLockTakeOver } from "../../utils/leveragers/sessionLockTakeOver";
 import { LoginSplashView } from "./auth/LoginSplashView";
 import { LegacyCryptoStoreError } from "../../utils/LegacyCryptoStoreError.ts";
 import { cleanUpDraftsIfRequired } from "../../DraftCleaner";
@@ -513,7 +514,9 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
         if (!this.sessionLoadStarted) {
             this.sessionLoadStarted = true;
             const platform = PlatformPeg.get();
-            if (platform && !platform.checkSessionLockFree()) {
+            // Leveragers: "Reprendre ici" on the paused screen already said yes (`sessionLockTakeOver`).
+            const takeOver = consumeSessionLockTakeOver();
+            if (platform && !platform.checkSessionLockFree() && !takeOver) {
                 // another instance holds the lock; confirm its theft before proceeding
                 setTimeout(() => this.setState({ view: Views.CONFIRM_LOCK_THEFT }), 0);
             } else {
