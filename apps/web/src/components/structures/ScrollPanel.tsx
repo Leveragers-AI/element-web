@@ -761,6 +761,13 @@ export default class ScrollPanel extends React.Component<IProps> {
             // the currently filled piece of the timeline
             if (trackedNode) {
                 const oldTop = trackedNode.offsetTop;
+                // Leveragers: the list is bottom-aligned, so shrinking it moves every message up by the
+                // same amount. Scroll up by that amount first, while the old height still allows it. If the
+                // list shrank first, the browser would clamp scrollTop to the new maximum and the relative
+                // scroll below would land thousands of pixels too high (after messages were removed at the
+                // top while scrolling down, e.g. from the first unread message).
+                const shrink = itemlist ? Math.max(0, itemlist.clientHeight - this.getListHeight()) : 0;
+                if (shrink > 0) sn.scrollBy(0, -shrink);
                 if (itemlist && itemlist.style.height !== newHeight) {
                     itemlist.style.height = newHeight;
                 }
@@ -770,8 +777,8 @@ export default class ScrollPanel extends React.Component<IProps> {
                 // reading scrollTop and then setting it might
                 // yield out of date values and cause a jump
                 // when setting it
-                sn.scrollBy(0, topDiff);
-                debuglog("updateHeight to", { newHeight, topDiff });
+                sn.scrollBy(0, topDiff + shrink);
+                debuglog("updateHeight to", { newHeight, topDiff, shrink });
             }
         }
     }
