@@ -183,8 +183,9 @@ describe("IdentityConfirm", () => {
 
             await show();
             await click("Use a recovery key");
+            // `withSecretStorageKeyCache` ends with a lazy import, slow the first time in the tests
             await expect(
-                screen.findByRole("heading", { name: "This computer isn't confirmed yet" }),
+                screen.findByRole("heading", { name: "This computer isn't confirmed yet" }, { timeout: 4000 }),
             ).resolves.toBeInTheDocument();
             expect(heading("You're all set")).not.toBeInTheDocument();
 
