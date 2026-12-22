@@ -27,9 +27,9 @@ export type DevSessionStatus = "working" | "done" | "settled";
 
 /** Room state event, empty state key, in which Pool writes a session's status: `{status, at}`. */
 export const DEV_SESSION_STATE_EVENT = "com.leveragers.session";
-/** Space state event, empty content, that makes a Space a Dev Space. */
+/** Space state event, whatever its content, that makes a Space a Dev Space. */
 export const DEV_SPACE_STATE_EVENT = "com.leveragers.dev_space";
-/** Room state event, empty content, that marks the room receiving the `!session` command. */
+/** Room state event, whatever its content, that marks the room receiving the `!session` command. */
 export const DEV_LAUNCHER_STATE_EVENT = "com.leveragers.dev_launcher";
 /** Field of Pool's answer to `!session` in the launcher, holding the new session room's id. */
 export const DEV_SESSION_ROOM_FIELD = "com.leveragers.session_room";
