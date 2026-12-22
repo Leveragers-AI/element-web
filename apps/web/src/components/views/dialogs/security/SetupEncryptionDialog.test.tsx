@@ -41,7 +41,7 @@ describe("SetupEncryptionDialog", () => {
     });
 
     it("closes once the computer is confirmed", async () => {
-        mockClient();
+        mockClient({ crossSigningVerified: true });
         const store = tearDownAfterTest(new SetupEncryptionStore());
         vi.spyOn(SetupEncryptionStore, "sharedInstance").mockReturnValue(store);
         vi.spyOn(store, "fetchKeyInfo").mockImplementation(async () => {
@@ -57,10 +57,10 @@ describe("SetupEncryptionDialog", () => {
     });
 });
 
-function mockClient() {
+function mockClient({ crossSigningVerified } = { crossSigningVerified: false }) {
     const mockCrypto = {
         getDeviceVerificationStatus: vi.fn().mockResolvedValue({
-            crossSigningVerified: false,
+            crossSigningVerified,
         }),
         getUserDeviceInfo: vi.fn().mockResolvedValue(new Map()),
         isCrossSigningReady: vi.fn().mockResolvedValue(true),
@@ -88,6 +88,7 @@ function mockClient() {
     getMockClientWithEventEmitter({
         getCrypto: vi.fn().mockReturnValue(mockCrypto),
         getUserId: vi.fn().mockReturnValue(userId),
+        getSafeUserId: vi.fn().mockReturnValue(userId),
         getDeviceId: vi.fn().mockReturnValue(deviceId),
         secretStorage: { isStored: vi.fn().mockReturnValue({}) },
     });

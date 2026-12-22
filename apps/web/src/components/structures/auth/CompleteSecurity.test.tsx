@@ -17,7 +17,11 @@ import CompleteSecurity from "./CompleteSecurity";
 import { Phase, SetupEncryptionStore } from "../../../stores/SetupEncryptionStore";
 import SdkConfig from "../../../SdkConfig";
 import { KnownMembership, Room, type SecretStorage } from "matrix-js-sdk/src/matrix";
-import { VerificationPhase, VerificationRequestEvent } from "matrix-js-sdk/src/crypto-api";
+import {
+    type DeviceVerificationStatus,
+    VerificationPhase,
+    VerificationRequestEvent,
+} from "matrix-js-sdk/src/crypto-api";
 
 import { getKeyPrompt } from "../../../utils/leveragers/keyPrompt";
 
@@ -106,7 +110,7 @@ describe("CompleteSecurity", () => {
             store.emit("update");
         });
         const keyInfo = {} as SecretStorage.SecretStorageKeyDescription;
-        const checkPrivateKey = vi.fn(async (input: { recoveryKey?: string }) => input.recoveryKey === "good key");
+        const checkPrivateKey = vi.fn(async (input: { recoveryKey?: string }) => input.recoveryKey === "goodkey");
         let answer: Promise<unknown> | undefined;
         vi.spyOn(store, "usePassPhrase").mockImplementation(async () => {
             answer = getKeyPrompt()!({ keyInfo, checkPrivateKey });
@@ -125,7 +129,7 @@ describe("CompleteSecurity", () => {
 
         await act(async () => fireEvent.change(field, { target: { value: "good key" } }));
         await act(async () => screen.getByRole("button", { name: "Confirm" }).click());
-        await expect(answer).resolves.toEqual({ recoveryKey: "good key" });
+        await expect(answer).resolves.toEqual({ recoveryKey: "goodkey" });
     });
 
     it("never offers a reset: without another device nor a key, the person contacts the team", async () => {
@@ -152,7 +156,7 @@ describe("CompleteSecurity", () => {
         vi.spyOn(SetupEncryptionStore, "sharedInstance").mockReturnValue(store);
 
         const sasCallbacks = {
-            sas: { emoji: Array(7).fill(["🐶", "dog"]) },
+            sas: { emoji: Array.from({ length: 7 }, () => ["🐶", "dog"]) },
             confirm: vi.fn().mockResolvedValue(undefined),
             mismatch: vi.fn(),
             cancel: vi.fn(),
@@ -190,8 +194,11 @@ describe("CompleteSecurity", () => {
         expect(sasCallbacks.confirm).toHaveBeenCalled();
         expect(screen.getByRole("button", { name: "Waiting for your other device…" })).toBeDisabled();
 
-        // both devices agree: the page says so
+        // both devices agree, and the other one signed this computer: the page says so
         (client.getCrypto() as any).getCrossSigningKeyId = vi.fn().mockResolvedValue("master key");
+        vi.mocked(client.getCrypto()!.getDeviceVerificationStatus).mockResolvedValue({
+            crossSigningVerified: true,
+        } as DeviceVerificationStatus);
         await act(async () => {
             request.phase = VerificationPhase.Done;
             request.emit(VerificationRequestEvent.Change);
@@ -200,6 +207,9 @@ describe("CompleteSecurity", () => {
     });
 
     it("ends on a confirmation page that opens the app", async () => {
+        vi.mocked(stubClient().getCrypto()!.getDeviceVerificationStatus).mockResolvedValue({
+            crossSigningVerified: true,
+        } as DeviceVerificationStatus);
         const store = tearDownAfterTest(new SetupEncryptionStore());
         vi.spyOn(store, "fetchKeyInfo").mockImplementation(async () => {
             store.phase = Phase.Done;

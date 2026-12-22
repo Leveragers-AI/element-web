@@ -174,12 +174,18 @@ interface PendingKey extends KeyPromptRequest {
     resolve: (result: KeyParams | false) => void;
 }
 
-/** Checks what the person typed, as a recovery key first, then as a passphrase if the key has one. */
+/**
+ * Checks what the person typed, as a recovery key first, then as a passphrase if the key has one.
+ *
+ * A key is often pasted from a mail, with line breaks, non-breaking spaces or zero-width characters that
+ * `decodeRecoveryKey` refuses (it only removes plain spaces): none of them is part of a key. A passphrase is tried as
+ * typed.
+ */
 async function checkKeyEntry(pending: KeyPromptRequest, typed: string): Promise<KeyParams | null> {
     const value = typed.trim();
     if (!value) return null;
     try {
-        const input = { recoveryKey: value };
+        const input = { recoveryKey: value.replace(/[\s\u200B-\u200D\u2060\uFEFF]+/g, "") };
         if (await pending.checkPrivateKey(input)) return input;
     } catch {
         // not a recovery key
@@ -195,20 +201,52 @@ async function checkKeyEntry(pending: KeyPromptRequest, typed: string): Promise<
     return null;
 }
 
+async function hasCrossSigningKeys(): Promise<boolean> {
+    try {
+        return !!(await MatrixClientPeg.safeGet().getCrypto()?.getCrossSigningKeyId());
+    } catch (e) {
+        logger.error("Failed to read the cross-signing key", e);
+        return false;
+    }
+}
+
 /**
  * After the other device has confirmed this one, the cross-signing keys arrive a moment later (they are sent by the
  * other device): wait for them, up to 30 seconds.
  */
 async function waitForCrossSigning(): Promise<boolean> {
     for (let i = 0; i < 30; i++) {
-        try {
-            if (await MatrixClientPeg.safeGet().getCrypto()?.getCrossSigningKeyId()) return true;
-        } catch (e) {
-            logger.error("Failed to read the cross-signing key", e);
-        }
+        if (await hasCrossSigningKeys()) return true;
         await new Promise((resolve) => window.setTimeout(resolve, 1000));
     }
     return false;
+}
+
+/**
+ * True once this computer is signed with the account's identity. Holding the keys is not enough: they are imported
+ * before the signature is sent, so if that request fails the computer stays unconfirmed for everyone else. We then sign
+ * it again.
+ */
+async function ensureThisDeviceSigned(): Promise<boolean> {
+    try {
+        const client = MatrixClientPeg.safeGet();
+        const crypto = client.getCrypto()!;
+        const userId = client.getSafeUserId();
+        const deviceId = client.getDeviceId()!;
+        const isSigned = async (): Promise<boolean> =>
+            !!(await crypto.getDeviceVerificationStatus(userId, deviceId))?.crossSigningVerified;
+
+        if (await isSigned()) return true;
+        // A signature only shows here once our own keys are read again from the server, which this call does.
+        await crypto.userHasCrossSigningKeys(userId);
+        if (await isSigned()) return true;
+        await crypto.crossSignDevice(deviceId);
+        await crypto.userHasCrossSigningKeys(userId);
+        return await isSigned();
+    } catch (e) {
+        logger.error("Failed to check that this device is signed", e);
+        return false;
+    }
 }
 
 interface PageProps {
@@ -285,21 +323,55 @@ export function IdentityConfirm({ onFinished, inDialog }: Props): JSX.Element {
 function IdentityConfirmScreens({ onFinished }: Props): JSX.Element {
     const inDialog = useContext(InDialog);
     const store = SetupEncryptionStore.sharedInstance();
-    const [phase, setPhase] = useState<Phase | undefined>(store.phase);
-    const [request, setRequest] = useState<VerificationRequest | null>(store.verificationRequest);
-    const [requestPhase, setRequestPhase] = useState<VerificationPhase | undefined>(store.verificationRequest?.phase);
+    // Read from the store once it has started (below): before, it can still hold the end of a previous confirmation.
+    const [phase, setPhase] = useState<Phase | undefined>();
+    const [request, setRequest] = useState<VerificationRequest | null>(null);
+    const [requestPhase, setRequestPhase] = useState<VerificationPhase | undefined>();
     // Kept with the request they belong to, so that a new request starts clean.
     const [sasOf, setSasOf] = useState<{ request: VerificationRequest; callbacks: ShowSasCallbacks } | null>(null);
     const [sasSentFor, setSasSentFor] = useState<VerificationRequest | null>(null);
     const [silentFor, setSilentFor] = useState<VerificationRequest | null>(null);
     const [cancelled, setCancelled] = useState(false);
+    const [sending, setSending] = useState(false);
+    const [sendFailed, setSendFailed] = useState(false);
     const [pendingKey, setPendingKey] = useState<PendingKey | null>(null);
     const [keyText, setKeyText] = useState("");
     const [keyWrong, setKeyWrong] = useState(false);
     const [keyChecking, setKeyChecking] = useState(false);
+    const [usingKey, setUsingKey] = useState(false);
+    const [keysHere, setKeysHere] = useState(false);
     const [finishing, setFinishing] = useState(false);
     const [confirmed, setConfirmed] = useState(false);
+    const [failed, setFailed] = useState(false);
     const startedSas = useRef(false);
+    // True once the person gave the right key: a failure after that is worth a message, going back is not.
+    const keyGiven = useRef(false);
+    // The request on screen, for when the screen closes.
+    const shownRequest = useRef<VerificationRequest | null>(null);
+    // The requests we ended ourselves: what they still announce no longer counts.
+    const endedRequests = useRef(new WeakSet<VerificationRequest>());
+    // The end of our last cancellation: the next request waits for it, or the other device cancels both.
+    const lastCancellation = useRef<Promise<void>>(Promise.resolve());
+    // Changes each time the person moves on: a request still being sent for a previous attempt is then ended.
+    const attempt = useRef(0);
+
+    const endRequest = useCallback((ended: VerificationRequest | null): void => {
+        if (!ended) return;
+        endedRequests.current.add(ended);
+        // A cancellation that fails does not hold the next request back.
+        const previous = lastCancellation.current;
+        const cancellation = ended.cancel().catch((e) => logger.error("Failed to cancel verification", e));
+        lastCancellation.current = Promise.all([previous, cancellation]).then(() => {});
+    }, []);
+
+    // Do not leave a request on the other device when the screen closes: it would cancel the next one.
+    useEffect(
+        () => () => {
+            attempt.current++;
+            endRequest(shownRequest.current);
+        },
+        [endRequest],
+    );
 
     // Follow the store: phase, and a request started from another device.
     useEffect(() => {
@@ -309,7 +381,9 @@ function IdentityConfirmScreens({ onFinished }: Props): JSX.Element {
                 return;
             }
             setPhase(store.phase);
-            if (store.verificationRequest) setRequest(store.verificationRequest);
+            const incoming = store.verificationRequest;
+            const isOver = incoming && [VerificationPhase.Cancelled, VerificationPhase.Done].includes(incoming.phase);
+            if (incoming && !isOver && !endedRequests.current.has(incoming)) setRequest(incoming);
         };
         store.on("update", onUpdate);
         // The store may have moved on between the first render and this subscription.
@@ -334,6 +408,7 @@ function IdentityConfirmScreens({ onFinished }: Props): JSX.Element {
 
     // Follow the request: start the emoji comparison once the other device has accepted.
     useEffect(() => {
+        shownRequest.current = request;
         if (!request) return;
         startedSas.current = false;
         let verifierWatched = false;
@@ -342,6 +417,7 @@ function IdentityConfirmScreens({ onFinished }: Props): JSX.Element {
             if (callbacks) setSasOf({ request, callbacks });
         };
         const onChange = (): void => {
+            if (endedRequests.current.has(request)) return;
             setRequestPhase(request.phase);
             if (request.phase === VerificationPhase.Cancelled) {
                 setCancelled(true);
@@ -349,12 +425,12 @@ function IdentityConfirmScreens({ onFinished }: Props): JSX.Element {
                 return;
             }
             if (request.phase === VerificationPhase.Done) {
-                // The store only follows requests started from another device: say so ourselves once the
+                // The store only follows requests started from another device: go on ourselves once the
                 // cross-signing keys can be read (the store would show Done at that point too).
                 setFinishing(true);
                 setRequest(null);
                 void waitForCrossSigning().then((ok) => {
-                    if (ok) setConfirmed(true);
+                    if (ok) setKeysHere(true);
                     else setFinishing(false);
                 });
                 return;
@@ -390,32 +466,78 @@ function IdentityConfirmScreens({ onFinished }: Props): JSX.Element {
         return () => window.clearTimeout(id);
     }, [request, requestPhase]);
 
-    const sendRequest = useCallback((): void => {
+    // The keys are here, from the other device or the recovery key: say "confirmed" only if this computer is signed.
+    const finish = useCallback(async (): Promise<void> => {
+        setFailed(false);
+        setFinishing(true);
+        const ok = await ensureThisDeviceSigned();
+        setConfirmed(ok);
+        setFailed(!ok);
+        setFinishing(false);
+    }, []);
+
+    // While the recovery key is being used, the store says Done as soon as the keys are imported: wait for the end.
+    const canFinish = !usingKey && (phase === Phase.Done || keysHere);
+    useEffect(() => {
+        if (canFinish) void finish();
+    }, [canFinish, finish]);
+
+    const sendRequest = async (): Promise<void> => {
+        if (sending) return;
+        const current = ++attempt.current;
+        setSending(true);
         setCancelled(false);
-        const previous = request;
-        if (previous && previous.phase !== VerificationPhase.Done) {
-            previous.cancel().catch((e) => logger.error("Failed to cancel verification", e));
+        endRequest(request);
+        await lastCancellation.current;
+        if (attempt.current !== current) return;
+        const client = MatrixClientPeg.safeGet();
+        const crypto = client.getCrypto()!;
+        let sent: VerificationRequest | null = null;
+        try {
+            sent = await crypto.requestOwnUserVerification();
+        } catch (e) {
+            logger.error("Failed to request verification", e);
+            // The request still exists on our side, and may have left: it would cancel the next one.
+            crypto
+                .getVerificationRequestsToDeviceInProgress(client.getSafeUserId())
+                .filter((r) => r.initiatedByMe)
+                .forEach(endRequest);
         }
-        MatrixClientPeg.safeGet()
-            .getCrypto()!
-            .requestOwnUserVerification()
-            .then((r) => {
-                setRequestPhase(r.phase);
-                setRequest(r);
-            })
-            .catch((e) => logger.error("Failed to request verification", e));
-    }, [request]);
+        if (attempt.current !== current) {
+            endRequest(sent);
+            return;
+        }
+        setRequest(sent);
+        setSendFailed(!sent);
+        setSending(false);
+    };
 
     const cancelRequest = (): void => {
-        request?.cancel().catch((e) => logger.error("Failed to cancel verification", e));
+        attempt.current++;
+        endRequest(request);
         setRequest(null);
+        setSending(false);
+        setSendFailed(false);
         setCancelled(false);
     };
 
-    const onUseKey = (): void => {
-        setCancelled(false);
-        if (request) cancelRequest();
-        void store.usePassPhrase();
+    const onUseKey = async (): Promise<void> => {
+        cancelRequest();
+        setFailed(false);
+        keyGiven.current = false;
+        setUsingKey(true);
+        // oxlint-disable-next-line react/hooks -- a method of the store, not a hook
+        await store.usePassPhrase();
+        // The store does not report its errors: look at what is there now.
+        if (await hasCrossSigningKeys()) setKeysHere(true);
+        else setFailed(keyGiven.current);
+        setUsingKey(false);
+    };
+
+    const backToChoice = (): void => {
+        setFailed(false);
+        setKeysHere(false);
+        store.returnAfterSkip();
     };
 
     const submitKey = async (): Promise<void> => {
@@ -427,6 +549,7 @@ function IdentityConfirmScreens({ onFinished }: Props): JSX.Element {
             setKeyWrong(true);
             return;
         }
+        keyGiven.current = true;
         pendingKey.resolve(params);
         setPendingKey(null);
     };
@@ -500,7 +623,7 @@ function IdentityConfirmScreens({ onFinished }: Props): JSX.Element {
     }
 
     // ── Confirmed ──
-    if (phase === Phase.Done || confirmed) {
+    if (confirmed) {
         return (
             <Page>
                 <div className="mx_LeveragersIdentity_done">
@@ -511,6 +634,28 @@ function IdentityConfirmScreens({ onFinished }: Props): JSX.Element {
                 <div className="mx_LeveragersIdentity_actions">
                     <button type="button" className="mx_LeveragersIdentity_button" onClick={() => store.done()}>
                         {inDialog ? _t("action|continue") : _t("leveragers_identity|done_action")}
+                    </button>
+                </div>
+            </Page>
+        );
+    }
+
+    // ── The keys are right, but the last step did not go through ──
+    if (failed) {
+        return (
+            <Page footer onBack={backToChoice}>
+                <div className="mx_LeveragersIdentity_icon">
+                    <ShieldIcon />
+                </div>
+                <h1>{_t("leveragers_identity|failed_title")}</h1>
+                <p role="alert">{_t("leveragers_identity|failed_description")}</p>
+                <div className="mx_LeveragersIdentity_actions">
+                    <button
+                        type="button"
+                        className="mx_LeveragersIdentity_button"
+                        onClick={() => void (canFinish ? finish() : onUseKey())}
+                    >
+                        {_t("action|try_again")}
                     </button>
                 </div>
             </Page>
@@ -553,30 +698,40 @@ function IdentityConfirmScreens({ onFinished }: Props): JSX.Element {
         );
     }
 
+    // ── No answer from the other device, or the request could not be sent ──
+    if (silent || (sendFailed && !request)) {
+        return (
+            <Page onBack={cancelRequest}>
+                <div className="mx_LeveragersIdentity_icon">
+                    <DevicesIcon />
+                </div>
+                <h1>{sendFailed ? _t("leveragers_identity|unsent_title") : _t("leveragers_identity|silent_title")}</h1>
+                <p role={sendFailed ? "alert" : undefined}>
+                    {sendFailed
+                        ? _t("leveragers_identity|unsent_description")
+                        : _t("leveragers_identity|silent_description")}
+                </p>
+                <div className="mx_LeveragersIdentity_actions">
+                    <button
+                        type="button"
+                        className="mx_LeveragersIdentity_button"
+                        disabled={sending}
+                        onClick={() => void sendRequest()}
+                    >
+                        {sending ? _t("leveragers_identity|sending") : _t("leveragers_identity|silent_resend")}
+                    </button>
+                    {!!store.keyInfo && (
+                        <button type="button" className="mx_LeveragersIdentity_link" onClick={() => void onUseKey()}>
+                            {_t("leveragers_identity|use_key")}
+                        </button>
+                    )}
+                </div>
+            </Page>
+        );
+    }
+
     // ── Waiting for the other device ──
     if (request) {
-        const hasKey = !!store.keyInfo;
-        if (silent) {
-            return (
-                <Page onBack={cancelRequest}>
-                    <div className="mx_LeveragersIdentity_icon">
-                        <DevicesIcon />
-                    </div>
-                    <h1>{_t("leveragers_identity|silent_title")}</h1>
-                    <p>{_t("leveragers_identity|silent_description")}</p>
-                    <div className="mx_LeveragersIdentity_actions">
-                        <button type="button" className="mx_LeveragersIdentity_button" onClick={sendRequest}>
-                            {_t("leveragers_identity|silent_resend")}
-                        </button>
-                        {hasKey && (
-                            <button type="button" className="mx_LeveragersIdentity_link" onClick={onUseKey}>
-                                {_t("leveragers_identity|use_key")}
-                            </button>
-                        )}
-                    </div>
-                </Page>
-            );
-        }
         return (
             <Page>
                 <DevicesArt />
@@ -601,7 +756,7 @@ function IdentityConfirmScreens({ onFinished }: Props): JSX.Element {
     }
 
     // ── Choice ──
-    if (phase === Phase.Intro && !finishing) {
+    if (phase === Phase.Intro && !usingKey && !canFinish && !finishing) {
         const hasDevice = !!store.hasDevicesToVerifyAgainst;
         const hasKey = !!store.keyInfo;
         return (
@@ -619,8 +774,8 @@ function IdentityConfirmScreens({ onFinished }: Props): JSX.Element {
                 <button
                     type="button"
                     className="mx_LeveragersIdentity_option"
-                    disabled={!hasDevice}
-                    onClick={sendRequest}
+                    disabled={!hasDevice || sending}
+                    onClick={() => void sendRequest()}
                 >
                     <span className="mx_LeveragersIdentity_optionIcon">
                         <DevicesIcon />
@@ -628,9 +783,11 @@ function IdentityConfirmScreens({ onFinished }: Props): JSX.Element {
                     <span className="mx_LeveragersIdentity_optionText">
                         <b>{_t("leveragers_identity|device_title")}</b>
                         <small>
-                            {hasDevice
-                                ? _t("leveragers_identity|device_description")
-                                : _t("leveragers_identity|device_none")}
+                            {sending
+                                ? _t("leveragers_identity|sending")
+                                : hasDevice
+                                  ? _t("leveragers_identity|device_description")
+                                  : _t("leveragers_identity|device_none")}
                         </small>
                     </span>
                     {hasDevice && (
@@ -649,7 +806,7 @@ function IdentityConfirmScreens({ onFinished }: Props): JSX.Element {
                         <button
                             type="button"
                             className={hasDevice ? "mx_LeveragersIdentity_link" : "mx_LeveragersIdentity_button"}
-                            onClick={onUseKey}
+                            onClick={() => void onUseKey()}
                         >
                             {_t("leveragers_identity|use_key")}
                         </button>
