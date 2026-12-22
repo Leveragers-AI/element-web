@@ -1370,6 +1370,9 @@ describe("<MatrixChat />", () => {
                 // lostKeys returns false, meaning there are other devices to verify against
                 const realStore = SetupEncryptionStore.sharedInstance();
                 vi.spyOn(realStore, "lostKeys").mockReturnValue(false);
+
+                // Leveragers: the account's identity was set up on another device (read again at every opening)
+                vi.mocked(mockClient.getCrypto()!.userHasCrossSigningKeys).mockResolvedValue(true);
             });
 
             afterEach(() => {
@@ -1402,7 +1405,10 @@ describe("<MatrixChat />", () => {
                 // that is not verified (see beforeEach())
 
                 // And our crypto is set up
-                mockClient.getCrypto.mockReturnValue(createMockCrypto());
+                mockClient.getCrypto.mockReturnValue({
+                    ...createMockCrypto(),
+                    userHasCrossSigningKeys: vi.fn().mockResolvedValue(true),
+                } as any);
 
                 // And MatrixChat is rendered
                 getComponent();
@@ -1437,6 +1443,30 @@ describe("<MatrixChat />", () => {
 
                 // Then we are asked to verify our device too
                 await expect(screen.findByRole("heading", { name: "Confirm it's you" })).resolves.toBeVisible();
+            });
+
+            it("Leveragers: should set up the identity again when the first sign-in was interrupted", async () => {
+                // Given a session that signed in after the setting (see beforeEach()), left before the account's
+                // identity was created
+                vi.mocked(mockClient.getCrypto()!.userHasCrossSigningKeys).mockResolvedValue(false);
+
+                // When we open the app again
+                getComponent();
+
+                // Then Element's first setup runs, not a confirmation that nobody could answer
+                await expect(screen.findByText("Setting up keys")).resolves.toBeVisible();
+                expect(mockClient.getCrypto()!.bootstrapCrossSigning).toHaveBeenCalled();
+                expect(screen.queryByRole("heading", { name: "Confirm it's you" })).not.toBeInTheDocument();
+            });
+
+            it("Leveragers: should open the app when the server cannot be asked about the identity", async () => {
+                vi.mocked(mockClient.getCrypto()!.userHasCrossSigningKeys).mockRejectedValue(new Error("network"));
+
+                getComponent();
+
+                await expect(screen.findByLabelText("User menu")).resolves.toBeVisible();
+                expect(screen.queryByRole("heading", { name: "Confirm it's you" })).not.toBeInTheDocument();
+                expect(mockClient.getCrypto()!.bootstrapCrossSigning).not.toHaveBeenCalled();
             });
 
             describe("when query params have a loginToken", () => {

@@ -152,6 +152,7 @@ import { type QrLoginCredentials } from "../views/auth/LoginWithQR.tsx";
 import { configureFromCompletedOAuthLogin } from "../../Lifecycle";
 import { LegacyCryptoUnsupportedViewModel } from "../../viewmodels/crypto/legacyCryptoUnsupportedViewModel.ts";
 import { viewFirstRoomOrHome } from "../../utils/leveragers/firstRoom";
+import { securityStepAtOpening } from "../../utils/leveragers/securityStep";
 
 const AUTH_SCREENS = ["register", "mobile_register", "login", "forgot_password", "start_sso", "start_cas", "welcome"];
 
@@ -217,16 +218,6 @@ interface IState {
     justRegistered?: boolean;
     roomJustCreatedOpts?: IOpts;
     forceTimeline?: boolean; // see props
-}
-
-/** Leveragers: true if the account's identity (cross-signing keys) was set up on some device. */
-async function leveragersAccountHasIdentity(client: MatrixClient): Promise<boolean> {
-    try {
-        return !!(await client.getCrypto()?.userHasCrossSigningKeys(client.getSafeUserId(), true));
-    } catch (e) {
-        logger.warn("Could not check the account's cross-signing keys", e);
-        return false;
-    }
 }
 
 export default class MatrixChat extends React.PureComponent<IProps, IState> {
@@ -1404,15 +1395,12 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
     private async shouldForceVerification(): Promise<boolean> {
         if (!SdkConfig.get("force_verification")) return false;
         const mustVerifyFlag = localStorage.getItem("force_verification_on_at_login");
+        if (!mustVerifyFlag) return false;
 
         const client = MatrixClientPeg.safeGet();
         if (client.isGuest()) return false;
 
         const crypto = client.getCrypto();
-        // Leveragers: every computer not yet confirmed, not only the ones that signed in after the setting was turned
-        // on (Arnaud, 21/12). An account whose identity was never set up has nothing to confirm against: it is left to
-        // Element's own setup, as before.
-        if (!mustVerifyFlag && !(await leveragersAccountHasIdentity(client))) return false;
         const crossSigningReady = await crypto?.isCrossSigningReady();
 
         return !crossSigningReady;
@@ -1843,8 +1831,6 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
             );
         }
 
-        const shouldForceVerification = await this.shouldForceVerification();
-
         // Cannot be done in OnLoggedIn as at that point the AccountSettingsHandler doesn't yet have a client
         // Will be moved to a pre-login flow as well
         if (this.stores.posthogAnalytics.isEnabled() && SettingsStore.isLevelSupported(SettingLevel.ACCOUNT)) {
@@ -1868,8 +1854,19 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
                 await this.firstSyncPromise.promise;
             }
 
-            if (shouldForceVerification) {
+            // Leveragers: every computer not yet confirmed, and an account left without an identity
+            const securityStep = await securityStepAtOpening(MatrixClientPeg.safeGet());
+            // The person may have signed out in the meantime
+            if (this.state.view !== Views.PENDING_CLIENT_START) return;
+
+            if (securityStep === "verify") {
                 this.setStateForNewView({ view: Views.COMPLETE_SECURITY });
+            } else if (securityStep === "setup") {
+                InitialCryptoSetupStore.sharedInstance().startInitialCryptoSetup(
+                    MatrixClientPeg.safeGet(),
+                    this.onCompleteSecurityE2eSetupFinished,
+                );
+                this.setStateForNewView({ view: Views.E2E_SETUP });
             } else {
                 this.onShowPostLoginScreen();
             }
