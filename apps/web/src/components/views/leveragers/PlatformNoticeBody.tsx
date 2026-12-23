@@ -319,7 +319,9 @@ function useOtherPerson(mxEvent: MatrixEvent, userId?: string): string | null | 
 }
 
 function NoticeCard({ notice, mxEvent }: Pick<IBodyProps, "mxEvent"> & { notice: PlatformNotice }): JSX.Element {
-    const agent = mxEvent.sender?.name || _t("leveragers_notice|your_agent");
+    const { sender } = mxEvent;
+    // Without a name, `name` is the Matrix id
+    const agent = (sender?.name !== sender?.userId && sender?.name) || _t("leveragers_notice|your_agent");
     const resetsAt = useResetTime(notice, mxEvent.getTs());
     const person = useOtherPerson(mxEvent, notice.for);
     const words =

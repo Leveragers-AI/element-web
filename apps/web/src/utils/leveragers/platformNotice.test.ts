@@ -48,6 +48,13 @@ describe("readPlatformNotice", () => {
         "https://user:pass@app.leveragers.com",
         "javascript:alert(1)",
         "/agents",
+        // `new URL()` quietly repairs these, the iPhone and Android apps refuse them
+        "https://leveragers.com\\x",
+        " https://app.leveragers.com/x",
+        "https://app.leveragers.com/x ",
+        "https://app.leveragers.com/a b",
+        "https://app.leveragers.com/\n",
+        "https://app.leveragers.com/a\tb",
         undefined,
     ])("draws no card whose button would lead to %s", (url) => {
         expect(read({ ...app, url })).toBeNull();
@@ -56,6 +63,29 @@ describe("readPlatformNotice", () => {
         expect(read({ kind: "connect_request", service: "Gmail", url })).toBeNull();
         expect(read({ kind: "integration_broken", service: "Gmail", url })).toBeNull();
         expect(read({ kind: "claude_login", url })).toBeNull();
+    });
+
+    it.each([
+        "https://leveragers.com",
+        "https://app.leveragers.com/connect-claude?reconnect=1",
+        "https://app.leveragers.com/secrets#x_y-z",
+        "https://app.leveragers.com/a%20b%5Cc",
+    ])("keeps the card whose button leads to %s", (url) => {
+        expect(read({ kind: "claude_login", url })).toEqual({ kind: "claude_login", url });
+    });
+
+    it.each([
+        [15, 15],
+        [14.5, 15],
+        [0, undefined],
+        [-3, undefined],
+        [-0.5, undefined],
+        ["15", undefined],
+    ])("reads %j minutes as %j", (minutes, expected) => {
+        for (const kind of ["key_request", "connect_request"]) {
+            const link = { kind, service: "Gmail", url: "https://app.leveragers.com/x" };
+            expect(read({ ...link, minutes })).toEqual({ ...link, minutes: expected });
+        }
     });
 
     it("holds a message with or without its address, but not with an address that is not ours", () => {

@@ -36,7 +36,8 @@ export type PlatformNotice = {
 const TRUSTED_DOMAINS = ["leveragers.com", "leveragers.app"];
 
 function trustedUrl(value: unknown): string | null {
-    if (typeof value !== "string" || !URL.canParse(value)) return null;
+    // `new URL()` repairs a backslash or a space; the phone apps refuse them, and a message must look the same everywhere
+    if (typeof value !== "string" || /[\\\s]/.test(value) || !URL.canParse(value)) return null;
     const { protocol, hostname, username, password } = new URL(value);
     if (protocol !== "https:" || username || password) return null;
     return TRUSTED_DOMAINS.some((domain) => hostname === domain || hostname.endsWith(`.${domain}`)) ? value : null;
@@ -45,6 +46,10 @@ function trustedUrl(value: unknown): string | null {
 const text = (value: unknown): string | undefined => (typeof value === "string" && value.trim()) || undefined;
 const positive = (value: unknown): number | undefined =>
     typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
+const wholeMinutes = (value: unknown): number | undefined => {
+    const minutes = positive(value);
+    return minutes && Math.ceil(minutes);
+};
 
 /** The facts of a platform message, or null when it has none, or not all of them: it then shows as its text. */
 export function readPlatformNotice(content: IContent): PlatformNotice | null {
@@ -78,7 +83,7 @@ function readFacts(data: Record<string, unknown>): PlatformNotice | null {
             return by && title && url ? { kind: data.kind, by, title, url } : null;
         case "key_request":
         case "connect_request":
-            return service && url ? { kind: data.kind, service, url, minutes: positive(data.minutes) } : null;
+            return service && url ? { kind: data.kind, service, url, minutes: wholeMinutes(data.minutes) } : null;
         case "integration_broken":
             return service && url ? { kind: data.kind, service, url, account: text(data.account) } : null;
         case "claude_login":

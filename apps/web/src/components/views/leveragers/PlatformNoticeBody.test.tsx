@@ -10,7 +10,7 @@ Please see LICENSE files in the repository root for full details.
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EventEmitter } from "events";
-import { type MatrixClient, type MatrixEvent, RoomStateEvent } from "matrix-js-sdk/src/matrix";
+import { type MatrixClient, type MatrixEvent, RoomMember, RoomStateEvent } from "matrix-js-sdk/src/matrix";
 import { act, render as rtlRender, screen } from "test-utils-rtl";
 
 import { mkEvent } from "test-utils";
@@ -85,6 +85,18 @@ describe("PlatformNoticeBody", () => {
         const { container } = render(<PlatformNoticeBody mxEvent={mkNotice(data)} />);
         expect(container).toHaveTextContent("To connect Axonaut, Kimi needs your key");
         expect(container).toHaveTextContent("open for 15 minutes");
+    });
+
+    it("does not show the id of an agent that has no name", () => {
+        const event = mkNotice({ kind: "usage_restored" });
+        event.sender = new RoomMember("!room:example.org", "@kimi:example.org");
+        const membership = { event: true, type: "m.room.member", room: "!room:example.org", user: "@kimi:example.org" };
+        event.sender.setMembershipEvent(
+            mkEvent({ ...membership, skey: "@kimi:example.org", content: { membership: "join" } } as any),
+        );
+        const { container } = render(<PlatformNoticeBody mxEvent={event} />);
+        expect(container).toHaveTextContent("Your agent can reply to you again");
+        expect(container).not.toHaveTextContent("@kimi");
     });
 
     it("gives the time a limit resets, and the day when it is another one", () => {

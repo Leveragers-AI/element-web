@@ -210,13 +210,14 @@ Points d'accroche dans Element :
 Objet ajouté par le serveur au contenu d'un message `m.notice` ou `m.text`, à côté de `body` et `formatted_body`, qui
 gardent le texte complet pour les apps sans carte. Toujours `"v": 1` et `kind`. L'app montre le texte, sans carte, quand
 le `kind` est inconnu, qu'un champ obligatoire manque, que `url` (même facultative) n'est pas en `https://` sur
-`leveragers.com` ou `leveragers.app`, ou que `for` est présent sans être un identifiant.
+`leveragers.com` ou `leveragers.app` ou contient une barre inversée ou un espace, ou que `for` est présent sans être un
+identifiant.
 
 | `kind` | Champs |
 | --- | --- |
 | `app_shared` | `by` (nom affiché de la personne), `title`, `url` ; facultatifs : `app` (nom technique, donne la couleur), `description` |
 | `skill_shared` | `by`, `title`, `url` |
-| `key_request` | `service`, `url` ; facultatif : `minutes` (durée de vie du lien) |
+| `key_request` | `service`, `url` ; facultatif : `minutes` (durée de vie du lien, arrondie au-dessus) |
 | `connect_request` | `service`, `url` ; facultatif : `minutes` |
 | `integration_broken` | `service`, `url` ; facultatif : `account` (l'adresse du compte, montrée à la personne concernée seulement) |
 | `claude_login` | `url` |
@@ -234,4 +235,4 @@ n'y est pas, sans bouton. `url` reste obligatoire là où le tableau le dit, mê
 `for` ne protège rien : tous les membres du salon reçoivent l'objet entier et `body`. Un lien ou une adresse à ne pas
 montrer aux autres ne doit pas partir dans un salon d'équipe.
 
-Le nom de l'agent est celui de l'expéditeur du message.
+Le nom de l'agent est celui de l'expéditeur du message, ou « Ton agent » s'il n'en a pas.
