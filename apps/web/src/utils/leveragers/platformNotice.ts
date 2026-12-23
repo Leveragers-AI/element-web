@@ -14,14 +14,22 @@ import { type IContent } from "matrix-js-sdk/src/matrix";
  */
 export const NOTICE_KEY = "com.leveragers.notice";
 
-export type PlatformNotice =
+export type PlatformNotice = {
+    /** In a room several people share, the Matrix id of the one the message is about; absent, it is the reader. */
+    for?: string;
+} & (
     | { kind: "app_shared"; by: string; app: string; title: string; description?: string; url: string }
     | { kind: "skill_shared"; by: string; title: string; url: string }
     | { kind: "key_request"; service: string; minutes?: number; url: string }
+    | { kind: "connect_request"; service: string; minutes?: number; url: string }
+    | { kind: "integration_broken"; service: string; account?: string; url: string }
+    | { kind: "claude_login"; url: string }
     | { kind: "usage_limit"; resetsAt?: number; willResume: boolean }
-    | { kind: "file_partial" }
+    | { kind: "usage_restored" }
+    | { kind: "message_held"; reason: "limit" | "claude_login"; url?: string }
     | { kind: "message_unread" }
-    | { kind: "message_failed" };
+    | { kind: "message_failed" }
+);
 
 /** A card looks like it comes from the platform: its button only ever leads to ours. */
 const TRUSTED_DOMAINS = ["leveragers.com", "leveragers.app"];
@@ -41,15 +49,24 @@ const positive = (value: unknown): number | undefined =>
 export function readPlatformNotice(content: IContent): PlatformNotice | null {
     const data = content[NOTICE_KEY];
     if (!data || typeof data !== "object") return null;
+    const person = text(data.for);
+    // Saying "you" to the wrong person is worse than showing the text
+    if (data.for !== undefined && !person) return null;
+    const notice = readFacts(data);
+    return notice && { ...notice, for: person };
+}
+
+function readFacts(data: Record<string, unknown>): PlatformNotice | null {
     const by = text(data.by);
     const title = text(data.title);
+    const service = text(data.service);
     const url = trustedUrl(data.url);
 
     switch (data.kind) {
         case "app_shared":
             if (!by || !title || !url) return null;
             return {
-                kind: "app_shared",
+                kind: data.kind,
                 by,
                 title,
                 url,
@@ -57,14 +74,21 @@ export function readPlatformNotice(content: IContent): PlatformNotice | null {
                 description: text(data.description),
             };
         case "skill_shared":
-            return by && title && url ? { kind: "skill_shared", by, title, url } : null;
-        case "key_request": {
-            const service = text(data.service);
-            return service && url ? { kind: "key_request", service, url, minutes: positive(data.minutes) } : null;
-        }
+            return by && title && url ? { kind: data.kind, by, title, url } : null;
+        case "key_request":
+        case "connect_request":
+            return service && url ? { kind: data.kind, service, url, minutes: positive(data.minutes) } : null;
+        case "integration_broken":
+            return service && url ? { kind: data.kind, service, url, account: text(data.account) } : null;
+        case "claude_login":
+            return url ? { kind: data.kind, url } : null;
         case "usage_limit":
-            return { kind: "usage_limit", resetsAt: positive(data.resets_at), willResume: data.will_resume === true };
-        case "file_partial":
+            return { kind: data.kind, resetsAt: positive(data.resets_at), willResume: data.will_resume === true };
+        case "message_held":
+            if (data.reason !== "limit" && data.reason !== "claude_login") return null;
+            if (data.url !== undefined && !url) return null;
+            return { kind: data.kind, reason: data.reason, url: url ?? undefined };
+        case "usage_restored":
         case "message_unread":
         case "message_failed":
             return { kind: data.kind };

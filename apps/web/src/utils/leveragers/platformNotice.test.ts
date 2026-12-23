@@ -25,6 +25,11 @@ describe("readPlatformNotice", () => {
         expect(read({ ...app, title: 12 })).toBeNull();
         expect(read({ kind: "key_request", url: app.url })).toBeNull();
         expect(read({ kind: "something_new" })).toBeNull();
+        expect(read({ kind: "file_partial" })).toBeNull();
+        expect(read({ kind: "connect_request", url: app.url })).toBeNull();
+        expect(read({ kind: "integration_broken", url: app.url })).toBeNull();
+        expect(read({ kind: "message_held" })).toBeNull();
+        expect(read({ kind: "message_held", reason: "mood" })).toBeNull();
     });
 
     it.each([
@@ -40,6 +45,26 @@ describe("readPlatformNotice", () => {
         expect(read({ ...app, url })).toBeNull();
         expect(read({ kind: "key_request", service: "Axonaut", url })).toBeNull();
         expect(read({ kind: "skill_shared", by: "Léa", title: "relances", url })).toBeNull();
+        expect(read({ kind: "connect_request", service: "Gmail", url })).toBeNull();
+        expect(read({ kind: "integration_broken", service: "Gmail", url })).toBeNull();
+        expect(read({ kind: "claude_login", url })).toBeNull();
+    });
+
+    it("holds a message with or without its address, but not with an address that is not ours", () => {
+        const held = { kind: "message_held", reason: "claude_login" };
+        expect(read(held)).toEqual({ ...held, url: undefined });
+        expect(read({ ...held, url: app.url })).toEqual({ ...held, url: app.url });
+        expect(read({ ...held, url: "https://example.org" })).toBeNull();
+    });
+
+    it("reads who a message is about, on any card, and shows the text when it cannot", () => {
+        expect(read({ ...app, for: "@lea:example.org" })).toMatchObject({ for: "@lea:example.org" });
+        expect(read({ kind: "message_failed", for: "@lea:example.org" })).toEqual({
+            kind: "message_failed",
+            for: "@lea:example.org",
+        });
+        expect(read({ kind: "message_failed", for: 12 })).toBeNull();
+        expect(read({ kind: "message_failed", for: "" })).toBeNull();
     });
 
     it("reads a usage limit, with or without its reset time", () => {
