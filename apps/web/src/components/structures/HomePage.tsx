@@ -26,6 +26,7 @@ import MatrixClientContext, { useMatrixClientContext } from "../../contexts/Matr
 import MiniAvatarUploader, { AVATAR_SIZE } from "../views/elements/MiniAvatarUploader";
 import PosthogTrackers from "../../PosthogTrackers";
 import EmbeddedPage from "./EmbeddedPage";
+import { useHasNoSpace } from "../../utils/leveragers/homeWithoutAgent";
 
 const onClickSendDm = (ev: ButtonEvent): void => {
     PosthogTrackers.trackInteraction("WebHomeCreateChatButton", ev);
@@ -58,6 +59,8 @@ const getOwnProfile = (
 
 const UserWelcomeTop: React.FC = () => {
     const cli = useContext(MatrixClientContext);
+    // Leveragers: nothing to start with until someone gives the user an agent
+    const noAgentYet = useHasNoSpace();
     const userId = cli.getUserId()!;
     const [ownProfile, setOwnProfile] = useState(getOwnProfile(userId));
     useEventEmitter(OwnProfileStore.instance, UPDATE_EVENT, () => {
@@ -83,7 +86,7 @@ const UserWelcomeTop: React.FC = () => {
             </MiniAvatarUploader>
 
             <h1>{_tDom("onboarding|welcome_user", { name: ownProfile.displayName })}</h1>
-            <h2>{_tDom("onboarding|welcome_detail")}</h2>
+            <h2>{noAgentYet ? _t("leveragers_home|welcome_no_agent") : _tDom("onboarding|welcome_detail")}</h2>
         </div>
     );
 };
@@ -92,6 +95,7 @@ const HomePage: React.FC<IProps> = ({ justRegistered = false }) => {
     const cli = useMatrixClientContext();
     const config = SdkConfig.get();
     const pageUrl = getHomePageUrl(config, cli);
+    const noAgentYet = useHasNoSpace();
 
     if (pageUrl) {
         return <EmbeddedPage className="mx_HomePage" url={pageUrl} scrollbar={true} />;
@@ -108,7 +112,7 @@ const HomePage: React.FC<IProps> = ({ justRegistered = false }) => {
             <React.Fragment>
                 <img src={logoUrl} alt={config.brand} />
                 <h1>{_tDom("onboarding|intro_welcome", { appName: config.brand })}</h1>
-                <h2>{_tDom("onboarding|intro_byline")}</h2>
+                <h2>{noAgentYet ? _t("leveragers_home|welcome_no_agent") : _tDom("onboarding|intro_byline")}</h2>
             </React.Fragment>
         );
     }

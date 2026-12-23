@@ -1720,6 +1720,14 @@
         "tree": "Arbre",
         "zoom": "Zoom"
     },
+    "leveragers_home": {
+        "agents_in_spaces": "Vos agents sont dans vos espaces, dans la colonne de gauche.",
+        "no_agent_description": "Pour commencer, une personne de votre équipe doit vous donner accès à un agent. Il apparaîtra ici dès que ce sera fait.",
+        "no_agent_title": "Aucun agent pour l'instant",
+        "no_rooms_here_title": "Rien dans l'Accueil",
+        "rooms_in_spaces_title": "Les salons se créent dans un espace",
+        "welcome_no_agent": "Vous pourrez commencer dès qu'une personne de votre équipe vous aura donné accès à un agent."
+    },
     "leveragers_identity": {
         "alone_description": "Aucun autre appareil n'est connecté à votre compte. Ouvrez Agents sur votre téléphone ou sur un autre ordinateur, puis revenez ici.",
         "alone_tip": "Vous n'utilisez Agents nulle part ailleurs ? Utilisez votre clé de récupération. Vous ne l'avez pas ? Contactez l'équipe Leveragers.",

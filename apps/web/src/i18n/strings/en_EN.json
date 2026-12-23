@@ -1711,6 +1711,14 @@
         "tree": "Tree",
         "zoom": "Zoom"
     },
+    "leveragers_home": {
+        "agents_in_spaces": "Your agents are in your spaces, in the left column.",
+        "no_agent_description": "To get started, someone on your team needs to give you access to an agent. It will appear here as soon as they do.",
+        "no_agent_title": "No agent yet",
+        "no_rooms_here_title": "Nothing on Home",
+        "rooms_in_spaces_title": "Rooms are created inside a space",
+        "welcome_no_agent": "You can get started as soon as someone on your team gives you access to an agent."
+    },
     "leveragers_identity": {
         "alone_description": "No other device is signed in to your account. Open Agents on your phone or another computer, then come back here.",
         "alone_tip": "Don't use Agents anywhere else? Use your recovery key. Don't have it? Contact the Leveragers team.",

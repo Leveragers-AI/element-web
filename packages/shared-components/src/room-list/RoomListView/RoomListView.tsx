@@ -42,6 +42,8 @@ export type RoomListViewSnapshot = {
     roomListState: RoomListViewState;
     /** Array of sections in the room list */
     sections: RoomListSection[];
+    /** Leveragers: optional title for the empty state; with it or a description, no default buttons */
+    emptyStateTitle?: string;
     /** Optional description for the empty state */
     emptyStateDescription?: string;
     /** Optional action element for the empty state */

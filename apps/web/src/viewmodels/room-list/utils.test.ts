@@ -54,9 +54,10 @@ describe("utils", () => {
             expect(hasCreateRoomRights(matrixClient, space)).toBe(false);
         });
 
-        it("should return true when UIComponent.CreateRooms is enabled and no space", () => {
+        // Leveragers: a room is only ever created inside a space
+        it("should return false when UIComponent.CreateRooms is enabled and no space", () => {
             vi.mocked(shouldShowComponent).mockReturnValue(true);
-            expect(hasCreateRoomRights(matrixClient)).toBe(true);
+            expect(hasCreateRoomRights(matrixClient)).toBe(false);
         });
 
         it("should return true in space when the user may add children to the space", () => {

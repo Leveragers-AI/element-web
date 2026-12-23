@@ -52,6 +52,10 @@ export interface RoomListHeaderViewSnapshot {
      */
     canInviteInSpace: boolean;
     /**
+     * Leveragers: hide the "+" (compose menu or start chat button), e.g. outside a space where nothing can be created
+     */
+    hideComposeMenu?: boolean;
+    /**
      * Whether the user can access space settings
      */
     canAccessSpaceSettings: boolean;
@@ -161,6 +165,7 @@ export function RoomListHeaderView({ vm }: Readonly<RoomListHeaderViewProps>): J
         canStartChat,
         canCreateRoom,
         canCreateVideoRoom,
+        hideComposeMenu,
     } = useViewModel(vm);
     // Without any other option, the compose menu is replaced by a single start chat button
     const canOnlyStartChat = !areSectionsEnabled && !canCreateRoom && !canCreateVideoRoom && canStartChat;
@@ -202,6 +207,7 @@ export function RoomListHeaderView({ vm }: Readonly<RoomListHeaderViewProps>): J
                         </IconButton>
                     )}
                     {canCreate &&
+                        !hideComposeMenu &&
                         (canOnlyStartChat ? (
                             <IconButton
                                 size="28px"
