@@ -16,7 +16,6 @@ import { vi, describe, it, expect, afterEach, type Mocked } from "vitest";
 import { getMockClientWithEventEmitter, tearDownAfterTest } from "test-utils";
 import SetupEncryptionDialog from "./SetupEncryptionDialog";
 import { Phase, SetupEncryptionStore } from "../../../../stores/SetupEncryptionStore";
-import Modal from "../../../../Modal";
 
 describe("SetupEncryptionDialog", () => {
     afterEach(() => {
@@ -24,41 +23,44 @@ describe("SetupEncryptionDialog", () => {
         vi.restoreAllMocks();
     });
 
-    it("should launch reset dialog when I say 'Can't confirm?' then be finished when I reset", async () => {
+    // Leveragers: the window shows the same screen as at sign-in (IdentityConfirm): no "Can't confirm?" reset.
+    it("shows the sign-in confirmation screen, without any reset", async () => {
         mockClient();
         const store = tearDownAfterTest(new SetupEncryptionStore());
         vi.spyOn(SetupEncryptionStore, "sharedInstance").mockReturnValue(store);
 
-        // Given when you open the reset dialog we immediately reset
-        vi.spyOn(Modal, "createDialog").mockImplementation((_, props) => {
-            // Simulate doing the reset in the dialog
-            props?.onReset();
-
-            return {
-                close: vi.fn(),
-                finished: Promise.resolve([]),
-            };
-        });
-
-        // When we launch the dialog and set it ready to start
         const onFinished = vi.fn();
         render(<SetupEncryptionDialog onFinished={onFinished} />);
         await act(async () => await store.fetchKeyInfo());
         expect(store.phase).toBe(Phase.Intro);
 
-        // And we hit the Can't confirm? button.
-        // (The createDialog mock above simulates the user doing the reset)
-        await act(async () => screen.getByRole("button", { name: "Can't confirm?" }).click());
+        expect(screen.getByRole("heading", { name: "Confirm it's you" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: /With another device/ })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Can't confirm?" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
+    });
 
-        // Then the phase has been set to Finished
-        expect(store.phase).toBe(Phase.Finished);
+    it("closes once the computer is confirmed", async () => {
+        mockClient({ crossSigningVerified: true });
+        const store = tearDownAfterTest(new SetupEncryptionStore());
+        vi.spyOn(SetupEncryptionStore, "sharedInstance").mockReturnValue(store);
+        vi.spyOn(store, "fetchKeyInfo").mockImplementation(async () => {
+            store.phase = Phase.Done;
+            store.emit("update");
+        });
+
+        const onFinished = vi.fn();
+        render(<SetupEncryptionDialog onFinished={onFinished} />);
+        await act(async () => await store.fetchKeyInfo());
+        await act(async () => screen.getByRole("button", { name: "Continue" }).click());
+        expect(onFinished).toHaveBeenCalled();
     });
 });
 
-function mockClient() {
+function mockClient({ crossSigningVerified } = { crossSigningVerified: false }) {
     const mockCrypto = {
         getDeviceVerificationStatus: vi.fn().mockResolvedValue({
-            crossSigningVerified: false,
+            crossSigningVerified,
         }),
         getUserDeviceInfo: vi.fn().mockResolvedValue(new Map()),
         isCrossSigningReady: vi.fn().mockResolvedValue(true),
@@ -86,6 +88,7 @@ function mockClient() {
     getMockClientWithEventEmitter({
         getCrypto: vi.fn().mockReturnValue(mockCrypto),
         getUserId: vi.fn().mockReturnValue(userId),
+        getSafeUserId: vi.fn().mockReturnValue(userId),
         getDeviceId: vi.fn().mockReturnValue(deviceId),
         secretStorage: { isStored: vi.fn().mockReturnValue({}) },
     });

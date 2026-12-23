@@ -18,11 +18,20 @@ import { AdvancedPanel } from "./AdvancedPanel";
 import SettingsStore from "../../../../settings/SettingsStore";
 import { SettingLevel } from "../../../../settings/SettingLevel";
 
+// Leveragers: Element's tests run with the reset offered, ours with the real value (never offered)
+const identityReset = vi.hoisted(() => ({ offersIdentityReset: true }));
+vi.mock("../../../../utils/leveragers/offersIdentityReset", () => identityReset);
+async function useRealIdentityResetSwitch(): Promise<void> {
+    const actual = await vi.importActual<typeof identityReset>("../../../../utils/leveragers/offersIdentityReset");
+    identityReset.offersIdentityReset = actual.offersIdentityReset;
+}
+
 describe("<AdvancedPanel />", () => {
     let matrixClient: MatrixClient;
 
     beforeEach(() => {
         matrixClient = createTestClient();
+        identityReset.offersIdentityReset = true;
     });
 
     async function renderAdvancedPanel(onResetIdentityClick = vi.fn()) {
@@ -63,6 +72,14 @@ describe("<AdvancedPanel />", () => {
             await user.click(resetIdentityButton);
 
             expect(onResetIdentityClick).toHaveBeenCalled();
+        });
+
+        it("Leveragers: should not offer to reset the identity", async () => {
+            await useRealIdentityResetSwitch();
+            await renderAdvancedPanel();
+
+            expect(screen.queryByRole("button", { name: "Reset digital identity" })).not.toBeInTheDocument();
+            expect(screen.getByRole("button", { name: "Export keys" })).toBeInTheDocument();
         });
     });
 

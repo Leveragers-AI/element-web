@@ -18,6 +18,7 @@ import Modal from "../../../../Modal";
 import { SettingLevel } from "../../../../settings/SettingLevel";
 import { useSettingValueAt } from "../../../../hooks/useSettings";
 import SettingsStore from "../../../../settings/SettingsStore";
+import { offersIdentityReset } from "../../../../utils/leveragers/offersIdentityReset";
 
 interface AdvancedPanelProps {
     /**
@@ -102,9 +103,11 @@ function EncryptionDetails({ onResetIdentityClick }: EncryptionDetails): JSX.Ele
                     {_t("settings|encryption|advanced|import_keys")}
                 </Button>
             </div>
-            <Button size="md" kind="tertiary" destructive={true} onClick={onResetIdentityClick}>
-                {_t("settings|encryption|advanced|reset_identity")}
-            </Button>
+            {offersIdentityReset && (
+                <Button size="md" kind="tertiary" destructive={true} onClick={onResetIdentityClick}>
+                    {_t("settings|encryption|advanced|reset_identity")}
+                </Button>
+            )}
         </div>
     );
 }

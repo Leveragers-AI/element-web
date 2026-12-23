@@ -152,6 +152,7 @@ import { type QrLoginCredentials } from "../views/auth/LoginWithQR.tsx";
 import { configureFromCompletedOAuthLogin } from "../../Lifecycle";
 import { LegacyCryptoUnsupportedViewModel } from "../../viewmodels/crypto/legacyCryptoUnsupportedViewModel.ts";
 import { viewFirstRoomOrHome } from "../../utils/leveragers/firstRoom";
+import { securityStepAtOpening } from "../../utils/leveragers/securityStep";
 
 const AUTH_SCREENS = ["register", "mobile_register", "login", "forgot_password", "start_sso", "start_cas", "welcome"];
 
@@ -1830,8 +1831,6 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
             );
         }
 
-        const shouldForceVerification = await this.shouldForceVerification();
-
         // Cannot be done in OnLoggedIn as at that point the AccountSettingsHandler doesn't yet have a client
         // Will be moved to a pre-login flow as well
         if (this.stores.posthogAnalytics.isEnabled() && SettingsStore.isLevelSupported(SettingLevel.ACCOUNT)) {
@@ -1855,8 +1854,19 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
                 await this.firstSyncPromise.promise;
             }
 
-            if (shouldForceVerification) {
+            // Leveragers: every computer not yet confirmed, and an account left without an identity
+            const securityStep = await securityStepAtOpening(MatrixClientPeg.safeGet());
+            // The person may have signed out in the meantime
+            if (this.state.view !== Views.PENDING_CLIENT_START) return;
+
+            if (securityStep === "verify") {
                 this.setStateForNewView({ view: Views.COMPLETE_SECURITY });
+            } else if (securityStep === "setup") {
+                InitialCryptoSetupStore.sharedInstance().startInitialCryptoSetup(
+                    MatrixClientPeg.safeGet(),
+                    this.onCompleteSecurityE2eSetupFinished,
+                );
+                this.setStateForNewView({ view: Views.E2E_SETUP });
             } else {
                 this.onShowPostLoginScreen();
             }

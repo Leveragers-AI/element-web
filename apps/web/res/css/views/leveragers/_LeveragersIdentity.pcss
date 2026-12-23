@@ -1,0 +1,784 @@
+/*
+Copyright 2026 Leveragers.
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/* Leveragers: identity confirmation at sign-in (IdentityConfirm.tsx), in the plain layout of our passage and error
+   pages (same as the "open in another window" screen). Same fonts and navy as the install screen. */
+
+@font-face {
+    font-family: "Lvg Mona Sans";
+    src: url("/res/fonts/Leveragers/MonaSans-latin.woff2") format("woff2");
+    font-weight: 200 900;
+    font-stretch: 75% 125%;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Lvg Sora";
+    src: url("/res/fonts/Leveragers/Sora-latin.woff2") format("woff2");
+    font-weight: 400 800;
+    font-display: swap;
+}
+
+.mx_LeveragersIdentity {
+    --lvg-navy: #0a082b;
+    --lvg-navy-hover: #25224f;
+    --lvg-ink: #0f172a;
+    --lvg-s50: #f8fafc;
+    --lvg-s100: #f1f5f9;
+    --lvg-s200: #e2e8f0;
+    --lvg-s300: #cbd5e1;
+    --lvg-s500: #64748b;
+    --lvg-s600: #475569;
+
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    color: var(--lvg-ink);
+    font-family: "Lvg Sora", Inter, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+
+    h1 {
+        margin: 24px 0 0;
+        font-family: "Lvg Mona Sans", Inter, system-ui, sans-serif;
+        font-stretch: 125%;
+        font-weight: 600;
+        font-size: 1.375rem;
+        line-height: 1.25;
+        letter-spacing: -0.01em;
+        text-wrap: balance;
+        color: var(--lvg-ink);
+    }
+
+    p {
+        margin: 12px 0 0;
+        max-width: 44ch;
+        font-size: 0.875rem;
+        line-height: 1.6;
+        text-wrap: pretty;
+        color: var(--lvg-s600);
+    }
+
+    button {
+        font-family: inherit;
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--lvg-navy);
+        outline-offset: 2px;
+    }
+}
+
+.mx_LeveragersIdentity_header {
+    display: flex;
+    justify-content: center;
+    padding: 28px 16px 0;
+}
+
+.mx_LeveragersIdentity_lockup {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    svg {
+        flex: none;
+    }
+
+    b {
+        display: block;
+        font-family: "Lvg Mona Sans", Inter, system-ui, sans-serif;
+        font-stretch: 125%;
+        font-weight: 600;
+        font-size: 15px;
+        line-height: 1.15;
+    }
+
+    i {
+        display: block;
+        font-size: 11px;
+        line-height: 1.2;
+        color: var(--lvg-s500);
+    }
+}
+
+.mx_LeveragersIdentity_main {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 48px 16px;
+}
+
+.mx_LeveragersIdentity_box {
+    position: relative;
+    width: 100%;
+    max-width: 440px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+.mx_LeveragersIdentity_footer {
+    display: flex;
+    justify-content: center;
+    min-height: 32px;
+    padding: 0 16px 32px;
+}
+
+.mx_LeveragersIdentity_footLink {
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 0;
+    background: none;
+    font-size: 13px;
+    color: var(--lvg-s500);
+    cursor: pointer;
+
+    &:hover {
+        color: var(--lvg-ink);
+        text-decoration: underline;
+        text-underline-offset: 4px;
+    }
+}
+
+.mx_LeveragersIdentity_back {
+    position: absolute;
+    top: -52px;
+    left: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 36px;
+    padding: 6px 10px 6px 6px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    font-size: 13px;
+    color: var(--lvg-s600);
+    cursor: pointer;
+
+    &:hover {
+        background: var(--lvg-s100);
+        color: var(--lvg-ink);
+    }
+}
+
+.mx_LeveragersIdentity_icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    display: grid;
+    place-items: center;
+    background: var(--lvg-s100);
+    color: var(--lvg-navy);
+}
+
+.mx_LeveragersIdentity_done {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: #ecfdf5;
+    color: #059669;
+}
+
+.mx_LeveragersIdentity_step {
+    margin-top: 24px !important;
+    font-size: 0.8125rem !important;
+    color: var(--lvg-s500) !important;
+
+    & + h1 {
+        margin-top: 6px;
+    }
+}
+
+.mx_LeveragersIdentity_option {
+    margin-top: 28px;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    border: 1px solid var(--lvg-navy);
+    border-radius: 12px;
+    box-shadow: 0 0 0 1px var(--lvg-navy);
+    background: #fff;
+    text-align: left;
+    color: var(--lvg-ink);
+    cursor: pointer;
+    transition: background-color 0.15s ease-out;
+
+    &:hover {
+        background: var(--lvg-s50);
+    }
+
+    &:disabled {
+        border-color: var(--lvg-s200);
+        box-shadow: none;
+        cursor: not-allowed;
+
+        .mx_LeveragersIdentity_optionIcon {
+            background: var(--lvg-s100);
+            color: var(--lvg-s500);
+        }
+    }
+}
+
+.mx_LeveragersIdentity_optionIcon {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    background: var(--lvg-s100);
+    color: var(--lvg-navy);
+}
+
+.mx_LeveragersIdentity_optionText {
+    flex: 1;
+    min-width: 0;
+
+    b {
+        display: block;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    small {
+        display: block;
+        margin-top: 2px;
+        font-size: 13px;
+        line-height: 1.45;
+        color: var(--lvg-s600);
+    }
+}
+
+.mx_LeveragersIdentity_optionChevron {
+    flex: none;
+    display: grid;
+    color: var(--lvg-s500);
+}
+
+.mx_LeveragersIdentity_actions {
+    margin-top: 28px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+}
+
+.mx_LeveragersIdentity_button {
+    width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 10px 22px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--lvg-navy);
+    color: #fff;
+    font-weight: 600;
+    font-size: 0.875rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease-out;
+
+    &:hover:not(:disabled) {
+        background: var(--lvg-navy-hover);
+    }
+
+    &:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+    }
+}
+
+.mx_LeveragersIdentity_button_ghost {
+    background: #fff;
+    color: var(--lvg-ink);
+    box-shadow: inset 0 0 0 1px var(--lvg-s200);
+
+    &:hover:not(:disabled) {
+        background: var(--lvg-s50);
+    }
+}
+
+.mx_LeveragersIdentity_link {
+    min-height: 44px;
+    padding: 8px 4px;
+    border: 0;
+    background: none;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--lvg-ink);
+    text-decoration: underline;
+    text-decoration-color: var(--lvg-s300);
+    text-underline-offset: 4px;
+    cursor: pointer;
+
+    &:hover {
+        text-decoration-color: var(--lvg-ink);
+    }
+}
+
+.mx_LeveragersIdentity_tip {
+    font-size: 0.8125rem !important;
+    color: var(--lvg-s500) !important;
+}
+
+.mx_LeveragersIdentity_notice {
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--lvg-s100);
+    font-size: 0.8125rem !important;
+}
+
+.mx_LeveragersIdentity_status {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 20px !important;
+    font-size: 0.8125rem !important;
+    color: var(--lvg-s600) !important;
+}
+
+.mx_LeveragersIdentity_dot {
+    position: relative;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #059669;
+
+    &::after {
+        content: "";
+        position: absolute;
+        inset: -5px;
+        border-radius: 50%;
+        background: #059669;
+        opacity: 0.2;
+        animation: mx_LeveragersIdentity_pulse 1.6s ease-out infinite;
+    }
+}
+
+@keyframes mx_LeveragersIdentity_pulse {
+    from {
+        transform: scale(0.6);
+        opacity: 0.35;
+    }
+    to {
+        transform: scale(1.4);
+        opacity: 0;
+    }
+}
+
+/* Symbols: Element's SasEmoji, in one line of seven tiles (two lines when narrow). */
+.mx_LeveragersIdentity_emoji {
+    margin-top: 24px;
+    width: calc(100% + 48px);
+    margin-inline: -24px;
+    display: grid !important;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 8px;
+
+    > div {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        padding: 10px 2px 8px;
+        border: 1px solid var(--lvg-s200);
+        border-radius: 10px;
+        background: var(--lvg-s50);
+        margin: 0 !important;
+
+        > div:first-child {
+            font-size: 26px;
+            line-height: 1;
+        }
+
+        > div:last-child {
+            max-width: 100%;
+            overflow-wrap: anywhere;
+            text-wrap: balance;
+            line-height: 1.25;
+            font-size: 11px;
+            color: var(--lvg-s600);
+        }
+    }
+}
+
+/* Recovery key */
+.mx_LeveragersIdentity_form {
+    width: 100%;
+    margin-top: 24px;
+}
+
+.mx_LeveragersIdentity_field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    text-align: left;
+
+    > span:first-child {
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--lvg-ink);
+    }
+
+    textarea {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+        margin: 0;
+        padding: 12px 14px;
+        border: 1px solid var(--lvg-s300);
+        border-radius: 10px;
+        background: #fff;
+        resize: none;
+        font:
+            500 15px/1.6 ui-monospace,
+            SFMono-Regular,
+            Menlo,
+            monospace;
+        letter-spacing: 0.04em;
+        color: var(--lvg-ink);
+        outline: none;
+
+        &:focus {
+            border-color: var(--lvg-navy);
+            box-shadow: 0 0 0 3px rgb(10 8 43 / 12%);
+        }
+    }
+
+    [role="alert"] {
+        font-size: 13px;
+        color: #b91c1c;
+    }
+}
+
+.mx_LeveragersIdentity_field_wrong textarea {
+    border-color: #dc2626;
+}
+
+/* Waiting: a computer and a phone receiving the request, thin lines. */
+.mx_LeveragersIdentity_devices {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    height: 164px;
+    margin-bottom: 4px;
+    text-align: left;
+}
+
+.mx_LeveragersIdentity_laptop {
+    position: relative;
+    width: 236px;
+}
+
+.mx_LeveragersIdentity_screen {
+    position: relative;
+    height: 142px;
+    padding: 5px;
+    box-sizing: border-box;
+    border: 1.5px solid var(--lvg-s300);
+    border-bottom: 0;
+    border-radius: 11px 11px 0 0;
+    background: #fff;
+}
+
+.mx_LeveragersIdentity_app {
+    display: flex;
+    height: 100%;
+    border-radius: 5px;
+    overflow: hidden;
+    background: var(--lvg-s50);
+
+    i {
+        display: block;
+        height: 4px;
+        border-radius: 2px;
+        background: var(--lvg-s200);
+    }
+}
+
+.mx_LeveragersIdentity_appSide {
+    width: 30%;
+    padding: 8px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: #fff;
+    border-right: 1px solid var(--lvg-s100);
+
+    i:nth-child(1) {
+        width: 80%;
+    }
+    i:nth-child(2) {
+        width: 60%;
+    }
+    i:nth-child(3) {
+        width: 70%;
+    }
+    i:nth-child(4) {
+        width: 45%;
+    }
+}
+
+.mx_LeveragersIdentity_appMain {
+    flex: 1;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 6px;
+
+    i:nth-child(1) {
+        width: 60%;
+    }
+    i:nth-child(3) {
+        width: 80%;
+    }
+}
+
+.mx_LeveragersIdentity_appMine {
+    align-self: flex-end;
+    width: 45%;
+    background: #dbe4f3 !important;
+}
+
+.mx_LeveragersIdentity_base {
+    position: relative;
+    height: 7px;
+    margin: 0 -18px;
+    border: 1.5px solid var(--lvg-s300);
+    border-radius: 0 0 9px 9px;
+    background: var(--lvg-s50);
+
+    &::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: -1.5px;
+        width: 34px;
+        height: 3px;
+        margin-left: -17px;
+        border-radius: 0 0 3px 3px;
+        background: var(--lvg-s200);
+    }
+}
+
+.mx_LeveragersIdentity_phone {
+    position: relative;
+    z-index: 1;
+    width: 90px;
+    height: 146px;
+    box-sizing: border-box;
+    margin-left: -30px;
+    padding: 16px 5px 0;
+    border: 1.5px solid var(--lvg-s300);
+    border-radius: 17px;
+    background: linear-gradient(180deg, #eef2fb, #f8fafc);
+    box-shadow: 0 0 0 5px #fff;
+}
+
+.mx_LeveragersIdentity_notch {
+    position: absolute;
+    top: 5px;
+    left: 50%;
+    width: 22px;
+    height: 5px;
+    margin-left: -11px;
+    border-radius: 3px;
+    background: var(--lvg-s300);
+}
+
+.mx_LeveragersIdentity_time {
+    display: block;
+    margin-bottom: 8px;
+    text-align: center;
+    font-family: "Lvg Mona Sans", Inter, system-ui, sans-serif;
+    font-stretch: 110%;
+    font-weight: 400;
+    font-size: 17px;
+    letter-spacing: -0.02em;
+    color: var(--lvg-s600);
+}
+
+.mx_LeveragersIdentity_notif {
+    position: absolute;
+    left: 62px;
+    top: 10px;
+    width: 128px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 7px 8px 8px;
+    box-sizing: border-box;
+    border-radius: 9px;
+    background: #fff;
+    box-shadow:
+        0 6px 18px -8px rgb(15 23 42 / 22%),
+        0 0 0 1px rgb(15 23 42 / 6%);
+    animation: mx_LeveragersIdentity_arrive 0.5s ease-out 0.2s both;
+}
+
+.mx_LeveragersIdentity_notifTop {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 2px;
+    font-size: 7px;
+    color: var(--lvg-s500);
+
+    b {
+        font-weight: 500;
+        color: var(--lvg-s600);
+    }
+
+    span {
+        margin-left: auto;
+    }
+}
+
+.mx_LeveragersIdentity_notifTitle {
+    font-size: 8px;
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--lvg-ink);
+}
+
+.mx_LeveragersIdentity_notifBody {
+    font-size: 7px;
+    line-height: 1.35;
+    color: var(--lvg-s500);
+}
+
+.mx_LeveragersIdentity_notifActions {
+    display: flex;
+    gap: 4px;
+    margin-top: 6px;
+
+    span {
+        flex: 1;
+        padding: 3px 0;
+        border-radius: 5px;
+        text-align: center;
+        font-size: 7px;
+        font-weight: 500;
+        color: var(--lvg-s600);
+        background: var(--lvg-s100);
+    }
+
+    .mx_LeveragersIdentity_notifOk {
+        background: var(--lvg-navy);
+        color: #fff;
+    }
+}
+
+.mx_LeveragersIdentity_notif_small {
+    position: static;
+    width: auto;
+    padding: 5px 5px 6px;
+    border-radius: 8px;
+    background: rgb(255 255 255 / 92%);
+    animation-delay: 0.35s;
+
+    .mx_LeveragersIdentity_notifTop {
+        font-size: 6px;
+        margin-bottom: 1px;
+
+        span {
+            display: none;
+        }
+    }
+
+    .mx_LeveragersIdentity_notifTitle {
+        font-size: 6.5px;
+    }
+
+    .mx_LeveragersIdentity_notifBody {
+        display: none;
+    }
+
+    .mx_LeveragersIdentity_notifActions {
+        margin-top: 4px;
+        gap: 3px;
+
+        span {
+            font-size: 6px;
+            padding: 2px 0;
+            border-radius: 4px;
+        }
+    }
+}
+
+@keyframes mx_LeveragersIdentity_arrive {
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@media (max-width: 520px) {
+    .mx_LeveragersIdentity_emoji {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        width: 100%;
+        margin-inline: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mx_LeveragersIdentity_notif,
+    .mx_LeveragersIdentity_dot::after {
+        animation: none;
+    }
+}
+
+/* In a window over the app (Settings, banner): no brand header, no full page. */
+.mx_LeveragersIdentityDialog {
+    width: 540px;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.mx_LeveragersIdentity.mx_LeveragersIdentity_inDialog {
+    position: static;
+    inset: auto;
+    z-index: auto;
+    overflow: visible;
+    display: block;
+    padding: 8px 4px 4px;
+    background: transparent;
+
+    .mx_LeveragersIdentity_box {
+        max-width: none;
+    }
+
+    .mx_LeveragersIdentity_back {
+        position: static;
+        align-self: flex-start;
+        margin: -4px 0 8px -6px;
+    }
+
+    .mx_LeveragersIdentity_emoji {
+        width: 100%;
+        margin-inline: 0;
+        gap: 6px;
+    }
+}
