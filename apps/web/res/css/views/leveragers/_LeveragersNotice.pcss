@@ -1,0 +1,206 @@
+/*
+Copyright 2026 Leveragers.
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/*
+ * Leveragers: the platform's own messages in a conversation (PlatformNoticeBody.tsx). With their facts attached they
+ * are cards; without, their text sits in the same white frame, formatting kept. `!important` on purpose: the theme
+ * injected by the config styles these messages too (grey text), and only an important rule of this layer beats it.
+ */
+
+:is(.mx_LeveragersNotice, .mx_MNoticeBody) {
+    --lvg-notice-ink: #0f1627;
+    --lvg-notice-soft: rgba(15, 22, 39, 0.68);
+    --lvg-notice-line: #e6e2da;
+}
+
+/* The card replaces the agent's bubble. */
+[class*="_line_"]:has(> [class*="_slotBody_"] > :is(.mx_LeveragersNotice, .mx_MNoticeBody)) {
+    background: transparent !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    max-width: min(500px, 100%) !important;
+}
+
+/* Cards with a button share one width, so that several in a row line up. */
+[class*="_line_"]:has(> [class*="_slotBody_"] > .mx_LeveragersNotice_wide) {
+    width: min(500px, 100%) !important;
+
+    > [class*="_slotBody_"],
+    .mx_LeveragersNotice_wide {
+        width: 100%;
+    }
+}
+
+/* Two cards in a row, or a card and a bubble, keep the distance of two messages. */
+[class*="_layoutBubble_"]:has(> [class*="_line_"] > [class*="_slotBody_"] > .mx_LeveragersNotice),
+[class*="_layoutBubble_"]:has(> [class*="_line_"] > [class*="_slotBody_"] > .mx_LeveragersNotice)
+    + [class*="_layoutBubble_"] {
+    margin-top: 12px !important;
+}
+
+.mx_LeveragersNotice,
+[class*="_slotBody_"] > .mx_MNoticeBody.mx_EventTile_content {
+    box-sizing: border-box;
+    margin: 0 !important;
+    background: #fff !important;
+    border: 1px solid var(--lvg-notice-line) !important;
+    border-radius: 21px !important;
+    color: var(--lvg-notice-ink) !important;
+    overflow-wrap: anywhere;
+}
+
+/* Text only. */
+[class*="_slotBody_"] > .mx_MNoticeBody.mx_EventTile_content {
+    padding: 11px 17px !important;
+    font-size: 0.9375rem !important;
+    line-height: 1.5 !important;
+}
+
+.mx_EventTile [class*="_slotBody_"] > .mx_MNoticeBody.mx_EventTile_content {
+    :is(strong, b) {
+        color: inherit !important;
+        font-weight: 600 !important;
+    }
+
+    .markdown-body > :first-child {
+        margin-top: 0 !important;
+    }
+
+    .markdown-body > :last-child {
+        margin-bottom: 0 !important;
+    }
+}
+
+.mx_LeveragersNotice {
+    padding: 13px 14px 14px;
+
+    strong {
+        font-weight: 600;
+    }
+}
+
+.mx_LeveragersNotice_context {
+    margin: 0 0 11px;
+    font-size: 0.875rem;
+    line-height: 1.43;
+    color: var(--lvg-notice-soft);
+    text-wrap: pretty;
+
+    strong {
+        color: var(--lvg-notice-ink);
+    }
+}
+
+.mx_LeveragersNotice_row {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+}
+
+.mx_LeveragersNotice_text {
+    flex: 1;
+    min-width: 0;
+}
+
+.mx_LeveragersNotice_title {
+    font-weight: 600;
+    font-size: 0.9375rem;
+    line-height: 1.34;
+    text-wrap: pretty;
+}
+
+.mx_LeveragersNotice_detail {
+    font-size: 0.875rem;
+    line-height: 1.43;
+    color: var(--lvg-notice-soft);
+    text-wrap: balance;
+}
+
+.mx_LeveragersNotice_icon {
+    flex: none;
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    background: #f0ebe3;
+    color: var(--lvg-notice-ink);
+
+    svg {
+        width: 22px;
+        height: 22px;
+    }
+}
+
+.mx_LeveragersNotice_icon_blue {
+    background: #e7edf6;
+    color: #2e4a8a;
+}
+
+.mx_LeveragersNotice_icon_amber {
+    background: #f8ecd8;
+    color: #7a4e0e;
+}
+
+.mx_LeveragersNotice_wide .mx_LeveragersNotice_icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+
+    svg {
+        width: 24px;
+        height: 24px;
+    }
+}
+
+/* An app: a pale ground and a thin outline in its own hue. */
+.mx_LeveragersNotice_icon_app {
+    background: linear-gradient(150deg, oklch(0.975 0.018 var(--lvg-hue)), oklch(0.91 0.05 var(--lvg-hue)));
+    color: oklch(0.43 0.1 var(--lvg-hue));
+    box-shadow: inset 0 0 0 1px oklch(0.55 0.09 var(--lvg-hue) / 0.14);
+}
+
+a.mx_LeveragersNotice_action {
+    flex: none;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: #0f1627 !important;
+    color: #fff !important;
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 20px;
+    text-align: center;
+    text-decoration: none !important;
+    transition: background-color 0.15s ease-out;
+
+    &:hover {
+        background: #2a3348 !important;
+    }
+
+    &:focus-visible {
+        outline: 2px solid #2e4a8a;
+        outline-offset: 2px;
+    }
+}
+
+/* A narrow conversation: the button takes its own line, tall enough for a finger. */
+@container roomview (width < 480px) {
+    .mx_LeveragersNotice_wide .mx_LeveragersNotice_row {
+        flex-wrap: wrap;
+    }
+
+    a.mx_LeveragersNotice_action {
+        width: 100%;
+        min-height: 44px;
+    }
+}

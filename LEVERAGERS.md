@@ -58,6 +58,7 @@ chaque fusion (skill `element-fork-sync` de Leveragers).
 | `00e5765` (Jeremy, 03/12) | Autoriser les nouvelles clés de signature croisée (réinitialisation de l'identité) : quand le serveur propose la connexion SSO parmi les façons de s'authentifier, seule celle-ci est proposée ; un serveur peut offrir le mot de passe à un compte dont la page de connexion n'a que le SSO | `src/CreateCrossSigning.ts` (`uiAuthCallback` ne passe que les étapes SSO à `InteractiveAuthDialog`, + test dans `CreateCrossSigning.test.ts`) | aucune |
 | `fix/telechargement-reessai` | Télécharger un fichier depuis sa carte dans la conversation : quand la première tentative échouait (vu chez un client sur PC, probablement un 401 parce que le service worker n'avait pas encore ajouté le jeton), rien ne s'affichait et l'échec restait en mémoire, donc chaque clic suivant ne faisait plus rien jusqu'à la réouverture de l'app. `LazyValue` ne garde plus une promesse rejetée (le clic suivant réessaie, ce qui vaut aussi pour l'ouverture d'un document dans la visionneuse) ; la carte réessaie seule une fois après 1 s (`retryOnce`), puis affiche « Échec du téléchargement » comme la barre d'actions ; un second clic pendant le téléchargement est ignoré | `src/utils/LazyValue.ts`, `src/viewmodels/message-body/MBodyTileViewModel.tsx` (+ nouveaux `src/utils/leveragers/retryOnce.ts` et son test) | aucune référencée |
 | `fix/defilement-saut-retour` | Le fil ne saute plus en défilant. (1) En remontant, Element remettait le focus sur un bouton de la barre d'actions d'un autre message dès que rien n'avait le focus (après un clic sur « Copier le texte », « Premier non lu »…), sans `preventScroll` : le navigateur sautait de 400 à 800 px vers le haut du long message survolé. (2) En redescendant d'un fil chargé autour d'un message (premier non lu, reprise de lecture), le retrait des vieux messages réduisait la liste avant de recaler la position : le navigateur bornait la position et on repartait une vingtaine de messages plus haut, parfois en boucle | `src/components/structures/ScrollPanel.tsx` (`updateHeight`), `packages/shared-components/src/core/roving/RovingTabIndex.tsx` (`handleRemovedActiveNode`, une ligne) (+ test `RovingTabIndex.test.tsx`) | element-hq/element-web#8565, #26076 |
+| `feat/cartes-avis` | Les messages que la plateforme poste dans une conversation (application ou skill partagé, clé à ajouter, limite d'utilisation, fichier lu en partie, message non lu ou non traité) deviennent des cartes qui disent d'où ils viennent (choix d'Arnaud du 23/12 : carte, icône douce à la couleur de l'app, la même que dans Mission Control), au lieu d'un texte gris. Le serveur joint les faits au message (`com.leveragers.notice`, format plus bas) ; les phrases sont dans l'app, en français et en anglais. Sans ces faits, ou s'il en manque un, le texte du message s'affiche dans le même cadre blanc, mise en forme gardée (auto-amélioration, récap d'appel, anciens messages). Le bouton d'une carte ne mène qu'à `https://` sur `leveragers.com` ou `leveragers.app` : ailleurs, pas de carte, le texte et son adresse restent visibles. Une citation et un export montrent le texte | `src/components/views/messages/MessageEvent.tsx` (`m.text` et `m.notice` passent par `PlatformNoticeBody`, qui rend `TextualBodyFactory` pour tout autre message), `src/viewmodels/room/timeline/event-tile/ReplyTileViewModel.ts` (citation) ; à nous : `src/components/views/leveragers/{PlatformNoticeBody,PlatformNoticeIcons}.tsx`, `src/utils/leveragers/platformNotice.ts`, `res/css/views/leveragers/_LeveragersNotice.pcss`, clés `leveragers_notice` | aucune ; la feuille de style vise `_slotBody_`, `_line_` et `_layoutBubble_` de shared-components : à revérifier à chaque nouveau tag |
 
 Chemins relatifs à `apps/web/` sauf `modules/`.
 
@@ -203,3 +204,19 @@ Points d'accroche dans Element :
   `withSecretStorageKeyCache`) et `hideToast` retiennent et retirent toujours le toast de configuration, et aucun
   nouvel avertissement de récupération n'apparaît ailleurs.
 - Aucun nouvel écran ne crée de clé de récupération sans passer par `bootstrapSecretStorage({createSecretStorageKey})`.
+
+## Format de `com.leveragers.notice` (cartes de la plateforme)
+
+Objet ajouté par le serveur au contenu d'un message `m.notice` ou `m.text`, à côté de `body` et `formatted_body`, qui
+gardent le texte complet pour les apps sans carte. Toujours `"v": 1` et `kind` ; un champ obligatoire absent, une
+adresse hors de `leveragers.com` / `leveragers.app` ou un `kind` inconnu : l'app montre le texte.
+
+| `kind` | Champs |
+| --- | --- |
+| `app_shared` | `by` (nom affiché de la personne), `title`, `url` ; facultatifs : `app` (nom technique, donne la couleur), `description` |
+| `skill_shared` | `by`, `title`, `url` |
+| `key_request` | `service`, `url` ; facultatif : `minutes` (durée de vie du lien) |
+| `usage_limit` | facultatifs : `resets_at` (millisecondes), `will_resume` (vrai si la dernière demande repart seule) |
+| `file_partial`, `message_unread`, `message_failed` | aucun |
+
+Le nom de l'agent est celui de l'expéditeur du message.
