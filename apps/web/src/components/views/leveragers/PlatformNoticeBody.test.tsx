@@ -111,6 +111,7 @@ describe("PlatformNoticeBody", () => {
         { kind: "integration_broken", service: "Gmail", account: "lea@example.org", url },
         { kind: "claude_login", url },
         { kind: "usage_limit", resets_at: TS + 48 * 3600_000, will_resume: true },
+        { kind: "claude_restored" },
         { kind: "usage_restored" },
         { kind: "message_held", reason: "limit" },
         { kind: "message_held", reason: "claude_login", url },

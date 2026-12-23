@@ -18,6 +18,14 @@ describe("readPlatformNotice", () => {
         expect(read({ v: 1, ...app, description: " " })).toEqual({ ...app, description: undefined });
     });
 
+    it("needs nothing more than its kind to say an account or a limit is back", () => {
+        for (const kind of ["claude_restored", "usage_restored"]) {
+            expect(read({ kind })).toEqual({ kind });
+            expect(read({ kind, for: "@lea:example.org" })).toEqual({ kind, for: "@lea:example.org" });
+            expect(read({ kind, for: "" })).toBeNull();
+        }
+    });
+
     it("leaves a message without facts, or with missing ones, to its text", () => {
         expect(readPlatformNotice({ msgtype: "m.notice", body: "text" })).toBeNull();
         expect(read("app_shared")).toBeNull();

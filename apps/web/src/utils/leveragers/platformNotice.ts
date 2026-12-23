@@ -25,6 +25,7 @@ export type PlatformNotice = {
     | { kind: "integration_broken"; service: string; account?: string; url: string }
     | { kind: "claude_login"; url: string }
     | { kind: "usage_limit"; resetsAt?: number; willResume: boolean }
+    | { kind: "claude_restored" }
     | { kind: "usage_restored" }
     | { kind: "message_held"; reason: "limit" | "claude_login"; url?: string }
     | { kind: "message_unread" }
@@ -88,6 +89,7 @@ function readFacts(data: Record<string, unknown>): PlatformNotice | null {
             if (data.reason !== "limit" && data.reason !== "claude_login") return null;
             if (data.url !== undefined && !url) return null;
             return { kind: data.kind, reason: data.reason, url: url ?? undefined };
+        case "claude_restored":
         case "usage_restored":
         case "message_unread":
         case "message_failed":

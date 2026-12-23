@@ -94,6 +94,7 @@ function look(notice: PlatformNotice): Look {
             return { icon: icon("unplug"), tone: "amber" };
         case "usage_limit":
             return { icon: icon("clock"), tone: "amber" };
+        case "claude_restored":
         case "usage_restored":
             return { icon: icon("check"), tone: "green" };
         case "message_held":
@@ -164,6 +165,11 @@ function wording(notice: PlatformNotice, agent: string, resetsAt?: ResetTime): W
                             : _t("leveragers_notice|usage_limit_time", { time: resetsAt.time })),
                     notice.willResume && _t("leveragers_notice|usage_limit_resume", { agent }),
                 ),
+            };
+        case "claude_restored":
+            return {
+                title: _t("leveragers_notice|claude_restored"),
+                detail: _t("leveragers_notice|claude_restored_detail"),
             };
         case "usage_restored":
             return {
@@ -241,6 +247,11 @@ function wordingForOthers(notice: PlatformNotice, agent: string, person: string 
                             : _t("leveragers_notice|usage_limit_member_time", { time: resetsAt.time })),
                     notice.willResume && _t("leveragers_notice|usage_limit_member_resume", { agent }),
                 ),
+            };
+        case "claude_restored":
+            return {
+                title: start(_t("leveragers_notice|claude_restored_member", { of })),
+                detail: _t("leveragers_notice|claude_restored_member_detail"),
             };
         case "usage_restored":
             return {
