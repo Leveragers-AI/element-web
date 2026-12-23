@@ -230,7 +230,9 @@ identifiant.
 Champ facultatif sur toutes les cartes : `for`, l'identifiant Matrix de la personne concernée (`@lea:serveur`). À
 mettre dans un salon d'équipe seulement. Absent, ou égal à la personne connectée : la carte lui parle (« Ton message… »)
 et garde son bouton. Pour les autres, elle dit son nom dans le salon (« Le message de Léa… »), ou « un membre » si elle
-n'y est pas, sans bouton. `url` reste obligatoire là où le tableau le dit, même avec `for`.
+n'y est pas, sans bouton. Si plusieurs membres portent ce nom, le nom d'utilisateur suit : « Léa (@lea) », ou
+l'identifiant complet, « Léa (@lea:autre.fr) », pour quelqu'un d'un autre serveur que le lecteur. `url` reste
+obligatoire là où le tableau le dit, même avec `for`.
 
 `for` ne protège rien : tous les membres du salon reçoivent l'objet entier et `body`. Un lien ou une adresse à ne pas
 montrer aux autres ne doit pas partir dans un salon d'équipe.

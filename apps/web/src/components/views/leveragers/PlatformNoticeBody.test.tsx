@@ -49,6 +49,7 @@ const members: Record<string, { name: string; membership: string }> = {};
 const currentState = new EventEmitter();
 const client = {
     getUserId: () => "@me:example.org",
+    getDomain: () => "example.org",
     getRoom: () => ({ currentState, getMember: (id: string) => members[id] ?? null }),
 } as unknown as MatrixClient;
 const render = (ui: React.ReactElement): ReturnType<typeof rtlRender> =>
@@ -165,6 +166,31 @@ describe("PlatformNoticeBody", () => {
         expect(show({ kind: "usage_limit", for: "@lea:example.org" })).toBe("A member has reached their usage limit");
     });
 
+    // Element adds the id to the name when several members have it
+    it.each([
+        ["Léa", "@lea:example.org", "Léa"],
+        ["Léa", "@lea:other.org", "Léa"],
+        ["Léa (@lea:example.org)", "@lea:example.org", "Léa (@lea)"],
+        ["Léa (@lea:other.org)", "@lea:other.org", "Léa (@lea:other.org)"],
+        ["Léa (@lea:example.org:8448)", "@lea:example.org:8448", "Léa (@lea:example.org:8448)"],
+        ["Arnaud (@arnaud.coutin:example.org)", "@arnaud.coutin:example.org", "Arnaud (@arnaud.coutin)"],
+    ])("calls %s, whose id is %s, « %s »", (name, id, shown) => {
+        members[id] = { name, membership: "join" };
+        expect(show({ kind: "usage_limit", for: id })).toBe(`${shown} has reached their usage limit`);
+        members[id].membership = "leave";
+        expect(show({ kind: "usage_limit", for: id })).toBe("A member has reached their usage limit");
+    });
+
+    it("tells two members apart as soon as the second one is loaded", () => {
+        members["@lea:example.org"] = { name: "Léa", membership: "join" };
+        const { container } = render(
+            <PlatformNoticeBody mxEvent={mkNotice({ kind: "message_failed", for: "@lea:example.org" })} />,
+        );
+        members["@lea:example.org"].name = "Léa (@lea:example.org)";
+        act(() => void currentState.emit(RoomStateEvent.Members));
+        expect(container).toHaveTextContent("Léa (@lea)'s message wasn't processed");
+    });
+
     it.each([
         ["Léa", false],
         ["Arnaud", true],
@@ -172,6 +198,7 @@ describe("PlatformNoticeBody", () => {
         ["Hélène", true],
         ["Yves", true],
         ["Yann", false],
+        ["Arnaud (@arnaud.coutin)", true],
     ])("elides « de » before %s: %s", (name, vowel) => {
         const spy = vi.spyOn(languageHandler, "_t");
         members["@x:example.org"] = { name, membership: "join" };

@@ -313,9 +313,19 @@ function useOtherPerson(mxEvent: MatrixEvent, userId?: string): string | null | 
     // Members load after the timeline
     const name = useTypedEventEmitterState(room?.currentState, RoomStateEvent.Members, () => {
         const member = userId && room?.getMember(userId);
-        return member && member.name !== userId && PRESENT.includes(member.membership!) ? member.name : null;
+        if (!member || member.name === userId || !PRESENT.includes(member.membership!)) return null;
+        return withShortId(member.name, userId, client.getDomain());
     });
     return isOther ? name : undefined;
+}
+
+/** "Léa (@lea:example.org)", the name of someone who shares it with another member, is "Léa (@lea)" on that server. */
+function withShortId(name: string, userId: string, ownServer: string | null): string {
+    const suffix = ` (${userId})`;
+    const username = userId.split(":")[0];
+    return name.endsWith(suffix) && userId === `${username}:${ownServer}`
+        ? `${name.slice(0, -suffix.length)} (${username})`
+        : name;
 }
 
 function NoticeCard({ notice, mxEvent }: Pick<IBodyProps, "mxEvent"> & { notice: PlatformNotice }): JSX.Element {
