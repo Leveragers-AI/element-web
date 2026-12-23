@@ -14,11 +14,10 @@ import { mkEvent, mkMessage, mkSpace, mkStubRoom, stubClient, upsertRoomStateEve
 
 import type { MatrixClient } from "matrix-js-sdk/src/matrix";
 import type { RoomNotificationState } from "../notifications/RoomNotificationState";
-import {
+import RoomListStoreV3, {
     LISTS_UPDATE_EVENT,
     ROOM_TAGGED_EVENT,
     SECTION_CREATED_EVENT,
-    RoomListStoreV3Class,
     type Section,
 } from "./RoomListStoreV3";
 import * as sectionModule from "./section";
@@ -44,8 +43,9 @@ import { UPDATE_EVENT } from "../AsyncStore.ts";
 
 describe("RoomListStoreV3", () => {
     /** Creates a store which is destroyed when the test finishes, so stores do not pile up across tests. */
-    function createStore(): RoomListStoreV3Class {
-        const store = new RoomListStoreV3Class(dispatcher);
+    function createStore(): RoomListStoreV3 {
+        // The tests mock the stores of the global context, such as its space store
+        const store = new RoomListStoreV3(dispatcher, SDKContextClass.instance);
         onTestFinished(() => store.destroy());
         return store;
     }
@@ -588,6 +588,66 @@ describe("RoomListStoreV3", () => {
                 for (const id of roomIds) {
                     expect(result2).toContain(id);
                 }
+            });
+
+            it("Leveragers: shows a room as soon as it is added to the active space, without waiting for an event in it", async () => {
+                const { client, rooms } = getClientAndRooms();
+                const { spaceRoom, roomIds } = createSpace(rooms, [6, 8], client);
+                const otherSpaceId = "!space2:matrix.org";
+                const { spaceStore } = SDKContextClass.instance;
+
+                const inSpace = new Set(roomIds);
+                let activeSpace = spaceRoom.roomId;
+                vi.spyOn(spaceStore, "isRoomInSpace").mockImplementation(
+                    (space, id) => space === spaceRoom.roomId && inSpace.has(id),
+                );
+                vi.spyOn(spaceStore, "activeSpace", "get").mockImplementation(() => activeSpace);
+
+                const store = createStore();
+                await store.start();
+                const fn = vi.fn();
+                store.on(LISTS_UPDATE_EVENT, fn);
+                const shown = (): string[] =>
+                    store
+                        .getSortedRoomsInActiveSpace()
+                        .sections.flatMap((s) => s.rooms)
+                        .map((r) => r.roomId);
+                expect(shown()).not.toContain(rooms[27].roomId);
+
+                // The room was joined first; the space lists it only now
+                inSpace.add(rooms[27].roomId);
+                spaceStore.emit(spaceRoom.roomId);
+                expect(fn).toHaveBeenCalledTimes(1);
+                expect(shown()).toContain(rooms[27].roomId);
+
+                // Once another space is open, the content of the first one no longer matters
+                activeSpace = otherSpaceId;
+                spaceStore.emit(UPDATE_SELECTED_SPACE);
+                fn.mockClear();
+                spaceStore.emit(spaceRoom.roomId);
+                expect(fn).not.toHaveBeenCalled();
+                spaceStore.emit(otherSpaceId);
+                expect(fn).toHaveBeenCalledTimes(1);
+
+                // Nothing is left behind on the space store
+                store.destroy();
+                expect(spaceStore.listenerCount(otherSpaceId)).toBe(0);
+            });
+
+            it("Leveragers: checks the rooms once per frame when the active space changes many times in a row", async () => {
+                const { rooms } = getClientAndRooms();
+                const store = createStore();
+                await store.start();
+                const { spaceStore } = SDKContextClass.instance;
+
+                const frames: FrameRequestCallback[] = [];
+                vi.mocked(requestAnimationFrame).mockImplementation((cb) => frames.push(cb));
+                vi.mocked(spaceStore.isRoomInSpace).mockClear();
+
+                for (let i = 0; i < 3; ++i) spaceStore.emit(MetaSpace.Home);
+                expect(frames).toHaveLength(1);
+                frames[0](0);
+                expect(spaceStore.isRoomInSpace).toHaveBeenCalledTimes(rooms.length);
             });
 
             it("recomputes the rooms in the active space when Spaces.showPeopleInSpace changes", async () => {

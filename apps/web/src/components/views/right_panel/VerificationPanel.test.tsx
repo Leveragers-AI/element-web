@@ -102,6 +102,24 @@ describe("<VerificationPanel />", () => {
             expect(container.getElementsByClassName("mx_Spinner").length).toBeTruthy();
         });
 
+        // Leveragers: no endless spinner when the other device never answers
+        it("says the verification did not go through after a while, and cancels it on close", () => {
+            vi.useFakeTimers();
+            try {
+                const onClose = vi.fn();
+                mockRequest.cancel.mockResolvedValue(undefined);
+                const { getByRole } = renderComponent({ request: mockRequest, phase: Phase.Started, onClose });
+                act(() => {
+                    vi.advanceTimersByTime(15000);
+                });
+                act(() => getByRole("button", { name: "Close" }).click());
+                expect(mockRequest.cancel).toHaveBeenCalled();
+                expect(onClose).toHaveBeenCalled();
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
         it("should show some emojis once keys are exchanged", () => {
             const { getAllByText } = renderComponent({
                 request: mockRequest,

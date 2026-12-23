@@ -48,14 +48,14 @@ describe("<UploadConfirmDialog /> (Leveragers)", () => {
         expect(screen.queryByRole("button", { name: "Upload all" })).toBeNull();
 
         await userEvent.click(screen.getByRole("button", { name: "Upload" }));
-        expect(onFinished).toHaveBeenCalledWith(true, true, "");
+        expect(onFinished).toHaveBeenCalledWith(true, true, undefined, "");
     });
 
     it("sends all the files on Enter too", async () => {
         const onFinished = vi.fn();
         render(<UploadConfirmDialog file={file} totalFiles={2} onFinished={onFinished} />);
         await userEvent.type(screen.getByRole("textbox", { name: "Add a message" }), "Both files{Enter}");
-        expect(onFinished).toHaveBeenCalledWith(true, true, "Both files");
+        expect(onFinished).toHaveBeenCalledWith(true, true, undefined, "Both files");
     });
 
     it("keeps the typed message when files are added", async () => {

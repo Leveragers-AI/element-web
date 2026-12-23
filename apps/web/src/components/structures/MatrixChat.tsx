@@ -79,7 +79,8 @@ import ThreepidInviteStore, {
     type IThreepidInvite,
     type IThreepidInviteWireFormat,
 } from "../../stores/ThreepidInviteStore";
-import { UIFeature } from "../../settings/UIFeature";
+import { UIComponent, UIFeature } from "../../settings/UIFeature";
+import { shouldShowComponent } from "../../customisations/helpers/UIComponents";
 import DialPadModal from "../views/voip/DialPadModal";
 import { showToast as showMobileGuideToast } from "../../toasts/MobileGuideToast";
 import { shouldUseLoginForWelcome } from "../../utils/pages";
@@ -132,6 +133,7 @@ import { shouldSkipSetupEncryption } from "../../utils/crypto/shouldSkipSetupEnc
 import { Filter } from "../views/dialogs/spotlight/Filter";
 import { SessionLockStolenView } from "./auth/SessionLockStolenView";
 import { ConfirmSessionLockTheftView } from "./auth/ConfirmSessionLockTheftView";
+import { consumeSessionLockTakeOver } from "../../utils/leveragers/sessionLockTakeOver";
 import { LoginSplashView } from "./auth/LoginSplashView";
 import { LegacyCryptoStoreError } from "../../utils/LegacyCryptoStoreError.ts";
 import { cleanUpDraftsIfRequired } from "../../DraftCleaner";
@@ -501,7 +503,9 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
         if (!this.sessionLoadStarted) {
             this.sessionLoadStarted = true;
             const platform = PlatformPeg.get();
-            if (platform && !platform.checkSessionLockFree()) {
+            // Leveragers: "Reprendre ici" on the paused screen already said yes (`sessionLockTakeOver`).
+            const takeOver = consumeSessionLockTakeOver();
+            if (platform && !platform.checkSessionLockFree() && !takeOver) {
                 // another instance holds the lock; confirm its theft before proceeding
                 setTimeout(() => this.setState({ view: Views.CONFIRM_LOCK_THEFT }), 0);
             } else {
@@ -858,6 +862,7 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
                 this.chatCreateOrReuse(payload.user_id);
                 break;
             case Action.CreateChat:
+                if (!shouldShowComponent(UIComponent.CreateDM)) break;
                 showStartChatInviteDialog(payload.initialText || "");
 
                 // View the welcome or home page if we need something to look at
@@ -1254,7 +1259,7 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
             const content = joinRules.getContent<RoomJoinRulesEventContent>();
             if (content.join_rule !== JoinRule.Public) {
                 const hasAuthorisedSpaces =
-                    content.join_rule === JoinRule.Restricted &&
+                    (content.join_rule === JoinRule.Restricted || content.join_rule === JoinRule.KnockRestricted) &&
                     !!content.allow?.some(({ type }) => type === RestrictedAllowType.RoomMembership);
                 let warning: string;
                 if (isSpace) {

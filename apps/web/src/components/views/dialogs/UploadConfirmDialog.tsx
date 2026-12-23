@@ -23,6 +23,9 @@ import {
     useCreateAutoDisposedViewModel,
 } from "@element-hq/web-shared-components";
 import { MediaPreviewGroupViewModel } from "../../../viewmodels/message-body/MediaPreviewGroupViewModel";
+import StyledCheckbox from "../elements/StyledCheckbox";
+import { useFeatureEnabled } from "../../../hooks/useSettings";
+import { canStripFileMetadata } from "../../../utils/media/stripFileMetadata";
 import { getKeyBindingsManager } from "../../../KeyBindingsManager";
 import { KeyBindingAction } from "../../../accessibility/KeyboardShortcuts";
 import { fitCaptionHeight, useFileDrop, useKeptCaption } from "../../../utils/leveragers/uploadDialog";
@@ -35,10 +38,16 @@ interface IProps {
     /** Defaults to 1. */
     totalFiles?: number;
     /**
-     * `caption` is the message typed with this file, sent with it as a media caption (MSC2530).
+     * Called when the dialog closes.
+     *
+     * `stripMetadata` is whether the user chose to remove metadata, which also applies to the remaining files
+     * if `uploadAll` is set. It is undefined if no choice was offered, because the labs feature is disabled or
+     * metadata can't be removed from this type of file.
+     *
+     * Leveragers: `caption` is the message typed with this file, sent with it as a media caption (MSC2530).
      * Empty when the user did not type one.
      */
-    onFinished: (uploadConfirmed: boolean, uploadAll?: boolean, caption?: string) => void;
+    onFinished: (uploadConfirmed: boolean, uploadAll?: boolean, stripMetadata?: boolean, caption?: string) => void;
     /** Text already typed in the composer, shown in the message field when the dialog opens. */
     initialCaption?: string;
     /**
@@ -126,6 +135,8 @@ export default function UploadConfirmDialog({
     files,
 }: IProps): JSX.Element {
     const vm = useCreateAutoDisposedViewModel(() => new UploadPreviewViewModel(file));
+    const offerMetadataChoice = useFeatureEnabled("feature_strip_upload_metadata") && canStripFileMetadata(file.type);
+    const [stripMetadata, setStripMetadata] = useState(true);
     // Leveragers: the typed message is kept while another dialog is shown over this one.
     const [caption, setCaption] = useKeptCaption(files, initialCaption ?? "");
     const captionRef = useRef<HTMLTextAreaElement>(null);
@@ -172,12 +183,12 @@ export default function UploadConfirmDialog({
     }, [onFinished]);
 
     const onUploadClick = useCallback((): void => {
-        onFinished(true, false, caption.trim());
-    }, [onFinished, caption]);
+        onFinished(true, false, offerMetadataChoice ? stripMetadata : undefined, caption.trim());
+    }, [onFinished, offerMetadataChoice, stripMetadata, caption]);
 
     const onUploadAllClick = useCallback((): void => {
-        onFinished(true, true, caption.trim());
-    }, [onFinished, caption]);
+        onFinished(true, true, offerMetadataChoice ? stripMetadata : undefined, caption.trim());
+    }, [onFinished, offerMetadataChoice, stripMetadata, caption]);
 
     const onSendClick = remaining > 1 ? onUploadAllClick : onUploadClick;
 
@@ -226,6 +237,15 @@ export default function UploadConfirmDialog({
                     onChange={(ev) => setCaption(ev.target.value)}
                     onKeyDown={onCaptionKeyDown}
                 />
+                {offerMetadataChoice && (
+                    <StyledCheckbox
+                        className="mx_UploadConfirmDialog_stripMetadata"
+                        checked={stripMetadata}
+                        onChange={(e) => setStripMetadata(e.target.checked)}
+                    >
+                        {_t("upload_file|strip_metadata")}
+                    </StyledCheckbox>
+                )}
             </div>
 
             <DialogButtons

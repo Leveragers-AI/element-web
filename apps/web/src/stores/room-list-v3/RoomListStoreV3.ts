@@ -14,7 +14,6 @@ import type { ActionPayload } from "../../dispatcher/payloads";
 import type { AnyFilter, Filter, FilterKey } from "./skip-list/filters";
 import { AsyncStoreWithClient } from "../AsyncStoreWithClient";
 import SettingsStore from "../../settings/SettingsStore";
-import defaultDispatcher from "../../dispatcher/dispatcher";
 import { RecencySorter } from "./skip-list/sorters/RecencySorter";
 import { AlphabeticSorter } from "./skip-list/sorters/AlphabeticSorter";
 import { readReceiptChangeIsFor } from "../../utils/read-receipts";
@@ -40,18 +39,10 @@ import { SectionFilter } from "./skip-list/filters/SectionFilter";
 import { filterBoolean } from "../../utils/arrays";
 import { CHATS_TAG, createSection, deleteSection, editSection, getOrderedSectionTags, reorderSection } from "./section";
 import { DefaultTagID, type TagID } from "./skip-list/tag";
-import { SDKContextClass } from "../../contexts/SDKContextClass.ts";
+import { type SDKContextClass } from "../../contexts/SDKContextClass.ts";
+import { RoomListStoreV3Event } from "./RoomListStoreV3Event";
 
-export enum RoomListStoreV3Event {
-    // The event/channel which is called when the room lists have been changed.
-    ListsUpdate = "lists_update",
-    // The event which is called when the room list is loaded.
-    ListsLoaded = "lists_loaded",
-    /** Fired when a new section is created in the room list. */
-    SectionCreated = "section_created",
-    /** Fired when a room's tags change. */
-    RoomTagged = "room_tagged",
-}
+export { RoomListStoreV3Event };
 
 // The result object for returning rooms from the store
 export type RoomsResult = {
@@ -83,7 +74,7 @@ export const ROOM_TAGGED_EVENT = RoomListStoreV3Event.RoomTagged;
  * This is the third such implementation hence the "V3".
  * This store is being actively developed so expect the methods to change in future.
  */
-export class RoomListStoreV3Class extends AsyncStoreWithClient<EmptyObject> {
+export default class RoomListStoreV3 extends AsyncStoreWithClient<EmptyObject> {
     /**
      * Contains all the rooms in the active space
      */
@@ -111,15 +102,24 @@ export class RoomListStoreV3Class extends AsyncStoreWithClient<EmptyObject> {
      */
     private pendingEmit = false;
 
+    /** Leveragers: the space whose content is being watched, see {@link watchActiveSpace}. */
+    private watchedSpace?: SpaceKey;
+
+    /** Leveragers: whether {@link onActiveSpaceContentChanged} is waiting for the next frame. */
+    private pendingSpaceContent = false;
+
     /** References to the settings watchers, released on {@link destroy}. */
     private readonly settingWatcherRefs: string[];
 
-    public constructor(dispatcher: MatrixDispatcher) {
+    public constructor(
+        dispatcher: MatrixDispatcher,
+        private readonly sdkContext: SDKContextClass,
+    ) {
         super(dispatcher);
         this.buildFilters();
 
-        SDKContextClass.instance.spaceStore.on(UPDATE_SELECTED_SPACE, this.onSpaceStoreUpdate);
-        SDKContextClass.instance.spaceStore.on(UPDATE_HOME_BEHAVIOUR, this.onSpaceStoreUpdate);
+        this.sdkContext.spaceStore.on(UPDATE_SELECTED_SPACE, this.onSpaceStoreUpdate);
+        this.sdkContext.spaceStore.on(UPDATE_HOME_BEHAVIOUR, this.onSpaceStoreUpdate);
 
         this.settingWatcherRefs = [
             SettingsStore.watchSetting("RoomList.OrderedCustomSections", null, () => this.onSectionsChange()),
@@ -133,20 +133,48 @@ export class RoomListStoreV3Class extends AsyncStoreWithClient<EmptyObject> {
             SettingsStore.watchSetting("RoomList.showSections", null, () => this.onSectionsChange()),
             SettingsStore.watchSetting("RoomList.showPeopleSection", null, () => this.onSectionsChange()),
             SettingsStore.watchSetting("Spaces.showPeopleInSpace", null, (_settingName, roomId) => {
-                if (roomId === SDKContextClass.instance.spaceStore.activeSpace) this.onActiveSpaceChanged();
+                if (roomId === this.sdkContext.spaceStore.activeSpace) this.onActiveSpaceChanged();
             }),
         ];
     }
 
     public destroy(): void {
         super.destroy();
-        SDKContextClass.instance.spaceStore.off(UPDATE_SELECTED_SPACE, this.onSpaceStoreUpdate);
-        SDKContextClass.instance.spaceStore.off(UPDATE_HOME_BEHAVIOUR, this.onSpaceStoreUpdate);
+        this.sdkContext.spaceStore.off(UPDATE_SELECTED_SPACE, this.onSpaceStoreUpdate);
+        this.sdkContext.spaceStore.off(UPDATE_HOME_BEHAVIOUR, this.onSpaceStoreUpdate);
+        if (this.watchedSpace) this.sdkContext.spaceStore.off(this.watchedSpace, this.onActiveSpaceContentChanged);
         this.settingWatcherRefs.forEach((ref) => SettingsStore.unwatchSetting(ref));
     }
 
     private onSpaceStoreUpdate = (): void => {
+        this.watchActiveSpace();
         this.onActiveSpaceChanged();
+    };
+
+    /**
+     * Leveragers: whether a room belongs to the active space is worked out when the room is inserted. A room that is
+     * added to the space after it was joined stayed out of the list until something happened in it, so follow the
+     * content of the active space: the space store emits the id of a space whose rooms or members changed.
+     */
+    private watchActiveSpace(): void {
+        const { spaceStore } = this.sdkContext;
+        if (this.watchedSpace === spaceStore.activeSpace) return;
+        if (this.watchedSpace) spaceStore.off(this.watchedSpace, this.onActiveSpaceContentChanged);
+        this.watchedSpace = spaceStore.activeSpace;
+        spaceStore.on(this.watchedSpace, this.onActiveSpaceContentChanged);
+    }
+
+    /**
+     * Leveragers: at most once per frame, as every room is checked again and the space store can emit many times in a
+     * row (once per person we have a DM with while the members of a space load).
+     */
+    private onActiveSpaceContentChanged = (): void => {
+        if (this.pendingSpaceContent) return;
+        this.pendingSpaceContent = true;
+        requestAnimationFrame(() => {
+            this.pendingSpaceContent = false;
+            this.onActiveSpaceChanged();
+        });
     };
 
     /**
@@ -198,7 +226,7 @@ export class RoomListStoreV3Class extends AsyncStoreWithClient<EmptyObject> {
      * @param filterKeys Optional array of filters that the rooms must match against.
      */
     public getSortedRoomsInActiveSpace(filterKeys?: FilterKey[]): RoomsResult {
-        const spaceId = SDKContextClass.instance.spaceStore.activeSpace;
+        const spaceId = this.sdkContext.spaceStore.activeSpace;
         const areSectionsEnabled = SettingsStore.getValue("RoomList.showSections");
 
         const sections = areSectionsEnabled
@@ -264,9 +292,10 @@ export class RoomListStoreV3Class extends AsyncStoreWithClient<EmptyObject> {
 
         this.roomSkipList = new RoomSkipList(sorter, this.getSkipListFilters());
 
-        await SDKContextClass.instance.spaceStore.storeReadyPromise;
+        await this.sdkContext.spaceStore.storeReadyPromise;
         const rooms = this.getRooms();
         this.roomSkipList.seed(rooms);
+        this.watchActiveSpace();
         this.emit(LISTS_LOADED_EVENT);
         this.emit(LISTS_UPDATE_EVENT);
     }
@@ -558,7 +587,7 @@ export class RoomListStoreV3Class extends AsyncStoreWithClient<EmptyObject> {
         if (!this.roomSkipList) return;
         // UnreadFilter is the only filter that depends on which room is open, so there is
         // nothing to redo unless that room changed.
-        const currentRoomId = SDKContextClass.instance.roomViewStore.getRoomId();
+        const currentRoomId = this.sdkContext.roomViewStore.getRoomId();
         if (currentRoomId === this.lastFilteredRoomId) return;
         this.lastFilteredRoomId = currentRoomId;
         this.roomSkipList.useNewFilters(this.getSkipListFilters());
@@ -584,7 +613,7 @@ export class RoomListStoreV3Class extends AsyncStoreWithClient<EmptyObject> {
      * @param preselectedRoomId The id of a room to preselect in the room picker of the dialog.
      */
     public async createSection(preselectedRoomId?: string): Promise<string | undefined> {
-        const tag = await createSection(SDKContextClass.instance.spaceStore.activeSpace, preselectedRoomId);
+        const tag = await createSection(this.sdkContext.spaceStore.activeSpace, preselectedRoomId);
         if (!tag) return;
         this.emit(SECTION_CREATED_EVENT, tag);
         return tag;
@@ -633,20 +662,3 @@ export class RoomListStoreV3Class extends AsyncStoreWithClient<EmptyObject> {
         this.sectionFilter = undefined;
     }
 }
-
-// oxlint-disable-next-line typescript/no-extraneous-class
-export default class RoomListStoreV3 {
-    private static internalInstance: RoomListStoreV3Class;
-
-    public static get instance(): RoomListStoreV3Class {
-        if (!RoomListStoreV3.internalInstance) {
-            const instance = new RoomListStoreV3Class(defaultDispatcher);
-            void instance.start();
-            RoomListStoreV3.internalInstance = instance;
-        }
-
-        return this.internalInstance;
-    }
-}
-
-window.getRoomListStoreV3 = () => RoomListStoreV3.instance;

@@ -13,6 +13,7 @@ import ChevronLeftIcon from "@vector-im/compound-design-tokens/assets/web/icons/
 import ChevronRightIcon from "@vector-im/compound-design-tokens/assets/web/icons/chevron-right";
 
 import ImageView from "../elements/ImageView";
+import type NavigableImageViewDialog from "../messages/NavigableImageViewDialog";
 import { MatrixClientPeg } from "../../../MatrixClientPeg";
 import { _t, getCurrentLanguage } from "../../../languageHandler";
 import { mediaFromContent } from "../../../customisations/Media";
@@ -176,5 +177,25 @@ export default function ImageGalleryView(props: ImageViewProps): JSX.Element {
                 </button>
             )}
         </>
+    );
+}
+
+/**
+ * Opened by the image body (`ImageBodyViewModel`) in place of Element's `NavigableImageViewDialog`, with the same
+ * props: Element 1.12.38 added its own previous / next to the lightbox, this build keeps ours (see LEVERAGERS.md).
+ * The first image gets the same lightbox props as before 1.12.38: name, size and file size from the event.
+ */
+export function ImageGalleryDialog({
+    initialEvent,
+    initialSrc,
+    permalinkCreator,
+    thumbnailInfo,
+    onFinished,
+}: ComponentProps<typeof NavigableImageViewDialog>): JSX.Element {
+    return (
+        <ImageGalleryView
+            {...viewProps(initialEvent, initialSrc, { src: initialSrc, permalinkCreator, onFinished })}
+            thumbnailInfo={thumbnailInfo}
+        />
     );
 }

@@ -1,0 +1,148 @@
+/*
+Copyright 2026 Leveragers.
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/* Leveragers: "Agents is open in another window" screens (SessionLockScreen.tsx), in the plain layout of our
+   passage and error pages. Same fonts and navy as the install screen (installScreenStyles.ts). */
+
+@font-face {
+    font-family: "Lvg Mona Sans";
+    src: url("/res/fonts/Leveragers/MonaSans-latin.woff2") format("woff2");
+    font-weight: 200 900;
+    font-stretch: 75% 125%;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Lvg Sora";
+    src: url("/res/fonts/Leveragers/Sora-latin.woff2") format("woff2");
+    font-weight: 400 800;
+    font-display: swap;
+}
+
+.mx_LeveragersSessionLock {
+    --lvg-navy: #0a082b;
+    --lvg-navy-hover: #25224f;
+
+    position: fixed;
+    inset: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    color: #0f172a;
+    font-family: "Lvg Sora", Inter, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+
+    h1 {
+        margin: 24px 0 0;
+        font-family: "Lvg Mona Sans", Inter, system-ui, sans-serif;
+        font-stretch: 125%;
+        font-weight: 600;
+        font-size: 1.375rem;
+        line-height: 1.25;
+        letter-spacing: -0.01em;
+        text-wrap: balance;
+        color: #0f172a;
+    }
+
+    p {
+        margin: 12px 0 0;
+        max-width: 40ch;
+        font-size: 0.875rem;
+        line-height: 1.6;
+        text-wrap: pretty;
+        color: #475569;
+    }
+}
+
+.mx_LeveragersSessionLock_header {
+    display: flex;
+    justify-content: center;
+    padding: 28px 16px 0;
+}
+
+.mx_LeveragersSessionLock_lockup {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    svg {
+        flex: none;
+    }
+
+    b {
+        display: block;
+        font-family: "Lvg Mona Sans", Inter, system-ui, sans-serif;
+        font-stretch: 125%;
+        font-weight: 600;
+        font-size: 15px;
+        line-height: 1.15;
+    }
+
+    i {
+        display: block;
+        font-size: 11px;
+        line-height: 1.2;
+        color: #64748b;
+    }
+}
+
+.mx_LeveragersSessionLock_main {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 48px 16px 96px;
+}
+
+.mx_LeveragersSessionLock_box {
+    width: 100%;
+    max-width: 420px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+.mx_LeveragersSessionLock_icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    display: grid;
+    place-items: center;
+    background: #f1f5f9;
+    color: var(--lvg-navy);
+}
+
+.mx_LeveragersSessionLock_button {
+    margin-top: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 10px 22px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--lvg-navy);
+    color: #fff;
+    font:
+        600 0.875rem/1.2 "Lvg Sora",
+        Inter,
+        system-ui,
+        sans-serif;
+    cursor: pointer;
+    transition: background-color 0.15s ease-out;
+
+    &:hover {
+        background: var(--lvg-navy-hover);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--lvg-navy);
+        outline-offset: 2px;
+    }
+}

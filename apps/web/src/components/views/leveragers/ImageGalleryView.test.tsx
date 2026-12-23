@@ -13,7 +13,7 @@ import { render, fireEvent, waitFor, screen } from "test-utils-rtl";
 import { MatrixEvent } from "matrix-js-sdk/src/matrix";
 import { stubClient } from "test-utils";
 
-import ImageGalleryView from "./ImageGalleryView";
+import ImageGalleryView, { ImageGalleryDialog } from "./ImageGalleryView";
 import { findGalleryImages } from "../../../utils/leveragers/imageGallery";
 
 vi.mock("../../../utils/leveragers/imageGallery", () => ({ findGalleryImages: vi.fn() }));
@@ -112,5 +112,20 @@ describe("<ImageGalleryView />", () => {
         );
         fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
         expect(onFinished).toHaveBeenCalled();
+    });
+
+    it("opens from the image body with the props of Element's NavigableImageViewDialog", async () => {
+        render(
+            <ImageGalleryDialog
+                initialEvent={second}
+                initialSrc="http://this.is.a.url/example.com/second"
+                onFinished={vi.fn()}
+            />,
+        );
+        expect(shown()).toBe("http://this.is.a.url/example.com/second");
+        expect(document.querySelector(".mx_ImageView_image")?.getAttribute("alt")).toBe("second.png");
+
+        fireEvent.click(screen.getByRole("button", { name: "Next image" }));
+        await waitFor(() => expect(shown()).toBe("http://this.is.a.url/example.com/third"));
     });
 });

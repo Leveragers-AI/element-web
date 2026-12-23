@@ -2,16 +2,90 @@
 
 exports[`<MatrixChat /> > Multi-tab lockout > shows the lockout page when a second tab opens > after a session is restored 1`] = `
 <div>
-  <main
-    class="mx_SessionLockStolenView mx_SplashPage"
+  <div
+    class="mx_LeveragersSessionLock"
   >
-    <h1>
-      Test is connected in another tab
-    </h1>
-    <h2>
-      Switch to the other tab to connect to Test. This tab can now be closed.
-    </h2>
-  </main>
+    <header
+      class="mx_LeveragersSessionLock_header"
+    >
+      <div
+        class="mx_LeveragersSessionLock_lockup"
+      >
+        <svg
+          aria-hidden="true"
+          fill="none"
+          height="28"
+          viewBox="0 0 28 28"
+          width="28"
+        >
+          <path
+            d="M25.4887 0H2.51132C1.12436 0 0 1.12436 0 2.51132V25.4887C0 26.8756 1.12436 28 2.51132 28H25.4887C26.8756 28 28 26.8756 28 25.4887V2.51132C28 1.12436 26.8756 0 25.4887 0Z"
+            fill="#2CF8E5"
+          />
+          <path
+            d="M10.6581 5.47342C11.1541 4.97743 12.0029 5.32902 12.0029 6.03093V20.4271C12.0029 21.1692 12.9333 21.4994 13.4017 20.9243L19.7955 13.0689C20.2639 12.4938 21.1943 12.8253 21.1943 13.5662V21.9866C21.1943 22.4223 20.8415 22.7752 20.4058 22.7752H7.35569C6.91998 22.7752 6.56714 22.4223 6.56714 21.9866V10.7849C6.56714 10.6041 6.62992 10.4283 6.74419 10.2876L10.6581 5.47342Z"
+            fill="#0A082B"
+          />
+          <path
+            d="M19.2042 9.68116C20.4345 9.68116 21.4318 8.68386 21.4318 7.45362C21.4318 6.22338 20.4345 5.22607 19.2042 5.22607C17.974 5.22607 16.9767 6.22338 16.9767 7.45362C16.9767 8.68386 17.974 9.68116 19.2042 9.68116Z"
+            fill="#0A082B"
+          />
+        </svg>
+        <div>
+          <b>
+            Agents
+          </b>
+          <i>
+            by Leveragers
+          </i>
+        </div>
+      </div>
+    </header>
+    <main
+      class="mx_LeveragersSessionLock_main"
+    >
+      <div
+        class="mx_LeveragersSessionLock_box"
+      >
+        <div
+          class="mx_LeveragersSessionLock_icon"
+        >
+          <svg
+            aria-hidden="true"
+            fill="none"
+            height="26"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.5"
+            viewBox="0 0 24 24"
+            width="26"
+          >
+            <circle
+              cx="12"
+              cy="12"
+              r="8.5"
+            />
+            <path
+              d="M10 9v6M14 9v6"
+            />
+          </svg>
+        </div>
+        <h1>
+          Agents opened in another window
+        </h1>
+        <p>
+          This window is paused. You can close it, or resume here.
+        </p>
+        <button
+          class="mx_LeveragersSessionLock_button"
+          type="button"
+        >
+          Resume here
+        </button>
+      </div>
+    </main>
+  </div>
 </div>
 `;
 
@@ -20,69 +94,362 @@ exports[`<MatrixChat /> > Multi-tab lockout > shows the lockout page when a seco
   style="--emoji-font-family: Twemoji;"
 >
   <div>
-    <main
-      class="mx_SessionLockStolenView mx_SplashPage"
+    <div
+      class="mx_LeveragersSessionLock"
     >
-      <h1>
-        Test is connected in another tab
-      </h1>
-      <h2>
-        Switch to the other tab to connect to Test. This tab can now be closed.
-      </h2>
-    </main>
+      <header
+        class="mx_LeveragersSessionLock_header"
+      >
+        <div
+          class="mx_LeveragersSessionLock_lockup"
+        >
+          <svg
+            aria-hidden="true"
+            fill="none"
+            height="28"
+            viewBox="0 0 28 28"
+            width="28"
+          >
+            <path
+              d="M25.4887 0H2.51132C1.12436 0 0 1.12436 0 2.51132V25.4887C0 26.8756 1.12436 28 2.51132 28H25.4887C26.8756 28 28 26.8756 28 25.4887V2.51132C28 1.12436 26.8756 0 25.4887 0Z"
+              fill="#2CF8E5"
+            />
+            <path
+              d="M10.6581 5.47342C11.1541 4.97743 12.0029 5.32902 12.0029 6.03093V20.4271C12.0029 21.1692 12.9333 21.4994 13.4017 20.9243L19.7955 13.0689C20.2639 12.4938 21.1943 12.8253 21.1943 13.5662V21.9866C21.1943 22.4223 20.8415 22.7752 20.4058 22.7752H7.35569C6.91998 22.7752 6.56714 22.4223 6.56714 21.9866V10.7849C6.56714 10.6041 6.62992 10.4283 6.74419 10.2876L10.6581 5.47342Z"
+              fill="#0A082B"
+            />
+            <path
+              d="M19.2042 9.68116C20.4345 9.68116 21.4318 8.68386 21.4318 7.45362C21.4318 6.22338 20.4345 5.22607 19.2042 5.22607C17.974 5.22607 16.9767 6.22338 16.9767 7.45362C16.9767 8.68386 17.974 9.68116 19.2042 9.68116Z"
+              fill="#0A082B"
+            />
+          </svg>
+          <div>
+            <b>
+              Agents
+            </b>
+            <i>
+              by Leveragers
+            </i>
+          </div>
+        </div>
+      </header>
+      <main
+        class="mx_LeveragersSessionLock_main"
+      >
+        <div
+          class="mx_LeveragersSessionLock_box"
+        >
+          <div
+            class="mx_LeveragersSessionLock_icon"
+          >
+            <svg
+              aria-hidden="true"
+              fill="none"
+              height="26"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.5"
+              viewBox="0 0 24 24"
+              width="26"
+            >
+              <circle
+                cx="12"
+                cy="12"
+                r="8.5"
+              />
+              <path
+                d="M10 9v6M14 9v6"
+              />
+            </svg>
+          </div>
+          <h1>
+            Agents opened in another window
+          </h1>
+          <p>
+            This window is paused. You can close it, or resume here.
+          </p>
+          <button
+            class="mx_LeveragersSessionLock_button"
+            type="button"
+          >
+            Resume here
+          </button>
+        </div>
+      </main>
+    </div>
   </div>
 </body>
 `;
 
 exports[`<MatrixChat /> > Multi-tab lockout > shows the lockout page when a second tab opens > while we are checking the sync store 1`] = `
 <div>
-  <main
-    class="mx_SessionLockStolenView mx_SplashPage"
+  <div
+    class="mx_LeveragersSessionLock"
   >
-    <h1>
-      Test is connected in another tab
-    </h1>
-    <h2>
-      Switch to the other tab to connect to Test. This tab can now be closed.
-    </h2>
-  </main>
+    <header
+      class="mx_LeveragersSessionLock_header"
+    >
+      <div
+        class="mx_LeveragersSessionLock_lockup"
+      >
+        <svg
+          aria-hidden="true"
+          fill="none"
+          height="28"
+          viewBox="0 0 28 28"
+          width="28"
+        >
+          <path
+            d="M25.4887 0H2.51132C1.12436 0 0 1.12436 0 2.51132V25.4887C0 26.8756 1.12436 28 2.51132 28H25.4887C26.8756 28 28 26.8756 28 25.4887V2.51132C28 1.12436 26.8756 0 25.4887 0Z"
+            fill="#2CF8E5"
+          />
+          <path
+            d="M10.6581 5.47342C11.1541 4.97743 12.0029 5.32902 12.0029 6.03093V20.4271C12.0029 21.1692 12.9333 21.4994 13.4017 20.9243L19.7955 13.0689C20.2639 12.4938 21.1943 12.8253 21.1943 13.5662V21.9866C21.1943 22.4223 20.8415 22.7752 20.4058 22.7752H7.35569C6.91998 22.7752 6.56714 22.4223 6.56714 21.9866V10.7849C6.56714 10.6041 6.62992 10.4283 6.74419 10.2876L10.6581 5.47342Z"
+            fill="#0A082B"
+          />
+          <path
+            d="M19.2042 9.68116C20.4345 9.68116 21.4318 8.68386 21.4318 7.45362C21.4318 6.22338 20.4345 5.22607 19.2042 5.22607C17.974 5.22607 16.9767 6.22338 16.9767 7.45362C16.9767 8.68386 17.974 9.68116 19.2042 9.68116Z"
+            fill="#0A082B"
+          />
+        </svg>
+        <div>
+          <b>
+            Agents
+          </b>
+          <i>
+            by Leveragers
+          </i>
+        </div>
+      </div>
+    </header>
+    <main
+      class="mx_LeveragersSessionLock_main"
+    >
+      <div
+        class="mx_LeveragersSessionLock_box"
+      >
+        <div
+          class="mx_LeveragersSessionLock_icon"
+        >
+          <svg
+            aria-hidden="true"
+            fill="none"
+            height="26"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.5"
+            viewBox="0 0 24 24"
+            width="26"
+          >
+            <circle
+              cx="12"
+              cy="12"
+              r="8.5"
+            />
+            <path
+              d="M10 9v6M14 9v6"
+            />
+          </svg>
+        </div>
+        <h1>
+          Agents opened in another window
+        </h1>
+        <p>
+          This window is paused. You can close it, or resume here.
+        </p>
+        <button
+          class="mx_LeveragersSessionLock_button"
+          type="button"
+        >
+          Resume here
+        </button>
+      </div>
+    </main>
+  </div>
 </div>
 `;
 
 exports[`<MatrixChat /> > Multi-tab lockout > shows the lockout page when a second tab opens > while we were waiting for the lock ourselves 1`] = `
 <div>
-  <main
-    class="mx_SessionLockStolenView mx_SplashPage"
+  <div
+    class="mx_LeveragersSessionLock"
   >
-    <h1>
-      Test is connected in another tab
-    </h1>
-    <h2>
-      Switch to the other tab to connect to Test. This tab can now be closed.
-    </h2>
-  </main>
+    <header
+      class="mx_LeveragersSessionLock_header"
+    >
+      <div
+        class="mx_LeveragersSessionLock_lockup"
+      >
+        <svg
+          aria-hidden="true"
+          fill="none"
+          height="28"
+          viewBox="0 0 28 28"
+          width="28"
+        >
+          <path
+            d="M25.4887 0H2.51132C1.12436 0 0 1.12436 0 2.51132V25.4887C0 26.8756 1.12436 28 2.51132 28H25.4887C26.8756 28 28 26.8756 28 25.4887V2.51132C28 1.12436 26.8756 0 25.4887 0Z"
+            fill="#2CF8E5"
+          />
+          <path
+            d="M10.6581 5.47342C11.1541 4.97743 12.0029 5.32902 12.0029 6.03093V20.4271C12.0029 21.1692 12.9333 21.4994 13.4017 20.9243L19.7955 13.0689C20.2639 12.4938 21.1943 12.8253 21.1943 13.5662V21.9866C21.1943 22.4223 20.8415 22.7752 20.4058 22.7752H7.35569C6.91998 22.7752 6.56714 22.4223 6.56714 21.9866V10.7849C6.56714 10.6041 6.62992 10.4283 6.74419 10.2876L10.6581 5.47342Z"
+            fill="#0A082B"
+          />
+          <path
+            d="M19.2042 9.68116C20.4345 9.68116 21.4318 8.68386 21.4318 7.45362C21.4318 6.22338 20.4345 5.22607 19.2042 5.22607C17.974 5.22607 16.9767 6.22338 16.9767 7.45362C16.9767 8.68386 17.974 9.68116 19.2042 9.68116Z"
+            fill="#0A082B"
+          />
+        </svg>
+        <div>
+          <b>
+            Agents
+          </b>
+          <i>
+            by Leveragers
+          </i>
+        </div>
+      </div>
+    </header>
+    <main
+      class="mx_LeveragersSessionLock_main"
+    >
+      <div
+        class="mx_LeveragersSessionLock_box"
+      >
+        <div
+          class="mx_LeveragersSessionLock_icon"
+        >
+          <svg
+            aria-hidden="true"
+            fill="none"
+            height="26"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.5"
+            viewBox="0 0 24 24"
+            width="26"
+          >
+            <circle
+              cx="12"
+              cy="12"
+              r="8.5"
+            />
+            <path
+              d="M10 9v6M14 9v6"
+            />
+          </svg>
+        </div>
+        <h1>
+          Agents opened in another window
+        </h1>
+        <p>
+          This window is paused. You can close it, or resume here.
+        </p>
+        <button
+          class="mx_LeveragersSessionLock_button"
+          type="button"
+        >
+          Resume here
+        </button>
+      </div>
+    </main>
+  </div>
 </div>
 `;
 
 exports[`<MatrixChat /> > Multi-tab lockout > waits for other tab to stop during startup 1`] = `
 <div>
   <div
-    class="mx_ConfirmSessionLockTheftView"
+    class="mx_LeveragersSessionLock"
   >
-    <div
-      class="mx_ConfirmSessionLockTheftView_body"
+    <header
+      class="mx_LeveragersSessionLock_header"
     >
-      <p>
-        Test is open in another window. Select "Continue" to use Test here and disconnect the other window.
-      </p>
       <div
-        class="mx_AccessibleButton mx_AccessibleButton_hasKind mx_AccessibleButton_kind_primary"
-        role="button"
-        tabindex="0"
+        class="mx_LeveragersSessionLock_lockup"
       >
-        Continue
+        <svg
+          aria-hidden="true"
+          fill="none"
+          height="28"
+          viewBox="0 0 28 28"
+          width="28"
+        >
+          <path
+            d="M25.4887 0H2.51132C1.12436 0 0 1.12436 0 2.51132V25.4887C0 26.8756 1.12436 28 2.51132 28H25.4887C26.8756 28 28 26.8756 28 25.4887V2.51132C28 1.12436 26.8756 0 25.4887 0Z"
+            fill="#2CF8E5"
+          />
+          <path
+            d="M10.6581 5.47342C11.1541 4.97743 12.0029 5.32902 12.0029 6.03093V20.4271C12.0029 21.1692 12.9333 21.4994 13.4017 20.9243L19.7955 13.0689C20.2639 12.4938 21.1943 12.8253 21.1943 13.5662V21.9866C21.1943 22.4223 20.8415 22.7752 20.4058 22.7752H7.35569C6.91998 22.7752 6.56714 22.4223 6.56714 21.9866V10.7849C6.56714 10.6041 6.62992 10.4283 6.74419 10.2876L10.6581 5.47342Z"
+            fill="#0A082B"
+          />
+          <path
+            d="M19.2042 9.68116C20.4345 9.68116 21.4318 8.68386 21.4318 7.45362C21.4318 6.22338 20.4345 5.22607 19.2042 5.22607C17.974 5.22607 16.9767 6.22338 16.9767 7.45362C16.9767 8.68386 17.974 9.68116 19.2042 9.68116Z"
+            fill="#0A082B"
+          />
+        </svg>
+        <div>
+          <b>
+            Agents
+          </b>
+          <i>
+            by Leveragers
+          </i>
+        </div>
       </div>
-    </div>
+    </header>
+    <main
+      class="mx_LeveragersSessionLock_main"
+    >
+      <div
+        class="mx_LeveragersSessionLock_box"
+      >
+        <div
+          class="mx_LeveragersSessionLock_icon"
+        >
+          <svg
+            aria-hidden="true"
+            fill="none"
+            height="26"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.5"
+            viewBox="0 0 24 24"
+            width="26"
+          >
+            <rect
+              height="10"
+              rx="2"
+              width="13"
+              x="7.5"
+              y="3.5"
+            />
+            <path
+              d="M7.5 6.5h13"
+            />
+            <path
+              d="M16.5 16.5v1a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h2"
+            />
+          </svg>
+        </div>
+        <h1>
+          Agents is already open elsewhere
+        </h1>
+        <p>
+          Agents works in one window at a time. Continue here, and the other window will pause.
+        </p>
+        <button
+          class="mx_LeveragersSessionLock_button"
+          type="button"
+        >
+          Continue here
+        </button>
+      </div>
+    </main>
   </div>
 </div>
 `;
