@@ -35,8 +35,17 @@ vi.mock("../dispatcher/dispatcher", () => ({
     },
 }));
 
+// Leveragers: Element's tests run with the reset offered, ours with the real value (never offered)
+const identityReset = vi.hoisted(() => ({ offersIdentityReset: true }));
+vi.mock("../utils/leveragers/offersIdentityReset", () => identityReset);
+async function useRealIdentityResetSwitch(): Promise<void> {
+    const actual = await vi.importActual<typeof identityReset>("../utils/leveragers/offersIdentityReset");
+    identityReset.offersIdentityReset = actual.offersIdentityReset;
+}
+
 describe("SetupEncryptionToast", () => {
     beforeEach(() => {
+        identityReset.offersIdentityReset = true;
         render(<ToastContainer />);
     });
 
@@ -423,6 +432,22 @@ describe("SetupEncryptionToast", () => {
                 initialTabId: "USER_ENCRYPTION_TAB",
                 props: { initialEncryptionState: "reset_identity_cant_recover" },
             });
+        });
+
+        it("Leveragers: should say to contact the team instead of offering a reset", async () => {
+            await useRealIdentityResetSwitch();
+            vi.spyOn(DeviceListener.sharedInstance(), "dismissEncryptionSetup");
+            act(() => showToast("identity_needs_reset"));
+
+            await expect(
+                screen.findByText("Contact the Leveragers team: they will help you confirm this computer."),
+            ).resolves.toBeInTheDocument();
+            expect(screen.queryByText(/reset/i)).not.toBeInTheDocument();
+
+            const user = userEvent.setup();
+            await user.click(screen.getByRole("button", { name: "OK" }));
+            expect(DeviceListener.sharedInstance().dismissEncryptionSetup).toHaveBeenCalled();
+            expect(dis.dispatch).not.toHaveBeenCalled();
         });
     });
 });

@@ -22,11 +22,20 @@ import { DeleteKeyStorageDialog } from "../../../dialogs/DeleteKeyStorageDialog"
 import { DeleteKeyStorageViewModel } from "../../../../../viewmodels/crypto/DeleteKeyStorageViewModel";
 import { DeviceListener } from "../../../../../device-listener";
 
+// Leveragers: Element's tests run with the reset offered, ours with the real value (never offered)
+const identityReset = vi.hoisted(() => ({ offersIdentityReset: true }));
+vi.mock("../../../../../utils/leveragers/offersIdentityReset", () => identityReset);
+async function useRealIdentityResetSwitch(): Promise<void> {
+    const actual = await vi.importActual<typeof identityReset>("../../../../../utils/leveragers/offersIdentityReset");
+    identityReset.offersIdentityReset = actual.offersIdentityReset;
+}
+
 describe("<EncryptionUserSettingsTab />", () => {
     let matrixClient: MatrixClient;
     let sdkContext: TestSDKContext;
 
     beforeEach(() => {
+        identityReset.offersIdentityReset = true;
         matrixClient = createTestClient();
         sdkContext = new TestSDKContext();
         sdkContext._client = matrixClient;
@@ -356,6 +365,61 @@ describe("<EncryptionUserSettingsTab />", () => {
 
         await user.click(screen.getByRole("button", { name: "Continue with reset" }));
         expect(screen.getByRole("heading", { name: "You need to reset your digital identity" })).toBeVisible();
+    });
+
+    describe("Leveragers: the identity reset is never offered", () => {
+        const contact = "Contact the Leveragers team: they will help you confirm this computer.";
+
+        beforeEach(async () => {
+            await useRealIdentityResetSwitch();
+        });
+
+        it.each(["ok", "verify_this_session", "key_storage_out_of_sync"] as const)(
+            "has no reset button when the device state is %s",
+            async (deviceState) => {
+                vi.mocked(DeviceListener.sharedInstance().getDeviceState).mockReturnValue(deviceState);
+                renderComponent();
+
+                await expect(screen.findByRole("button", { name: "Export keys" })).resolves.toBeVisible();
+                expect(screen.queryByRole("button", { name: /reset/i })).not.toBeInTheDocument();
+            },
+        );
+
+        it("says to contact the team when Element asks for a reset", async () => {
+            vi.mocked(DeviceListener.sharedInstance().getDeviceState).mockReturnValue("identity_needs_reset");
+            renderComponent();
+
+            await expect(screen.findByText(contact)).resolves.toBeVisible();
+            expect(screen.queryByRole("button")).not.toBeInTheDocument();
+        });
+
+        it.each([
+            "reset_identity_compromised",
+            "reset_identity_forgot",
+            "reset_identity_sync_failed",
+            "reset_identity_cant_recover",
+        ] as const)("says to contact the team when opened on %s, and goes back", async (initialState) => {
+            const user = userEvent.setup();
+            renderComponent({ initialState });
+
+            await expect(screen.findByText(contact)).resolves.toBeVisible();
+            expect(screen.queryByRole("button", { name: /reset|continue/i })).not.toBeInTheDocument();
+
+            await user.click(screen.getByRole("button", { name: "Back" }));
+            await expect(screen.findByRole("heading", { name: "Key storage" })).resolves.toBeVisible();
+        });
+
+        it("still changes the recovery key when it is forgotten and the identity keys are here", async () => {
+            vi.mocked(DeviceListener.sharedInstance().getDeviceState).mockReturnValue("key_storage_out_of_sync");
+            vi.spyOn(DeviceListener.sharedInstance(), "keyStorageOutOfSyncNeedsCrossSigningReset").mockResolvedValue(
+                false,
+            );
+            const user = userEvent.setup();
+            renderComponent();
+
+            await user.click(await screen.findByRole("button", { name: "Forgot recovery key?" }));
+            await expect(screen.findByText("Change recovery key")).resolves.toBeVisible();
+        });
     });
 
     it("should disable the key storage switch while turning key storage on", async () => {

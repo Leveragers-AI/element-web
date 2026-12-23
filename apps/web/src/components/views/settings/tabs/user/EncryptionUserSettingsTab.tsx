@@ -28,6 +28,8 @@ import { KeyStoragePanel } from "../../encryption/KeyStoragePanel";
 import { DeviceListener, CurrentDeviceEvents, type DeviceState } from "../../../../../device-listener";
 import { useKeyStoragePanelViewModel } from "../../../../viewmodels/settings/encryption/KeyStoragePanelViewModel";
 import { SettingsHeader } from "../../SettingsHeader";
+import { IdentityContactPanel } from "../../../leveragers/IdentityContactPanel";
+import { offersIdentityReset } from "../../../../../utils/leveragers/offersIdentityReset";
 
 /**
  * The state in the encryption settings tab.
@@ -136,8 +138,10 @@ export function EncryptionUserSettingsTab({
                     );
                     break;
                 case "identity_needs_reset":
-                    content = (
+                    content = offersIdentityReset ? (
                         <IdentityNeedsResetNoticePanel onContinue={() => setState("reset_identity_cant_recover")} />
+                    ) : (
+                        <IdentityContactPanel />
                     );
                     break;
                 default:
@@ -199,12 +203,15 @@ export function EncryptionUserSettingsTab({
         case "reset_identity_forgot":
         case "reset_identity_sync_failed":
         case "reset_identity_cant_recover":
-            content = (
+            // Leveragers: every way to a reset, from this tab or from a toast, ends here
+            content = offersIdentityReset ? (
                 <ResetIdentityPanel
                     variant={findResetVariant(state)}
                     onCancelClick={() => setState("main")}
                     onReset={() => setState("main")}
                 />
+            ) : (
+                <IdentityContactPanel onBack={() => setState("main")} />
             );
             break;
     }
