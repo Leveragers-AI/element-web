@@ -17,7 +17,7 @@ import {
     type InstallCase,
     type InstallOs,
     rememberDismissal,
-} from "./installScreen";
+} from "./installScreenLogic";
 
 type Screen = InstallCase | "success";
 

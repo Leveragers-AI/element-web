@@ -12,7 +12,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "test-utils-rtl";
 
 import { InstallScreen, renderInstallScreen } from "./InstallScreen";
-import { clearDeferredPrompt } from "./installScreen";
+import { clearDeferredPrompt } from "./installScreenLogic";
 
 let failRender = false;
 

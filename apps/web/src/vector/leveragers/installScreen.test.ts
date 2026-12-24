@@ -15,7 +15,7 @@ import {
     INSTALLED_LOOKUP_TIMEOUT_MS,
     type InstallEnvironment,
     showInstallScreenIfNeeded,
-} from "./installScreen";
+} from "./installScreenLogic";
 import { renderInstallScreen } from "./InstallScreen";
 import { parseAppUrl } from "../url_utils";
 

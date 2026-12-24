@@ -15,7 +15,7 @@ import { shouldPolyfill as shouldPolyFillIntlSegmenter } from "@formatjs/intl-se
 
 // These are things that can run before the skin loads - be careful not to reference the react-sdk though.
 import { parseAppUrl } from "./url_utils";
-import { showInstallScreenIfNeeded } from "./leveragers/installScreen";
+import { showInstallScreenIfNeeded } from "./leveragers/installScreenLogic";
 import "./modernizr.cjs";
 import { polyfillTouchEvent } from "../@types/polyfill";
 
