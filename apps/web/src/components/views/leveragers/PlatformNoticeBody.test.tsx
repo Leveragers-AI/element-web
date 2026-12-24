@@ -9,8 +9,13 @@ Please see LICENSE files in the repository root for full details.
 
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EventEmitter } from "events";
-import { type MatrixClient, type MatrixEvent, RoomMember, RoomStateEvent } from "matrix-js-sdk/src/matrix";
+import {
+    type MatrixClient,
+    type MatrixEvent,
+    RoomMember,
+    RoomStateEvent,
+    TypedEventEmitter,
+} from "matrix-js-sdk/src/matrix";
 import { act, render as rtlRender, screen } from "test-utils-rtl";
 
 import { mkEvent } from "test-utils";
@@ -23,7 +28,7 @@ vi.mock("../messages/TextualBodyFactory", () => ({
     TextualBodyFactory: ({ mxEvent }: { mxEvent: MatrixEvent }) => <p>{mxEvent.getContent().body}</p>,
 }));
 
-const TS = new Date(2026, 11, 23, 15, 0).getTime();
+const TS = Date.UTC(2026, 11, 23, 15, 0);
 const mkNotice = (data?: object): MatrixEvent => {
     const event = mkEvent({
         event: true,
@@ -46,7 +51,7 @@ const app = {
 };
 
 const members: Record<string, { name: string; membership: string }> = {};
-const currentState = new EventEmitter();
+const currentState = new TypedEventEmitter<RoomStateEvent, any>();
 const client = {
     getUserId: () => "@me:example.org",
     getDomain: () => "example.org",
