@@ -14,7 +14,8 @@ import { type MatrixClient, createClient, SSOAction, decodeBase64 } from "matrix
 import { type AESEncryptedSecretStoragePayload } from "matrix-js-sdk/src/types";
 import { logger } from "matrix-js-sdk/src/logger";
 
-import { exchangeToken, finishLogout, globalLogout, unified } from "./LeveragersSession";
+import { activateDevice, deviceScope } from "./LeveragersStorage";
+import { exchangeToken, finishLogout, globalLogout, retireDevice, unified } from "./LeveragersSession";
 import { MatrixClientPeg, type MatrixClientPegAssignOpts } from "./MatrixClientPeg";
 import EventIndexPeg from "./indexing/EventIndexPeg";
 import { createMatrixClient, createClientWithCreds, type IMatrixClientCreds } from "./utils/createMatrixClient";
@@ -364,7 +365,7 @@ export function attemptTokenLogin(
 
     console.log("We have token login params - attempting token login");
 
-    const homeserver = localStorage.getItem(SSO_HOMESERVER_URL_KEY);
+    const homeserver = unified() ? location.origin : localStorage.getItem(SSO_HOMESERVER_URL_KEY);
     const identityServer = localStorage.getItem(SSO_ID_SERVER_URL_KEY) ?? undefined;
     if (!homeserver) {
         logger.warn("Cannot log in with token: can't determine HS URL to use");
@@ -457,10 +458,11 @@ async function loadOrCreatePickleKey(credentials: IMatrixClientCreds): Promise<s
  * @param credentials as returned from login
  */
 async function onSuccessfulDelegatedAuthLogin(credentials: IMatrixClientCreds): Promise<void> {
-    await clearStorage();
+    if (!unified()) await clearStorage();
     // SSO does not go through setLoggedIn so we need to load/create the pickle key here too
     credentials.pickleKey = await loadOrCreatePickleKey(credentials);
     await persistCredentials(credentials);
+    if (unified()) activateDevice();
 
     // remember that we just logged in
     sessionStorage.setItem("mx_fresh_login", String(true));
@@ -1011,7 +1013,7 @@ export async function logout(): Promise<void> {
     }
 
     _isLoggingOut = true;
-    void PlatformPeg.get()?.destroyPickleKey(client.getSafeUserId(), client.getDeviceId() ?? "");
+    if (!unified()) void PlatformPeg.get()?.destroyPickleKey(client.getSafeUserId(), client.getDeviceId() ?? "");
 
     try {
         await client.logout(true);
@@ -1141,9 +1143,10 @@ export async function onLoggedOut(): Promise<void> {
     // that can occur when components try to use a null client.
     dis.fire(Action.OnLoggedOut, true);
     stopMatrixClient();
-    await clearStorage({ deleteEverything: true });
+    if (unified()) await retireDevice();
+    else await clearStorage({ deleteEverything: true });
     clearUploadedMediaCache();
-    await PlatformPeg.get()?.clearStorage();
+    if (!unified()) await PlatformPeg.get()?.clearStorage();
     SettingsStore.reset();
 
     // Do this last, so we can make sure all storage has been cleared and all
@@ -1164,6 +1167,12 @@ export async function onLoggedOut(): Promise<void> {
  * @returns {Promise} promise which resolves once the stores have been cleared
  */
 export async function clearStorage(opts?: { deleteEverything?: boolean }): Promise<void> {
+    if (unified()) {
+        // Never run the SDK-wide clear against a retained encrypted device.
+        if (!deviceScope) throw new Error("Missing isolated Element storage");
+        await retireDevice();
+        return;
+    }
     logger.info(`Clearing storage, deleteEverything=${opts?.deleteEverything}`);
 
     if (window.localStorage) {

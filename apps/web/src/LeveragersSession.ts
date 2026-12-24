@@ -3,6 +3,8 @@ Copyright 2026 Leveragers
 SPDX-License-Identifier: AGPL-3.0-only
 */
 
+import { detachDevice, deviceScope } from "./LeveragersStorage";
+import { idbClear } from "./utils/StorageAccess";
 import { _t } from "./languageHandler";
 import { renderSessionScreen } from "./vector/leveragers/SessionScreen";
 import type { IMatrixClientCreds } from "./utils/createMatrixClient";
@@ -14,6 +16,7 @@ interface Session {
     devices: { mxid: string; device: string }[];
 }
 
+let portal: string | undefined;
 let current: Session | undefined;
 let events: EventSource | undefined;
 let ending = false;
@@ -26,19 +29,56 @@ export function matchesDevice(session: Session, user: string | null, device: str
 
 async function readSession(): Promise<Session | undefined> {
     const response = await fetch("/signin/auth/session", { cache: "no-store", redirect: "error" });
-    if (response.status === 401) return;
+    if (response.status === 401) {
+        const info = await response.json().catch(() => undefined);
+        portal = info?.portal ?? portal;
+        return;
+    }
     if (!response.ok) throw Error();
     const session = await response.json();
     if (!session.revision || !session.csrfToken || !Array.isArray(session.devices)) throw Error();
+    portal = session.portal;
     return session;
 }
 
+// A retired web device must never be restored, but its SDK crypto databases,
+// device identifiers and pickle key must survive even without a verified backup.
+export async function retireDevice(): Promise<void> {
+    if (!deviceScope) return;
+    detachDevice();
+    for (const key of ["mx_access_token", "mx_refresh_token"]) {
+        localStorage.removeItem(key);
+        localStorage.removeItem(key + "_fallback");
+        localStorage.removeItem(key.replace("mx_", "mx_has_"));
+    }
+    await idbClear("account");
+}
+
+function awaitAccount(enter: () => void, previous?: string): void {
+    if (!portal || !deviceScope) return;
+    const url = new URL("/auth/availability", portal);
+    if (previous) url.searchParams.set("after", previous);
+    const stream = new EventSource(url.href, { withCredentials: true });
+    stream.onmessage = ({ data }) => {
+        if (!/^[a-f0-9]{64}$/.test(data) || data === previous) return;
+        stream.close();
+        enter();
+    };
+    const reconnect = (): void => {
+        if (stream.readyState === EventSource.CLOSED) location.reload();
+    };
+    window.addEventListener("online", reconnect);
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) reconnect();
+    });
+    window.addEventListener("pagehide", () => stream.close(), { once: true });
+    window.addEventListener("pageshow", (e) => {
+        if (e.persisted) location.reload();
+    });
+}
+
 // Called after acquiring Element's tab lock, before restoring anything from disk.
-export async function prepareSession(
-    tokenLogin: boolean,
-    stop: () => void,
-    clear: () => Promise<void>,
-): Promise<boolean> {
+export async function prepareSession(tokenLogin: boolean, stop: () => void): Promise<boolean> {
     if (!unified()) return true;
     const enter = (): void => location.replace("/signin/auth/enter");
     const retry = (): void => location.reload();
@@ -48,23 +88,24 @@ export async function prepareSession(
     const reset = (): void => {
         if (invalidated) return;
         invalidated = true;
+        const previous = current?.revision;
         current = undefined;
         sessionStorage.removeItem("pool_login");
         events?.close();
         stop();
-        if (user || localStorage.getItem("mx_user_id")) {
-            // Never silently erase a local store with potentially unbacked-up keys.
-            renderSessionScreen("recovery", async () => {
-                await clear();
-                enter();
-            });
-        } else {
-            renderSessionScreen("signedOut", enter);
-        }
+        renderSessionScreen("signedOut", enter);
+        void retireDevice().catch(() => renderSessionScreen("unavailable", retry));
+        awaitAccount(enter, previous);
     };
     try {
         current = await readSession();
-        if (!current || (user && !matchesDevice(current, user, device))) {
+        if (current && user && !matchesDevice(current, user, device)) {
+            // A new profile was established while this tab was closed.
+            current = undefined;
+            reset();
+            return false;
+        }
+        if (!current) {
             reset();
             return false;
         }
@@ -80,7 +121,18 @@ export async function prepareSession(
         const recheck = async (): Promise<void> => {
             if (ending || invalidated) return;
             document.documentElement.style.visibility = "hidden";
-            const fresh = await readSession().catch(() => undefined);
+            let fresh: Session | undefined;
+            try {
+                fresh = await readSession();
+            } catch {
+                if (!invalidated && !ending) {
+                    invalidated = true;
+                    events?.close();
+                    stop();
+                    renderSessionScreen("unavailable", retry);
+                }
+                return;
+            }
             if (invalidated || ending) return;
             const activeUser = localStorage.getItem("mx_user_id");
             if (
@@ -92,8 +144,9 @@ export async function prepareSession(
             document.documentElement.style.visibility = "";
         };
         events = new EventSource("/signin/auth/events?revision=" + revision);
-        events.onmessage = () => {
-            if (!ending) reset();
+        events.onmessage = ({ data }) => {
+            if (data === "unavailable") void recheck();
+            else if (!ending) reset();
         };
         events.onerror = recheck;
         events.onopen = recheck;
@@ -184,8 +237,15 @@ export async function globalLogout(): Promise<boolean> {
 export function finishLogout(operation: string | null): void {
     events?.close();
     if (!operation) return location.replace(location.origin);
+    const path = "/signin/auth/termination/" + encodeURIComponent(operation);
+    const completion = new EventSource(path + "?watch=1");
+    completion.onmessage = ({ data }) => {
+        completion.close();
+        if (data === "complete") location.replace(location.origin);
+    };
+    completion.onerror = () => completion.close();
     renderSessionScreen("pending", async () => {
-        const result = await fetch("/signin/auth/termination/" + encodeURIComponent(operation), { cache: "no-store" });
+        const result = await fetch(path, { cache: "no-store" });
         if (result.ok && (await result.json()).pending.length === 0) location.replace(location.origin);
     });
 }

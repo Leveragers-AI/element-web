@@ -14,7 +14,7 @@ import { matchesDevice, prepareSession, unified } from "./LeveragersSession";
 describe("Leveragers browser profile", () => {
     it("leaves ordinary deployments alone", async () => {
         expect(unified()).toBe(false);
-        expect(await prepareSession(false, vi.fn(), vi.fn())).toBe(true);
+        expect(await prepareSession(false, vi.fn())).toBe(true);
     });
 
     it("requires the same provisioned user and the same web device", () => {
@@ -57,7 +57,7 @@ describe("Leveragers browser profile", () => {
         document.head.append(marker);
         localStorage.setItem("mx_user_id", "@a:chat");
         const stop = vi.fn();
-        const clear = vi.fn();
+
         vi.stubGlobal(
             "fetch",
             vi.fn().mockResolvedValue(Response.json({ revision: "new", csrfToken: "new", devices: [] })),
@@ -65,15 +65,13 @@ describe("Leveragers browser profile", () => {
         try {
             document.body.textContent = "Previous account";
             await act(async () => {
-                expect(await prepareSession(false, stop, clear)).toBe(false);
+                expect(await prepareSession(false, stop)).toBe(false);
             });
             expect(document.body.textContent).not.toContain("Previous account");
-            expect(screen.getByRole("main", { name: "Your session has ended" })).toBeVisible();
-            expect(screen.getByRole("button", { name: "Remove this device" })).toHaveAccessibleDescription(
-                /encryption keys without a backup/,
-            );
+            expect(screen.getByRole("button", { name: "Sign in to Leveragers" })).toBeVisible();
+            expect(screen.queryByRole("button", { name: "Remove this device" })).toBeNull();
             expect(stop).toHaveBeenCalledOnce();
-            expect(clear).not.toHaveBeenCalled();
+            expect(localStorage.getItem("mx_user_id")).toBe("@a:chat");
         } finally {
             vi.unstubAllGlobals();
             marker.remove();

@@ -6,6 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
+import { deviceDatabase } from "../LeveragersStorage";
 import { IndexedDBStore, IndexedDBCryptoStore } from "matrix-js-sdk/src/matrix";
 import { logger } from "matrix-js-sdk/src/logger";
 
@@ -14,9 +15,9 @@ import { getIDBFactory } from "./StorageAccess";
 const localStorage = window.localStorage;
 
 // The JS SDK will add a prefix of "matrix-js-sdk:" to the sync store name.
-const SYNC_STORE_NAME = "riot-web-sync";
-const LEGACY_CRYPTO_STORE_NAME = "matrix-js-sdk:crypto";
-const RUST_CRYPTO_STORE_NAME = "matrix-js-sdk::matrix-sdk-crypto";
+const SYNC_STORE_NAME = deviceDatabase("riot-web-sync");
+const LEGACY_CRYPTO_STORE_NAME = deviceDatabase("matrix-js-sdk:crypto");
+const RUST_CRYPTO_STORE_NAME = deviceDatabase("matrix-js-sdk") + "::matrix-sdk-crypto";
 
 function log(msg: string): void {
     logger.log(`StorageManager: ${msg}`);

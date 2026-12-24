@@ -6,6 +6,8 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
+import { deviceScope } from "../LeveragersStorage";
+
 /**
  * Retrieves the IndexedDB factory object.
  *
@@ -25,6 +27,12 @@ export function getIDBFactory(): IDBFactory | undefined {
 }
 
 let idb: IDBDatabase | null = null;
+
+// The SDK pickle table already uses [userId,deviceId]. The account table
+// otherwise has only one entry per token type, shared by every web device.
+function accountKey(table: string, key: string | string[], scope: string): string | string[] {
+    return table === "account" && scope ? [scope, ...[key].flat()] : key;
+}
 
 async function idbInit(): Promise<void> {
     if (!getIDBFactory()) {
@@ -74,11 +82,11 @@ async function idbTransaction(
  * @param {string | string[]} key The key where the data is stored.
  * @returns {Promise<any>} A promise that resolves with the retrieved item from the table.
  */
-export async function idbLoad(table: string, key: string | string[]): Promise<any> {
+export async function idbLoad(table: string, key: string | string[], scope = deviceScope): Promise<any> {
     if (!idb) {
         await idbInit();
     }
-    return idbTransaction(table, "readonly", (objectStore) => objectStore.get(key));
+    return idbTransaction(table, "readonly", (objectStore) => objectStore.get(accountKey(table, key, scope)));
 }
 
 /**
@@ -95,7 +103,9 @@ export async function idbSave(table: string, key: string | string[], data: any):
     if (!idb) {
         await idbInit();
     }
-    return idbTransaction(table, "readwrite", (objectStore) => objectStore.put(data, key));
+    return idbTransaction(table, "readwrite", (objectStore) =>
+        objectStore.put(data, accountKey(table, key, deviceScope)),
+    );
 }
 
 /**
@@ -111,7 +121,7 @@ export async function idbDelete(table: string, key: string | string[]): Promise<
     if (!idb) {
         await idbInit();
     }
-    return idbTransaction(table, "readwrite", (objectStore) => objectStore.delete(key));
+    return idbTransaction(table, "readwrite", (objectStore) => objectStore.delete(accountKey(table, key, deviceScope)));
 }
 
 /**
@@ -125,6 +135,11 @@ export async function idbDelete(table: string, key: string | string[]): Promise<
 export async function idbClear(table: string): Promise<void> {
     if (!idb) {
         await idbInit();
+    }
+    if (deviceScope) {
+        if (table !== "account") throw new Error("Cannot clear shared device keys");
+        await Promise.all(["mx_access_token", "mx_refresh_token"].map((key) => idbDelete(table, key)));
+        return;
     }
     return idbTransaction(table, "readwrite", (objectStore) => objectStore.clear());
 }

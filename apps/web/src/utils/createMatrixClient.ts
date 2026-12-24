@@ -6,6 +6,7 @@ Copyright 2017-2021 The Matrix.org Foundation C.I.C.
 SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
 Please see LICENSE files in the repository root for full details.
 */
+import { deviceDatabase } from "../LeveragersStorage";
 import {
     type MatrixClient,
     createClient,
@@ -183,7 +184,7 @@ export function createMatrixClient(opts: ICreateClientOpts): MatrixClient {
     if (indexedDB && localStorage) {
         storeOpts.store = new IndexedDBStore({
             indexedDB: indexedDB,
-            dbName: "riot-web-sync",
+            dbName: deviceDatabase("riot-web-sync"),
             localStorage,
             workerFactory: indexeddbWorkerFactory,
         });
@@ -192,7 +193,7 @@ export function createMatrixClient(opts: ICreateClientOpts): MatrixClient {
     }
 
     if (indexedDB) {
-        storeOpts.cryptoStore = new IndexedDBCryptoStore(indexedDB, "matrix-js-sdk:crypto");
+        storeOpts.cryptoStore = new IndexedDBCryptoStore(indexedDB, deviceDatabase("matrix-js-sdk:crypto"));
     } else if (localStorage) {
         storeOpts.cryptoStore = new LocalStorageCryptoStore(localStorage);
     } else {

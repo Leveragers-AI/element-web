@@ -317,13 +317,7 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
             return;
         }
 
-        if (
-            !(await prepareSession(
-                !!this.props.urlParams.legacy_sso?.loginToken,
-                () => Lifecycle.stopMatrixClient(),
-                Lifecycle.onLoggedOut,
-            ))
-        )
+        if (!(await prepareSession(!!this.props.urlParams.legacy_sso?.loginToken, () => Lifecycle.stopMatrixClient())))
             return;
 
         // If the user was soft-logged-out, we want to make the SoftLogout component responsible for doing any

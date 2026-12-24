@@ -120,6 +120,11 @@ async function tryUpdateServerSupportMap(clientApiUrl: string, accessToken?: str
 // Ideally we'd use the `Client` interface for `client`, but since it's not available (see 'fetch' listener), we use
 // unknown for now and force-cast it to something close enough later.
 async function getAuthData(client: unknown): Promise<{ accessToken: string; homeserver: string }> {
+    // We need to extract a user ID and device ID from localstorage, which means calling WebPlatform for the
+    // read operation. Service workers can't access localstorage.
+    const { userId, deviceId, homeserver, deviceScope } = await askClientForUserIdParams(client);
+    if (deviceScope && (!userId || !deviceId || !homeserver)) throw new Error("Missing device context");
+
     // Access tokens are encrypted at rest, so while we can grab the "access token", we'll need to do work to get the
     // real thing.
     // idbLoad is untyped; a token persisted with a pickle key is an encrypted payload, and one
@@ -127,11 +132,8 @@ async function getAuthData(client: unknown): Promise<{ accessToken: string; home
     const storedAccessToken: string | AESEncryptedSecretStoragePayload | undefined = await idbLoad(
         "account",
         "mx_access_token",
+        deviceScope,
     );
-
-    // We need to extract a user ID and device ID from localstorage, which means calling WebPlatform for the
-    // read operation. Service workers can't access localstorage.
-    const { userId, deviceId, homeserver } = await askClientForUserIdParams(client);
 
     // ... and this is why we need the user ID and device ID: they're index keys for the pickle key table.
     const pickleKeyData = await idbLoad("pickleKey", [userId, deviceId]);
@@ -168,7 +170,7 @@ async function getAuthData(client: unknown): Promise<{ accessToken: string; home
 // unknown for now and force-cast it to something close enough inside the function.
 async function askClientForUserIdParams(
     client: unknown,
-): Promise<{ userId: string; deviceId: string; homeserver: string }> {
+): Promise<{ userId: string; deviceId: string; homeserver: string; deviceScope?: string }> {
     return new Promise((resolve, reject) => {
         // Dev note: this uses postMessage, which is a highly insecure channel. postMessage is typically visible to other
         // tabs, windows, browser extensions, etc, making it far from ideal for sharing sensitive information. This is

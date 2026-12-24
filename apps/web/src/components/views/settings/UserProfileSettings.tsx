@@ -95,7 +95,10 @@ const SignOutButton: React.FC = () => {
     return (
         <>
             {switchAddress() && (
-                <AccessibleButton onClick={() => location.assign(switchAddress()!)} kind="primary">
+                <AccessibleButton
+                    onClick={() => void window.open(switchAddress(), "_blank", "noopener")}
+                    kind="primary"
+                >
                     {_t("action|pool_change")}
                 </AccessibleButton>
             )}
