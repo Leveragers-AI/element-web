@@ -8,6 +8,7 @@ Please see LICENSE files in the repository root for full details.
 import React from "react";
 import { createRoot } from "react-dom/client";
 
+import PlatformPeg from "../../PlatformPeg";
 import { _t } from "../../languageHandler";
 import { BrandPanel, Icon } from "./BrandPanel";
 import { entryScreenCss } from "./installScreenStyles";
@@ -69,6 +70,13 @@ export function renderSessionScreen(state: SessionState, action: () => void): vo
     const container = document.createElement("div");
     document.body.replaceChildren(container);
     const { title, lead, label } = screenCopy(state);
+    // The old React tree may still receive a final sync callback after it is
+    // detached. Keep the title, URL and badge free of previous room metadata.
+    document.body.dataset.poolSessionScreen = state;
+    document.title = title;
+    if (location.hash || location.search) history.replaceState(null, "", location.pathname);
+    PlatformPeg.get()?.setNotificationCount(0);
+    PlatformPeg.get()?.setErrorStatus(false);
     const recovery = state === "recovery";
     createRoot(container).render(
         <div className="lvgInstall lvgSession">

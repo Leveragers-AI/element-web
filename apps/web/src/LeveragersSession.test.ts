@@ -37,7 +37,12 @@ describe("Leveragers browser profile", () => {
     ] as const)("shows only the appropriate action for %s", (state, title, label) => {
         const action = vi.fn();
         try {
+            document.title = "Old room [3]";
+            history.replaceState(null, "", "/?updated=fixture#/room/old");
             act(() => renderSessionScreen(state, action));
+            expect(document.title).toBe(title);
+            expect(location.hash).toBe("");
+            expect(location.search).toBe("");
             expect(screen.getByRole("img", { name: "Leveragers" })).toBeVisible();
             expect(screen.getByRole("heading", { name: title })).toHaveFocus();
             expect(screen.getByRole("button")).toHaveAccessibleName(label);
@@ -46,6 +51,7 @@ describe("Leveragers browser profile", () => {
             screen.getByRole("button").click();
             expect(action).toHaveBeenCalledOnce();
         } finally {
+            delete document.body.dataset.poolSessionScreen;
             document.body.replaceChildren();
         }
     });
@@ -76,6 +82,7 @@ describe("Leveragers browser profile", () => {
             vi.unstubAllGlobals();
             marker.remove();
             localStorage.removeItem("mx_user_id");
+            delete document.body.dataset.poolSessionScreen;
             document.body.replaceChildren();
         }
     });
