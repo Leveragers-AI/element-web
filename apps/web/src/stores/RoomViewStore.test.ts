@@ -435,6 +435,23 @@ describe("RoomViewStore", function () {
             expect(roomViewStore.getInitialEventPixelOffset()).toBe(42);
         });
 
+        it("opens at the message the room was marked unread from, before where the user was", async () => {
+            stores.roomScrollStateStore.setScrollState(roomId, { focussedEvent: "$saved", pixelOffset: 42 });
+            room.getAccountData.mockReturnValue(
+                mkEvent({
+                    type: "m.marked_unread",
+                    user: "@anyone:example.org",
+                    content: { "unread": true, "com.leveragers.from": "$chosen" },
+                    event: true,
+                }),
+            );
+            dis.dispatch({ action: Action.ViewRoom, room_id: roomId });
+            await untilDispatch(Action.ActiveRoomChanged, dis);
+
+            expect(roomViewStore.getInitialEventId()).toBe("$chosen");
+            expect(roomViewStore.getInitialEventPixelOffset()).toBeNull();
+        });
+
         it("prefers the given event over where the user was", async () => {
             stores.roomScrollStateStore.setScrollState(roomId, { focussedEvent: "$saved", pixelOffset: 42 });
 

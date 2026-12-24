@@ -1914,6 +1914,9 @@
         "paused_description": "Cette fenêtre est en pause. Vous pouvez la fermer, ou reprendre ici.",
         "paused_title": "Agents s’est ouvert dans une autre fenêtre"
     },
+    "leveragers_unread": {
+        "mark_from_here": "Marquer comme non lu à partir d'ici"
+    },
     "leveragers_upload": {
         "add_files": "Ajouter des fichiers",
         "drop_hint": "Déposez pour ajouter les fichiers",

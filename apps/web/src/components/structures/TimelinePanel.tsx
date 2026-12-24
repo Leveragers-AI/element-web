@@ -59,6 +59,7 @@ import { type ViewRoomPayload } from "../../dispatcher/payloads/ViewRoomPayload"
 import { getKeyBindingsManager } from "../../KeyBindingsManager";
 import { KeyBindingAction } from "../../accessibility/KeyboardShortcuts";
 import { haveRendererForEvent } from "../../events/EventTileFactory";
+import { endVisit, getUnreadFrom, getVisitUnreadFrom, unreadLineEventId } from "../../utils/leveragers/unreadFrom";
 
 // These pagination sizes are higher than they may possibly need be
 // once https://github.com/matrix-org/matrix-spec-proposals/pull/3874 lands
@@ -193,6 +194,9 @@ interface IState {
 
     readMarkerEventId: string | null;
 
+    // Leveragers: the message this room was marked unread from. The line stays above it until the room is left.
+    unreadFrom: string | null;
+
     backPaginating: boolean;
     forwardPaginating: boolean;
 
@@ -282,6 +286,7 @@ class TimelinePanel extends React.Component<IProps, IState> {
             canForwardPaginate: false,
             readMarkerVisible: true,
             readMarkerEventId: this.initialReadMarkerId,
+            unreadFrom: this.props.manageReadMarkers ? getVisitUnreadFrom(this.props.timelineSet.room?.roomId) : null,
             backPaginating: false,
             forwardPaginating: false,
             isTwelveHour: SettingsStore.getValue("showTwelveHourTimestamps"),
@@ -392,6 +397,10 @@ class TimelinePanel extends React.Component<IProps, IState> {
             client.removeListener(ClientEvent.Sync, this.onSync);
             this.props.timelineSet.room?.removeListener(ThreadEvent.Update, this.onThreadUpdate);
         }
+    }
+
+    private get unreadLineEventId(): string | null {
+        return unreadLineEventId(this.state.events, this.state.unreadFrom);
     }
 
     private get messagePanelDiv(): HTMLDivElement | null {
@@ -875,6 +884,11 @@ class TimelinePanel extends React.Component<IProps, IState> {
         // ignore events for other rooms
         if (room !== this.props.timelineSet.room) return;
 
+        if (ev.getType() === EventType.MarkedUnread && this.props.manageReadMarkers) {
+            const unreadFrom = getUnreadFrom(room);
+            if (unreadFrom) this.setState({ unreadFrom }, this.props.onReadMarkerUpdated);
+        }
+
         if (ev.getType() !== EventType.FullyRead) return;
 
         // XXX: roomReadMarkerTsMap not updated here so it is now inconsistent. Replace
@@ -1260,7 +1274,8 @@ class TimelinePanel extends React.Component<IProps, IState> {
     public jumpToReadMarker = (): void => {
         if (!this.props.manageReadMarkers) return;
         if (!this.messagePanel.current) return;
-        if (!this.state.readMarkerEventId) return;
+        const readMarkerEventId = this.unreadLineEventId ?? this.state.readMarkerEventId;
+        if (!readMarkerEventId) return;
 
         // we may not have loaded the event corresponding to the read-marker
         // into the timelineWindow. In that case, attempts to scroll to it
@@ -1272,14 +1287,14 @@ class TimelinePanel extends React.Component<IProps, IState> {
         if (ret !== null) {
             // The messagepanel knows where the RM is, so we must have loaded
             // the relevant event.
-            this.messagePanel.current.scrollToEvent(this.state.readMarkerEventId, 0, 1 / 3);
+            this.messagePanel.current.scrollToEvent(readMarkerEventId, 0, 1 / 3);
             return;
         }
 
         // Looks like we haven't loaded the event corresponding to the read-marker.
         // As with jumpToLiveTimeline, we want to reload the timeline around the
         // read-marker.
-        this.loadTimeline(this.state.readMarkerEventId, 0, 1 / 3);
+        this.loadTimeline(readMarkerEventId, 0, 1 / 3);
     };
 
     /**
@@ -1287,6 +1302,9 @@ class TimelinePanel extends React.Component<IProps, IState> {
      */
     public forgetReadMarker = async (): Promise<void> => {
         if (!this.props.manageReadMarkers) return;
+
+        endVisit();
+        this.setState({ unreadFrom: null }, this.props.onReadMarkerUpdated);
 
         // Find the read receipt - we will set the read marker to this
         const rmId = this.getCurrentReadReceipt();
@@ -1418,7 +1436,13 @@ class TimelinePanel extends React.Component<IProps, IState> {
                         "% + " +
                         pixelOffset,
                 );
-                this.messagePanel.current.scrollToEvent(eventId, pixelOffset, offsetBase);
+                const line = eventId === this.state.unreadFrom ? this.unreadLineEventId : null;
+                if (line) {
+                    // Show the line, like jumpToReadMarker: the message below it can be taller than the screen
+                    this.messagePanel.current.scrollToEvent(line, 0, 1 / 3);
+                } else {
+                    this.messagePanel.current.scrollToEvent(eventId, pixelOffset, offsetBase);
+                }
             } else {
                 debuglog("TimelinePanel scrolling to bottom");
                 this.messagePanel.current.scrollToBottom();
@@ -1858,6 +1882,7 @@ class TimelinePanel extends React.Component<IProps, IState> {
         // the HS and fetch the latest events, so we are effectively forward paginating.
         const forwardPaginating = this.state.forwardPaginating || this.syncImpliesForwardPaginating;
         const events = this.state.events;
+        const unreadLine = this.unreadLineEventId;
         return (
             <MessagePanel
                 ref={this.messagePanel}
@@ -1868,8 +1893,8 @@ class TimelinePanel extends React.Component<IProps, IState> {
                 forwardPaginating={forwardPaginating}
                 events={events}
                 highlightedEventId={this.props.highlightedEventId}
-                readMarkerEventId={this.state.readMarkerEventId}
-                readMarkerVisible={this.state.readMarkerVisible}
+                readMarkerEventId={unreadLine ?? this.state.readMarkerEventId}
+                readMarkerVisible={!!unreadLine || this.state.readMarkerVisible}
                 canBackPaginate={this.state.canBackPaginate}
                 showUrlPreview={this.props.showUrlPreview}
                 showReadReceipts={this.props.showReadReceipts}

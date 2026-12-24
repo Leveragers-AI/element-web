@@ -27,6 +27,7 @@ import {
     ErrorSolidIcon,
     InlineCodeIcon,
     LinkIcon,
+    MarkAsUnreadIcon,
     PinIcon,
     QuoteIcon,
     ReactionAddIcon,
@@ -58,6 +59,7 @@ import { type RoomPermalinkCreator } from "../../../utils/permalinks/Permalinks"
 import { type ButtonEvent } from "../elements/AccessibleButton";
 import { getSelectedText } from "../../../utils/strings";
 import { copyRichText, selectionToCopy } from "../../../utils/leveragers/messageCopy";
+import { markUnreadFrom } from "../../../utils/leveragers/unreadFrom";
 import ContextMenu, { toRightOf, type MenuProps } from "../../structures/ContextMenu";
 import ReactionPicker from "../emojipicker/ReactionPicker";
 import ViewSource from "../../structures/ViewSource";
@@ -275,6 +277,12 @@ export default class MessageContextMenu extends React.Component<IProps, IState> 
             event: forwardableEvent,
             permalinkCreator: this.props.permalinkCreator ?? null,
         });
+        this.closeMenu();
+    };
+
+    private onMarkUnreadFromClick = (): void => {
+        const { mxEvent } = this.props;
+        void markUnreadFrom(MatrixClientPeg.safeGet(), mxEvent.getRoomId()!, mxEvent.getId()!);
         this.closeMenu();
     };
 
@@ -497,6 +505,17 @@ export default class MessageContextMenu extends React.Component<IProps, IState> 
                     icon={<VisibilityOnIcon />}
                     label={_t("timeline|context_menu|show_url_preview")}
                     onClick={this.onUnhidePreviewClick}
+                />
+            );
+        }
+
+        let markUnreadFromButton: JSX.Element | undefined;
+        if (timelineRenderingType === TimelineRenderingType.Room && mxEvent.getId()?.startsWith("$")) {
+            markUnreadFromButton = (
+                <IconizedContextMenuOption
+                    icon={<MarkAsUnreadIcon />}
+                    label={_t("leveragers_unread|mark_from_here")}
+                    onClick={this.onMarkUnreadFromClick}
                 />
             );
         }
@@ -727,6 +746,7 @@ export default class MessageContextMenu extends React.Component<IProps, IState> 
         const commonItemsList = (
             <IconizedContextMenuOptionList>
                 {viewInRoomButton}
+                {markUnreadFromButton}
                 {openInMapSiteButton}
                 {endPollButton}
                 {forwardButton}

@@ -83,6 +83,30 @@ describe("MessageContextMenu", () => {
         expect(copyLinkButton).toBeFalsy();
     });
 
+    describe("mark as unread from here", () => {
+        const mkMessage = (): MatrixEvent =>
+            new MatrixEvent({
+                type: EventType.RoomMessage,
+                event_id: "$chosen",
+                room_id: roomId,
+                content: createMessageEventContent("hello"),
+            });
+
+        it("marks the room unread from the message", () => {
+            createMenu(mkMessage(), {}, { timelineRenderingType: TimelineRenderingType.Room });
+            fireEvent.click(document.querySelector('li[aria-label="Mark as unread from here"]')!);
+            expect(MatrixClientPeg.safeGet().setRoomAccountData).toHaveBeenCalledWith(roomId, "m.marked_unread", {
+                "unread": true,
+                "com.leveragers.from": "$chosen",
+            });
+        });
+
+        it("is not offered in a thread", () => {
+            createMenu(mkMessage(), {}, { timelineRenderingType: TimelineRenderingType.Thread });
+            expect(document.querySelector('li[aria-label="Mark as unread from here"]')).toBeFalsy();
+        });
+    });
+
     describe("message pinning", () => {
         let room: Room;
 
