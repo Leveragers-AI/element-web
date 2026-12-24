@@ -152,6 +152,7 @@ import { configureFromCompletedOAuthLogin } from "../../Lifecycle";
 import { LegacyCryptoUnsupportedViewModel } from "../../viewmodels/crypto/legacyCryptoUnsupportedViewModel.ts";
 import { viewFirstRoomOrHome } from "../../utils/leveragers/firstRoom";
 import { securityStepAtOpening } from "../../utils/leveragers/securityStep";
+import { renewRecoveryKeyWithoutCopy } from "../../utils/crypto/recoveryKeyRenewal";
 
 const AUTH_SCREENS = ["register", "mobile_register", "login", "forgot_password", "start_sso", "start_cas", "welcome"];
 
@@ -1857,6 +1858,8 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
                 this.setStateForNewView({ view: Views.E2E_SETUP });
             } else {
                 this.onShowPostLoginScreen();
+                // Leveragers: in the background, a new recovery key when we have no copy of the current one
+                void renewRecoveryKeyWithoutCopy(MatrixClientPeg.safeGet());
             }
         }
     }

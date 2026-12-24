@@ -82,6 +82,9 @@ import { SDKContextClass } from "../../contexts/SDKContextClass";
 import { type QrLoginCredentials } from "../../components/views/auth/LoginWithQR.tsx";
 import { storeAuthContext } from "../../utils/oauth/persistOAuthSettings.ts";
 import { shouldShowComponent } from "../../customisations/helpers/UIComponents";
+import { renewRecoveryKeyWithoutCopy } from "../../utils/crypto/recoveryKeyRenewal";
+
+vi.mock("../../utils/crypto/recoveryKeyRenewal", () => ({ renewRecoveryKeyWithoutCopy: vi.fn() }));
 
 vi.mock("../../customisations/helpers/UIComponents", async (importOriginal) => {
     const original = await importOriginal<typeof import("../../customisations/helpers/UIComponents")>();
@@ -1443,6 +1446,7 @@ describe("<MatrixChat />", () => {
 
                 // Then we are asked to verify our device too
                 await expect(screen.findByRole("heading", { name: "Confirm it's you" })).resolves.toBeVisible();
+                expect(renewRecoveryKeyWithoutCopy).not.toHaveBeenCalled();
             });
 
             it("Leveragers: should set up the identity again when the first sign-in was interrupted", async () => {
@@ -1457,6 +1461,17 @@ describe("<MatrixChat />", () => {
                 await expect(screen.findByText("Setting up keys")).resolves.toBeVisible();
                 expect(mockClient.getCrypto()!.bootstrapCrossSigning).toHaveBeenCalled();
                 expect(screen.queryByRole("heading", { name: "Confirm it's you" })).not.toBeInTheDocument();
+                // The copy of the key this creates is on its way: nothing to renew
+                expect(renewRecoveryKeyWithoutCopy).not.toHaveBeenCalled();
+            });
+
+            it("Leveragers: should check that we have a copy of the recovery key when a session is opened again", async () => {
+                vi.mocked(mockClient.getCrypto()!.isCrossSigningReady).mockResolvedValue(true);
+
+                getComponent();
+
+                await expect(screen.findByLabelText("User menu")).resolves.toBeVisible();
+                expect(renewRecoveryKeyWithoutCopy).toHaveBeenCalledExactlyOnceWith(mockClient);
             });
 
             it("Leveragers: should open the app when the server cannot be asked about the identity", async () => {

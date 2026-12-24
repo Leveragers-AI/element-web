@@ -27,7 +27,7 @@ import SdkConfig from "../../SdkConfig";
 
 const logger = rootLogger.getChild("RecoveryKeyEscrow:");
 
-/** Path, on the homeserver's base URL, of the route that stores the sealed copy. */
+/** Path, on the homeserver's base URL, of the route that stores the sealed copy (POST) and says if we have it (GET). */
 export const RECOVERY_KEY_ESCROW_PATH = "/_leveragers/keys/v1/recovery-key";
 
 /** Waits between the attempts to send the copy, then {@link LATER_RETRY_DELAY_MS} between all later ones. */
@@ -118,6 +118,27 @@ export async function sealRecoveryKey(
     };
 }
 
+/** URL of the route on the account's homeserver. */
+const escrowUrl = (cli: MatrixClient): string => cli.getHomeserverUrl().replace(/\/+$/, "") + RECOVERY_KEY_ESCROW_PATH;
+
+/**
+ * Whether the homeserver says that we have no copy of the account's current recovery key. Asked once.
+ *
+ * @returns true only on a clear "no": any refusal, error or other answer is false. May throw on a network error.
+ */
+export async function isRecoveryKeyCopyMissing(cli: MatrixClient): Promise<boolean> {
+    const accessToken = cli.getAccessToken();
+    if (!accessToken) return false;
+
+    const response = await fetch(escrowUrl(cli), {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        credentials: "omit",
+        cache: "no-store",
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    return response.status === 200 && (await response.json())?.kept === false;
+}
+
 /**
  * Send a sealed recovery key to the homeserver, retrying on network errors, 429 and 5xx (after 2 s, 5 s, 15 s,
  * 30 s, then every 60 s) for as long as the page is open, and giving up on any other answer.
@@ -129,7 +150,7 @@ export async function sendSealedRecoveryKey(
     keyId: string,
     sealed: SealedRecoveryKey,
 ): Promise<boolean> {
-    const url = cli.getHomeserverUrl().replace(/\/+$/, "") + RECOVERY_KEY_ESCROW_PATH;
+    const url = escrowUrl(cli);
     const body = JSON.stringify({ key_id: keyId, sealed });
 
     for (let attempt = 0; ; attempt++) {
