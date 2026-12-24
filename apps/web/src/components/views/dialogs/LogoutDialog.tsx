@@ -15,6 +15,7 @@ import KeyIcon from "@vector-im/compound-design-tokens/assets/web/icons/key";
 import PopOutIcon from "@vector-im/compound-design-tokens/assets/web/icons/pop-out";
 import SignOutIcon from "@vector-im/compound-design-tokens/assets/web/icons/sign-out";
 
+import { unified } from "../../../LeveragersSession";
 import dis from "../../../dispatcher/dispatcher";
 import { type OpenToTabPayload } from "../../../dispatcher/payloads/OpenToTabPayload";
 import { Action } from "../../../dispatcher/actions";
@@ -104,11 +105,17 @@ export default function LogoutDialog(props: IProps): JSX.Element {
                     <EncryptionCard
                         Icon={ErrorIcon}
                         destructive={true}
-                        title={_t("auth|logout_dialog|setup_key_backup_title")}
+                        title={
+                            unified() ? _t("action|pool_backup_title") : _t("auth|logout_dialog|setup_key_backup_title")
+                        }
                         className="mx_EncryptionCard_noBorder"
                     >
                         <EncryptionCardEmphasisedContent>
-                            <Text>{_t("auth|logout_dialog|setup_secure_backup_description")}</Text>
+                            <Text>
+                                {unified()
+                                    ? _t("action|pool_logout_recovery")
+                                    : _t("auth|logout_dialog|setup_secure_backup_description")}
+                            </Text>
                             <Text as="a" target="_blank" href="https://element.io/en/help#encryption16">
                                 {_t("action|learn_more")} <PopOutIcon />
                             </Text>
@@ -118,7 +125,7 @@ export default function LogoutDialog(props: IProps): JSX.Element {
                                 {_t("settings|encryption|recovery|set_up_recovery")}
                             </Button>
                             <Button kind="tertiary" destructive={true} onClick={onLogoutConfirm} Icon={SignOutIcon}>
-                                {_t("auth|logout_dialog|skip_key_backup")}
+                                {unified() ? _t("action|pool_logout") : _t("auth|logout_dialog|skip_key_backup")}
                             </Button>
                         </EncryptionCardButtons>
                     </EncryptionCard>
@@ -150,12 +157,13 @@ function Loading(props: SubComponentProps): JSX.Element {
 // Dialog contents to confirm whether the user is sure if they want to log
 // out.
 function ConfirmLogout(props: SubComponentProps): JSX.Element {
+    const label = unified() ? _t("action|pool_logout") : _t("action|sign_out");
     return (
         <QuestionDialog
             hasCancelButton={true}
-            title={_t("action|sign_out")}
-            description={_t("auth|logout_dialog|description")}
-            button={_t("action|sign_out")}
+            title={label}
+            description={unified() ? _t("action|pool_logout_confirm") : _t("auth|logout_dialog|description")}
+            button={label}
             onFinished={props.onFinished}
         />
     );

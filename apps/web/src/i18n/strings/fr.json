@@ -112,6 +112,8 @@
         "pool_connect": "Se connecter à Leveragers",
         "pool_error_title": "Session indisponible",
         "pool_logout": "Se déconnecter de Leveragers",
+        "pool_logout_confirm": "Se déconnecter de toutes les applications Leveragers dans ce navigateur ? Vos clés de chiffrement resteront dans ce navigateur.",
+        "pool_logout_recovery": "La déconnexion de toutes les applications Leveragers conserve vos clés de chiffrement dans ce navigateur. Sans clé de récupération ni autre appareil vérifié, certains anciens messages risquent de rester illisibles à la prochaine connexion.",
         "pool_pending": "Déconnexion en cours sur les autres applications…",
         "pool_pitch": "Retrouvez vos conversations et travaillez avec vos agents dans un espace sécurisé.",
         "pool_recovery": "Pour vous reconnecter, supprimez d’abord l’ancienne session de ce navigateur.",

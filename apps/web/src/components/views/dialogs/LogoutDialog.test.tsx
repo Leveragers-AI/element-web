@@ -49,6 +49,33 @@ describe("LogoutDialog", () => {
         return render(<LogoutDialog onFinished={onFinished} {...props} />);
     }
 
+    it.each([true, false])("offers global sign-out without asking to remove the device (backup %s)", async (backup) => {
+        const marker = document.createElement("meta");
+        marker.name = "pool-session";
+        marker.content = "unified";
+        document.head.append(marker);
+        const onFinished = vi.fn();
+        const spy = vi.spyOn(dispatch, "dispatch");
+        try {
+            mockCrypto.getActiveSessionBackupVersion.mockResolvedValue(backup ? "1" : null);
+            mockCrypto.isSecretStorageReady.mockResolvedValue(backup);
+            const rendered = renderComponent({ onFinished });
+            const confirm = await rendered.findByRole("button", { name: "Sign out of Leveragers" });
+            expect(screen.queryByText(/remove this device/i)).toBeNull();
+            if (!backup) {
+                expect(screen.getByText("Get recovery key")).toBeVisible();
+                expect(screen.getByText(/another verified device/)).toBeVisible();
+            }
+            expect(onFinished).not.toHaveBeenCalled();
+            fireEvent.click(confirm);
+            expect(spy).toHaveBeenCalledWith({ action: "logout" });
+            expect(onFinished).toHaveBeenCalledWith(true);
+        } finally {
+            spy.mockRestore();
+            marker.remove();
+        }
+    });
+
     it("shows a regular dialog when crypto is disabled", async () => {
         vi.mocked(mockClient.getCrypto).mockReturnValue(undefined);
         const rendered = renderComponent();

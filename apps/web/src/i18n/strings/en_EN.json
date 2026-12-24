@@ -86,6 +86,8 @@
         "pool_connect": "Sign in to Leveragers",
         "pool_error_title": "Session unavailable",
         "pool_logout": "Sign out of Leveragers",
+        "pool_logout_confirm": "Sign out of all Leveragers apps in this browser? Your encryption keys will stay in this browser.",
+        "pool_logout_recovery": "Signing out of all Leveragers apps keeps your encryption keys in this browser. Without a recovery key or another verified device, you may be unable to read past messages when you sign in again.",
         "pool_pending": "Signing out of other applications…",
         "pool_pitch": "Find your conversations and work with your agents in one secure space.",
         "pool_recovery": "Remove the previous session from this browser to sign in again.",
