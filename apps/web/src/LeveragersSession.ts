@@ -4,6 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 */
 
 import { _t } from "./languageHandler";
+import { renderSessionScreen } from "./vector/leveragers/SessionScreen";
 import type { IMatrixClientCreds } from "./utils/createMatrixClient";
 
 interface Session {
@@ -21,18 +22,6 @@ export const switchAddress = (): string | undefined => current && current.portal
 
 export function matchesDevice(session: Session, user: string | null, device: string | null): boolean {
     return session.devices.some((d) => d.mxid === user && d.device === device);
-}
-
-function locked(message: string, label: string, action: () => void): void {
-    const text = document.createElement("p");
-    text.textContent = message;
-    const button = document.createElement("button");
-    button.textContent = label;
-    button.onclick = action;
-    const main = document.createElement("main");
-    main.append(text, button);
-    document.body.replaceChildren(main);
-    document.documentElement.style.visibility = "";
 }
 
 async function readSession(): Promise<Session | undefined> {
@@ -65,12 +54,12 @@ export async function prepareSession(
         stop();
         if (user || localStorage.getItem("mx_user_id")) {
             // Never silently erase a local store with potentially unbacked-up keys.
-            locked(_t("action|pool_recovery"), _t("action|sign_out"), async () => {
+            renderSessionScreen("recovery", async () => {
                 await clear();
                 enter();
             });
         } else {
-            locked(_t("action|pool_signed_out"), _t("action|pool_connect"), enter);
+            renderSessionScreen("signedOut", enter);
         }
     };
     try {
@@ -123,7 +112,7 @@ export async function prepareSession(
         });
         return true;
     } catch {
-        locked(_t("action|pool_unavailable"), _t("action|retry"), retry);
+        renderSessionScreen("unavailable", retry);
         return false;
     }
 }
@@ -195,7 +184,7 @@ export async function globalLogout(): Promise<boolean> {
 export function finishLogout(operation: string | null): void {
     events?.close();
     if (!operation) return location.replace(location.origin);
-    locked(_t("action|pool_pending"), _t("action|retry"), async () => {
+    renderSessionScreen("pending", async () => {
         const result = await fetch("/signin/auth/termination/" + encodeURIComponent(operation), { cache: "no-store" });
         if (result.ok && (await result.json()).pending.length === 0) location.replace(location.origin);
     });

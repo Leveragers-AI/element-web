@@ -5,6 +5,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
+import { act, screen } from "test-utils-rtl";
+
+import { renderSessionScreen } from "./vector/leveragers/SessionScreen";
 
 import { matchesDevice, prepareSession, unified } from "./LeveragersSession";
 
@@ -27,6 +30,26 @@ describe("Leveragers browser profile", () => {
         expect(matchesDevice(session, null, null)).toBe(false);
     });
 
+    it.each([
+        ["signedOut", "Signed out of Leveragers", "Sign in to Leveragers"],
+        ["pending", "Signing out of other applications…", "Retry"],
+        ["unavailable", "Session unavailable", "Retry"],
+    ] as const)("shows only the appropriate action for %s", (state, title, label) => {
+        const action = vi.fn();
+        try {
+            act(() => renderSessionScreen(state, action));
+            expect(screen.getByRole("img", { name: "Leveragers" })).toBeVisible();
+            expect(screen.getByRole("heading", { name: title })).toHaveFocus();
+            expect(screen.getByRole("button")).toHaveAccessibleName(label);
+            expect(screen.queryByText(/encryption keys without a backup/)).toBeNull();
+            expect(action).not.toHaveBeenCalled();
+            screen.getByRole("button").click();
+            expect(action).toHaveBeenCalledOnce();
+        } finally {
+            document.body.replaceChildren();
+        }
+    });
+
     it("blocks a different profile before restoring local history", async () => {
         const marker = document.createElement("meta");
         marker.name = "pool-session";
@@ -40,7 +63,15 @@ describe("Leveragers browser profile", () => {
             vi.fn().mockResolvedValue(Response.json({ revision: "new", csrfToken: "new", devices: [] })),
         );
         try {
-            expect(await prepareSession(false, stop, clear)).toBe(false);
+            document.body.textContent = "Previous account";
+            await act(async () => {
+                expect(await prepareSession(false, stop, clear)).toBe(false);
+            });
+            expect(document.body.textContent).not.toContain("Previous account");
+            expect(screen.getByRole("main", { name: "Your session has ended" })).toBeVisible();
+            expect(screen.getByRole("button", { name: "Remove this device" })).toHaveAccessibleDescription(
+                /encryption keys without a backup/,
+            );
             expect(stop).toHaveBeenCalledOnce();
             expect(clear).not.toHaveBeenCalled();
         } finally {

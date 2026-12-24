@@ -14,7 +14,7 @@ Please see LICENSE files in the repository root for full details.
 import monaSansUrl from "../../../res/fonts/Leveragers/MonaSans-latin.woff2";
 import soraUrl from "../../../res/fonts/Leveragers/Sora-latin.woff2";
 
-export const installScreenCss = `
+export const entryScreenCss = `
 @font-face{font-family:"Lvg Mona Sans";src:url("${monaSansUrl}") format("woff2");font-weight:200 900;font-stretch:75% 125%;font-display:swap}
 @font-face{font-family:"Lvg Sora";src:url("${soraUrl}") format("woff2");font-weight:400 800;font-display:swap}
 
@@ -46,6 +46,18 @@ export const installScreenCss = `
 .lvgInstall h1{margin:0;font-size:1.625rem;line-height:1.2;text-wrap:balance;color:var(--ink)}
 .lvgI-lead{margin-top:12px!important;color:var(--ink-2);font-size:.9375rem;text-wrap:pretty}
 
+.lvgI-actions{margin-top:24px;display:grid;gap:12px}
+.lvgI-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;width:100%;padding:0 16px;border-radius:8px;border:0;font-size:.875rem;font-weight:600;cursor:pointer;transition:background-color 150ms ease-out}
+.lvgI-btn:disabled{cursor:not-allowed;opacity:.7}
+.lvgI-btn-primary{background:var(--primary);color:#fff}
+.lvgI-btn-primary:hover:not(:disabled){background:var(--primary-hover)}
+.lvgI-trust{margin-top:20px!important;display:flex;align-items:center;gap:6px;font-size:.75rem;color:var(--ink-2)}
+.lvgI-trust svg{color:var(--ok);flex:none}
+`;
+
+export const installScreenCss =
+    entryScreenCss +
+    `
 .lvgI-perks{list-style:none;margin-top:20px!important;display:grid;gap:8px;font-size:.875rem;color:var(--ink-2)}
 .lvgI-perks li{display:flex;gap:12px;align-items:center}
 .lvgI-ic{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:8px;background:#ededf5;color:var(--primary)}
@@ -62,16 +74,9 @@ export const installScreenCss = `
 .lvgInstall kbd{font:600 .8125rem/1 var(--sans);background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:2px 6px;white-space:nowrap;color:var(--ink)}
 .lvgI-hint{margin-top:8px!important;font-size:.8125rem;color:var(--ink-2)}
 
-.lvgI-actions{margin-top:24px;display:grid;gap:12px}
-.lvgI-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;width:100%;padding:0 16px;border-radius:8px;border:0;font-size:.875rem;font-weight:600;cursor:pointer;transition:background-color 150ms ease-out}
-.lvgI-btn:disabled{cursor:not-allowed;opacity:.7}
-.lvgI-btn-primary{background:var(--primary);color:#fff}
-.lvgI-btn-primary:hover:not(:disabled){background:var(--primary-hover)}
 .lvgI-btn-secondary{background:var(--soft);color:var(--ink)}
 .lvgI-btn-secondary:hover{background:var(--soft-hover)}
 .lvgI-steps .lvgI-btn{margin-top:12px}
-.lvgI-trust{margin-top:20px!important;display:flex;align-items:center;gap:6px;font-size:.75rem;color:var(--ink-2)}
-.lvgI-trust svg{color:var(--ok);flex:none}
 .lvgI-note{margin-top:16px!important;font-size:.75rem;color:var(--ink-3)}
 .lvgI-done{display:inline-flex;align-items:center;gap:8px;font-size:.8125rem;font-weight:600;color:var(--ok)}
 .lvgI-done + h1{margin-top:10px}
