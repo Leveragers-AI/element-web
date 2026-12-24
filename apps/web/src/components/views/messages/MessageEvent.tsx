@@ -45,6 +45,7 @@ import {
     renderMBody,
 } from "./MBodyFactory";
 import { TextualBodyFactory } from "./TextualBodyFactory";
+import { PlatformNoticeBody } from "../leveragers/PlatformNoticeBody";
 
 // onMessageAllowed is handled internally
 interface IProps extends Omit<IBodyProps, "onMessageAllowed" | "mediaEventHelper"> {
@@ -68,8 +69,9 @@ export interface IOperableEventTile {
 }
 
 const baseBodyTypes = new Map<string, React.ComponentType<IBodyProps>>([
-    [MsgType.Text, TextualBodyFactory],
-    [MsgType.Notice, TextualBodyFactory],
+    // Leveragers: cards for the platform's own messages, Element's text body for all the others
+    [MsgType.Text, PlatformNoticeBody],
+    [MsgType.Notice, PlatformNoticeBody],
     [MsgType.Emote, TextualBodyFactory],
     [MsgType.Image, ImageBodyFactory],
     [MsgType.File, (props: IBodyProps) => renderMBody(props, FileBodyFactory)!],

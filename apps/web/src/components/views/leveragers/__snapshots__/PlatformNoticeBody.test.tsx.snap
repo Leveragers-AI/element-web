@@ -1,0 +1,37 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`PlatformNoticeBody > names the person to the others, without a button nor anything to do 1`] = `
+[
+  "Ashad just shared an app with Léa | Lectures | Books of the team",
+  "Ashad just shared a skill with Léa | relances",
+  "Kimi needs Léa's Axonaut key",
+  "Kimi needs Léa's Gmail account",
+  "Léa's Gmail account has stopped working | Their agents can no longer use it.",
+  "Léa's Claude account is disconnected | Their messages are saved and will be processed once they reconnect.",
+  "Léa has reached their usage limit | The limit resets on 12/25/2026 at 15:00. Kimi will then pick up their last request.",
+  "Léa's Claude account is reconnected | Their messages on hold are being processed.",
+  "Kimi can reply to Léa again | Their usage limit has reset.",
+  "Léa's message is on hold | It will be processed as soon as their usage limit resets.",
+  "Léa's message is on hold | It will be processed as soon as their Claude account is reconnected.",
+  "Kimi couldn't read Léa's message",
+  "Léa's message wasn't processed",
+]
+`;
+
+exports[`PlatformNoticeBody > speaks to the reader when the message is about them, in their own room or a shared one 1`] = `
+[
+  "Ashad just shared an app with you | Lectures | Books of the team | Open",
+  "Ashad just shared a skill with you | relances | Choose which agents will use it | View skill",
+  "To connect Axonaut, Kimi needs your key | Axonaut key | Secure page | Add my key",
+  "To use Gmail, Kimi needs you to connect your account | Gmail account | Link valid for 15 minutes | Connect",
+  "Gmail has stopped working | lea@example.orgReconnect your account so your agents can use it. | Reconnect",
+  "Your Claude account is disconnected | Your messages are saved and will be processed once you reconnect. | Reconnect",
+  "You've reached your usage limit | It resets on 12/25/2026 at 15:00. Kimi will then pick up your last request.",
+  "Your Claude account is reconnected | You can carry on, your messages on hold are being processed.",
+  "Kimi can reply to you again | Your usage limit has reset.",
+  "Your message is on hold | It will be processed as soon as your usage limit resets.",
+  "Your message is on hold | It will be processed as soon as your Claude account is reconnected. | Reconnect",
+  "Kimi couldn't read your message | Send it again to get an answer.",
+  "Your message wasn't processed | Try again in a few moments.",
+]
+`;
