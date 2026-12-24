@@ -22,6 +22,7 @@ import {
     type SealedRecoveryKey,
     getRecoveryKeyRecipient,
     installRecoveryKeyEscrow,
+    isRecoveryKeyCopyMissing,
     sealRecoveryKey,
     sendSealedRecoveryKey,
 } from "./recoveryKeyEscrow";
@@ -144,6 +145,40 @@ describe("sealRecoveryKey", () => {
         await expect(sealRecoveryKey(RECOVERY_KEY, "not-a-key", USER_ID, "keyid")).rejects.toThrow();
         const notOnCurve = encodeUnpaddedBase64Url(new Uint8Array([4, ...new Uint8Array(64).fill(1)]));
         await expect(sealRecoveryKey(RECOVERY_KEY, notOnCurve, USER_ID, "keyid")).rejects.toThrow();
+    });
+});
+
+describe("isRecoveryKeyCopyMissing", () => {
+    let client: Mocked<MatrixClient>;
+
+    beforeEach(() => {
+        client = vi.mocked(createTestClient());
+        client.getHomeserverUrl.mockReturnValue(HOMESERVER + "/");
+        client.getAccessToken.mockReturnValue("token-of-this-account");
+    });
+
+    it("asks with the access token, and is true only on a clear no", async () => {
+        fetchMock.get(ESCROW_URL, { kept: false });
+
+        expect(await isRecoveryKeyCopyMissing(client)).toBe(true);
+        const headers = new Headers(fetchMock.callHistory.lastCall(ESCROW_URL)!.options.headers as HeadersInit);
+        expect(headers.get("authorization")).toBe("Bearer token-of-this-account");
+    });
+
+    it.each([
+        ["we have the copy", { kept: true }],
+        ["the answer says nothing", {}],
+        ["the account is not a person", { status: 403, body: { error: "x" } }],
+        ["the server is too old for the question", 405],
+        ["the service fails", { status: 500, body: { kept: false } }],
+    ])("is false when %s", async (_what, answer) => {
+        fetchMock.get(ESCROW_URL, answer);
+        expect(await isRecoveryKeyCopyMissing(client)).toBe(false);
+    });
+
+    it("does not ask without an access token", async () => {
+        client.getAccessToken.mockReturnValue(null);
+        expect(await isRecoveryKeyCopyMissing(client)).toBe(false);
     });
 });
 
