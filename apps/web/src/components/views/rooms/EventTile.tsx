@@ -10,6 +10,7 @@ Please see LICENSE files in the repository root for full details.
 import React, {
     createRef,
     useEffect,
+    type ErrorInfo,
     type JSX,
     type Ref,
     type FocusEvent,
@@ -115,6 +116,7 @@ import { EventTileE2eViewModel } from "../../../viewmodels/room/timeline/event-t
 import { shouldHighlightEventTile } from "../../../viewmodels/room/timeline/event-tile/EventTileHighlightState";
 import { shouldHideEventTile } from "../../../viewmodels/room/timeline/event-tile/EventTileVisibilityState";
 import { UnreadNotificationBadgeViewModel } from "../../../viewmodels/room/notification-badge/UnreadNotificationBadgeViewModel";
+import { reportError } from "../../../vector/leveragers/clientMonitoring";
 
 /** Relation lookup type retained for EventTile consumers. */
 export type { GetRelationsForEvent } from "../../../viewmodels/room/timeline/event-tile/reactions/EventTileReactionState";
@@ -1245,6 +1247,11 @@ class EventTileErrorBoundary extends React.Component<EventTileErrorBoundaryProps
 
     public static getDerivedStateFromError(error: Error): Partial<EventTileErrorBoundaryState> {
         return { error };
+    }
+
+    // Leveragers
+    public componentDidCatch(error: Error, { componentStack }: ErrorInfo): void {
+        reportError(error, { componentStack });
     }
 
     public render(): ReactNode {

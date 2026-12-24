@@ -55,6 +55,9 @@ import PlatformPeg from "../../../PlatformPeg";
 import EditorStateTransfer from "../../../utils/EditorStateTransfer";
 import { EventPresentationContextProvider } from "../../../utils/EventPresentationContextProvider.tsx";
 import { ModuleApi } from "../../../modules/Api";
+import { reportError } from "../../../vector/leveragers/clientMonitoring";
+
+vi.mock("../../../vector/leveragers/clientMonitoring", { spy: true });
 
 function getTile(container: HTMLElement): HTMLElement {
     const tile = container.querySelector(".mx_EventTile");
@@ -982,6 +985,8 @@ describe("EventTile", () => {
             await waitFor(() => {
                 expect(screen.getByText("Can't load this message (m.room.message)")).toBeInTheDocument();
             });
+            // Leveragers
+            expect(reportError).toHaveBeenCalledWith(new Error("Boom"), { componentStack: expect.any(String) });
         });
 
         it("renders a notice when the event has no renderer", () => {

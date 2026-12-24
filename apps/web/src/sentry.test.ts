@@ -54,6 +54,41 @@ describe("initSentry", () => {
     });
 });
 
+// Leveragers: with our settings, our own code starts Sentry, only for the people it is on for
+// (vector/leveragers/clientMonitoring.ts), and Element's start and user calls load nothing.
+describe("with the Leveragers settings", () => {
+    const sentryConfig = {
+        leveragers: {
+            dsn: "https://examplePublicKey@o0.ingest.sentry.io/0",
+            environment: "test",
+            replay_session_sample_rate: 0,
+            replay_error_sample_rate: 0,
+            traces_sample_rate: 0,
+        },
+    };
+
+    beforeEach(() => {
+        stubClient();
+        SdkConfig.put({ sentry: sentryConfig });
+    });
+
+    afterEach(() => {
+        SdkConfig.reset();
+        vi.clearAllMocks();
+    });
+
+    it("loads nothing by itself, and sends no bug report while it is off", async () => {
+        await initSentry(sentryConfig);
+        setSentryUser("@alice:example.org");
+        await sendSentryReport("it broke", "https://github.com/element-hq/element-web/issues/1", new Error("oops"));
+        await vi.dynamicImportSettled();
+
+        expect(init).not.toHaveBeenCalled();
+        expect(setUser).not.toHaveBeenCalled();
+        expect(captureException).not.toHaveBeenCalled();
+    });
+});
+
 describe("setSentryUser", () => {
     afterEach(() => {
         SdkConfig.reset();

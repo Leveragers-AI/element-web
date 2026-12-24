@@ -11,6 +11,7 @@ import { type ResolveDefaults, type WebConfigJson } from "shared-types";
 
 import { type ValidatedServerConfig } from "./utils/ValidatedServerConfig";
 import { type DEFAULTS } from "./SdkConfig.ts";
+import { type MonitoringSettings } from "./vector/leveragers/clientMonitoring";
 
 /**
  * Bug reports are enabled but must only be locally
@@ -46,6 +47,11 @@ export interface ConfigOptions extends WebConfigJson {
      * session of the user (see `utils/leveragers/newLoginToast.ts`). Absent or false: Element's behaviour.
      */
     leveragers_hide_new_login_toast?: boolean;
+    /**
+     * Leveragers: with `leveragers`, Sentry reports errors, replays and timings for the people it is switched on for
+     * (see `vector/leveragers/clientMonitoring.ts`). Without it: Element's behaviour, bug reports only.
+     */
+    sentry?: WebConfigJson["sentry"] & { leveragers?: MonitoringSettings };
 }
 
 /**

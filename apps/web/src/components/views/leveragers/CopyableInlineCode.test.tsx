@@ -24,6 +24,15 @@ describe("CopyableInlineCode", () => {
         copyPlainTextToClipboard.mockReset().mockResolvedValue(true);
     });
 
+    it("is read by its text, once, then by what it does", () => {
+        const { container } = render(<CopyableInlineCode text="Mot2Passe!">Mot2Passe!</CopyableInlineCode>);
+        const button = screen.getByRole("button", { name: "Mot2Passe!" });
+        expect(button).toHaveAccessibleDescription("Copy");
+        // No attribute repeats it: a label is not seen when the text itself is hidden.
+        const attributes = [...container.querySelectorAll("*")].flatMap((el) => [...el.attributes]);
+        expect(attributes.filter(({ value }) => value.includes("Mot2Passe"))).toEqual([]);
+    });
+
     it("copies its text on a click and says so", async () => {
         render(<CopyableInlineCode text="Mot2Passe!">Mot2Passe!</CopyableInlineCode>);
         fireEvent.click(screen.getByRole("button"));

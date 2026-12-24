@@ -14,6 +14,8 @@ import SdkConfig from "./SdkConfig";
 import { MatrixClientPeg } from "./MatrixClientPeg";
 import SettingsStore from "./settings/SettingsStore";
 import { type IConfigOptions } from "./IConfigOptions";
+// Leveragers: with `sentry.leveragers` in config.json, our code decides who Sentry is on for and starts it.
+import { isMonitoring, keepEarlyErrors, monitoringSettings, watchClient } from "./vector/leveragers/clientMonitoring";
 
 let sentryPromise: Promise<typeof SentryModule> | undefined;
 
@@ -176,7 +178,7 @@ async function getContexts(): Promise<Contexts> {
 
 export async function sendSentryReport(userText: string, issueUrl: string, error?: unknown): Promise<void> {
     const sentryConfig = SdkConfig.getObject("sentry");
-    if (!sentryConfig) return;
+    if (!sentryConfig || (monitoringSettings() && !isMonitoring())) return;
 
     const captureContext = {
         contexts: await getContexts(),
@@ -197,6 +199,7 @@ export async function sendSentryReport(userText: string, issueUrl: string, error
 }
 
 export function setSentryUser(mxid: string): void {
+    if (monitoringSettings()) return watchClient(MatrixClientPeg.safeGet());
     if (SdkConfig.get().sentry) {
         loadSentry().then(
             (Sentry) => Sentry.setUser({ username: mxid }),
@@ -207,6 +210,7 @@ export function setSentryUser(mxid: string): void {
 
 export async function initSentry(sentryConfig: IConfigOptions["sentry"]): Promise<void> {
     if (!sentryConfig) return;
+    if (sentryConfig.leveragers) return keepEarlyErrors();
     const Sentry = await loadSentry();
     const integrations = [
         Sentry.eventFiltersIntegration(),
