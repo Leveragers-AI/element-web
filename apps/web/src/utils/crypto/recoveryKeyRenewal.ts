@@ -8,11 +8,68 @@ Please see LICENSE files in the repository root for full details.
 import { type MatrixClient } from "matrix-js-sdk/src/matrix";
 import { type CryptoApi } from "matrix-js-sdk/src/crypto-api";
 import { logger as rootLogger } from "matrix-js-sdk/src/logger";
+import { sleep } from "matrix-js-sdk/src/utils";
 
 import { getRecoveryKeyRecipient, isRecoveryKeyCopyMissing } from "./recoveryKeyEscrow";
 import { setUpRecoverySilently } from "./silentRecoverySetup";
 
 const logger = rootLogger.getChild("RecoveryKeyRenewal:");
+
+/** Left to the app to settle after opening: Element's own start-up checks would otherwise show notices for longer. */
+export const OPENING_DELAY_MS = 10_000;
+
+const DEFAULT_KEY = "m.secret_storage.default_key";
+const LAST_SECRET = "m.megolm_backup.v1";
+const SECRETS = ["m.cross_signing.master", "m.cross_signing.user_signing", "m.cross_signing.self_signing", LAST_SECRET];
+
+type Content = Record<string, any>;
+
+/**
+ * Run `setUp`, which calls `bootstrapSecretStorage`, so that the other devices never see a half-made change.
+ *
+ * `bootstrapSecretStorage` makes the new key the default one first, then saves the secrets under it one by one: in
+ * between, every other open Element shows "Your key storage is out of sync", and a tab closed at that moment leaves
+ * the account with a key that opens nothing. Here its writes are held back until the last one, then sent in an order
+ * where each step is complete: the secrets readable with the old key and the new one, and the new default key last.
+ * If a secret is missing, nothing is written.
+ */
+async function switchKeyLast<T>(cli: MatrixClient, setUp: () => Promise<T>): Promise<T> {
+    // Put back as they are at the end, called on the client meanwhile
+    // eslint-disable-next-line @typescript-eslint/unbound-method
+    const { setAccountData, getAccountDataFromServer } = cli;
+    const write = setAccountData.bind(cli) as (type: string, content: Content) => Promise<any>;
+    const read = getAccountDataFromServer.bind(cli) as (type: string) => Promise<Content | null>;
+
+    const oldKeyId = (await read(DEFAULT_KEY))?.key;
+    let held: Map<string, Content> | undefined = new Map();
+
+    const hold = async (type: string, content: Content): Promise<any> => {
+        if (!held || !(type.startsWith("m.secret_storage.") || SECRETS.includes(type))) return write(type, content);
+
+        if (SECRETS.includes(type)) {
+            const old = (await read(type))?.encrypted?.[oldKeyId];
+            content = { encrypted: { ...(old && { [oldKeyId]: old }), ...content.encrypted } };
+        }
+        held.set(type, content);
+        if (type !== LAST_SECRET) return {};
+
+        const { [DEFAULT_KEY]: newDefaultKey, ...others } = Object.fromEntries(held);
+        if (!newDefaultKey || !SECRETS.every((name) => name in others)) throw new Error("a secret is missing");
+        held = undefined;
+        for (const [name, value] of Object.entries(others)) await write(name, value);
+        return write(DEFAULT_KEY, newDefaultKey);
+    };
+
+    try {
+        cli.setAccountData = hold as MatrixClient["setAccountData"];
+        cli.getAccountDataFromServer = (async (type: string) =>
+            held?.get(type) ?? read(type)) as MatrixClient["getAccountDataFromServer"];
+        return await setUp();
+    } finally {
+        cli.setAccountData = setAccountData;
+        cli.getAccountDataFromServer = getAccountDataFromServer;
+    }
+}
 
 /**
  * Whether this computer is confirmed and holds, itself, everything the recovery key gives access to: the three
@@ -47,8 +104,9 @@ export async function renewRecoveryKeyWithoutCopy(cli: MatrixClient): Promise<vo
     if (!getRecoveryKeyRecipient() || !crypto) return;
 
     try {
+        await sleep(OPENING_DELAY_MS);
         if (!(await holdsEverySecret(crypto)) || !(await isRecoveryKeyCopyMissing(cli))) return;
-        if (await setUpRecoverySilently(cli)) logger.info("recovery key renewed");
+        if (await switchKeyLast(cli, () => setUpRecoverySilently(cli))) logger.info("recovery key renewed");
     } catch (e) {
         logger.warn("could not renew the recovery key", e);
     }

@@ -185,7 +185,10 @@ Code neuf :
   courante, il demande au serveur (`GET` sur la même route) si nous avons la copie de la clé courante ; sur un
   `{"kept": false}` clair seulement, `setUpRecoverySilently` crée une nouvelle clé. Toute autre réponse, une erreur ou
   un secret absent : rien ne change. L'identité, la sauvegarde et les autres appareils restent les mêmes ; l'ancienne
-  clé de récupération, si la personne l'avait notée, ne sert plus.
+  clé de récupération, si la personne l'avait notée, ne sert plus. `switchKeyLast` retient les écritures de
+  `bootstrapSecretStorage` et les envoie dans un ordre où chaque étape est complète (les secrets lisibles avec les
+  deux clés, la nouvelle clé par défaut en dernier) : sans cela, un autre ordinateur ouvert affiche un instant « Your
+  key storage is out of sync ». Le tout 10 s après l'ouverture, une fois les contrôles d'Element passés.
 
 Points d'accroche dans Element :
 
@@ -206,7 +209,9 @@ Points d'accroche dans Element :
   crée une clé, fait de cette clé la clé par défaut (`setDefaultKeyId`) avant de rendre la main, et range la clé de
   sauvegarde dans le stockage des secrets (`saveBackupKeyToStorage`, ou `resetKeyBackup` avec `setupNewKeyBackup`).
 - `RustCrypto.bootstrapSecretStorage` range toujours en silence les seuls secrets que l'appareil détient : c'est ce que
-  `recoveryKeyRenewal.ts` vérifie avant. Si Element ajoute un secret au stockage, l'ajouter à cette vérification.
+  `recoveryKeyRenewal.ts` vérifie avant. Si Element ajoute un secret au stockage, l'ajouter à cette vérification. Il
+  écrit toujours la clé de sauvegarde (`m.megolm_backup.v1`) en dernier, par `setAccountData` du client : c'est le
+  signal de `switchKeyLast` (sinon rien n'est écrit, et la clé n'est plus jamais renouvelée).
 - `RustCrypto.resetEncryption` : supprime toujours le stockage des secrets et crée une nouvelle sauvegarde.
 - `InitialCryptoSetupStore` : toujours le seul chemin de la première connexion (`MatrixChat.postLoginSetup`, sans
   signature croisée), avec `onFinished(true)` après la sauvegarde.

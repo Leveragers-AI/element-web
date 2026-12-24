@@ -14,7 +14,7 @@ import { createTestClient } from "test-utils";
 
 import SdkConfig from "../../SdkConfig";
 import { isRecoveryKeyCopyMissing } from "./recoveryKeyEscrow";
-import { renewRecoveryKeyWithoutCopy } from "./recoveryKeyRenewal";
+import { OPENING_DELAY_MS, renewRecoveryKeyWithoutCopy } from "./recoveryKeyRenewal";
 import { setUpRecoverySilently } from "./silentRecoverySetup";
 
 vi.mock("./recoveryKeyEscrow", async (importOriginal) => ({
@@ -22,6 +22,13 @@ vi.mock("./recoveryKeyEscrow", async (importOriginal) => ({
     isRecoveryKeyCopyMissing: vi.fn(),
 }));
 vi.mock("./silentRecoverySetup", () => ({ setUpRecoverySilently: vi.fn() }));
+
+/** Open the app, and let it settle. */
+async function open(client: MatrixClient): Promise<void> {
+    const done = renewRecoveryKeyWithoutCopy(client);
+    await vi.advanceTimersByTimeAsync(OPENING_DELAY_MS);
+    await done;
+}
 
 describe("renewRecoveryKeyWithoutCopy", () => {
     let client: Mocked<MatrixClient>;
@@ -38,6 +45,7 @@ describe("renewRecoveryKeyWithoutCopy", () => {
 
     // A confirmed computer that holds everything, of an account whose key we have no copy of
     beforeEach(() => {
+        vi.useFakeTimers();
         client = vi.mocked(createTestClient());
         crypto = vi.mocked(client.getCrypto()!);
         crypto.isCrossSigningReady.mockResolvedValue(true);
@@ -50,23 +58,24 @@ describe("renewRecoveryKeyWithoutCopy", () => {
     });
 
     afterEach(() => {
+        vi.useRealTimers();
         SdkConfig.reset();
     });
 
     it("renews the key when we have no copy of it", async () => {
-        await renewRecoveryKeyWithoutCopy(client);
+        await open(client);
         expect(setUpRecoverySilently).toHaveBeenCalledExactlyOnceWith(client);
     });
 
     it("leaves the key alone when we have a copy", async () => {
         vi.mocked(isRecoveryKeyCopyMissing).mockResolvedValue(false);
-        await renewRecoveryKeyWithoutCopy(client);
+        await open(client);
         expect(setUpRecoverySilently).not.toHaveBeenCalled();
     });
 
     it("leaves the key alone, without throwing, when we cannot ask", async () => {
         vi.mocked(isRecoveryKeyCopyMissing).mockRejectedValue(new TypeError("Failed to fetch"));
-        await renewRecoveryKeyWithoutCopy(client);
+        await open(client);
         expect(setUpRecoverySilently).not.toHaveBeenCalled();
     });
 
@@ -83,8 +92,96 @@ describe("renewRecoveryKeyWithoutCopy", () => {
         ],
     ])("does not even ask when %s", async (_what, given) => {
         given();
-        await renewRecoveryKeyWithoutCopy(client);
+        await open(client);
         expect(isRecoveryKeyCopyMissing).not.toHaveBeenCalled();
         expect(setUpRecoverySilently).not.toHaveBeenCalled();
+    });
+
+    it("waits for the app to settle", async () => {
+        const done = renewRecoveryKeyWithoutCopy(client);
+        await vi.advanceTimersByTimeAsync(OPENING_DELAY_MS - 1);
+        expect(isRecoveryKeyCopyMissing).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
+        await done;
+        expect(setUpRecoverySilently).toHaveBeenCalled();
+    });
+
+    describe("what the other devices see", () => {
+        const names = ["m.cross_signing.master", "m.cross_signing.user_signing", "m.cross_signing.self_signing"];
+        const backup = "m.megolm_backup.v1";
+        let accountData: Record<string, any>;
+        let written: string[];
+
+        /** What `bootstrapSecretStorage` does to the account data, through `secretStorage`. */
+        const bootstrap = async (secrets: string[]): Promise<void> => {
+            const set = (type: string, content: any): Promise<any> => client.setAccountData(type as any, content);
+            await set("m.secret_storage.key.new", { iv: "iv", mac: "mac" });
+            await set("m.secret_storage.default_key", { key: "new" });
+            for (const name of secrets) {
+                const { key } = (await client.getAccountDataFromServer("m.secret_storage.default_key" as any)) as any;
+                await set(name, { encrypted: { [key]: `${name} under ${key}` } });
+            }
+        };
+
+        beforeEach(() => {
+            accountData = { "m.secret_storage.default_key": { key: "old" }, "m.secret_storage.key.old": {} };
+            for (const name of [...names, backup]) {
+                accountData[name] = { encrypted: { old: `${name} under old`, older: "from a key before" } };
+            }
+            written = [];
+            client.getAccountDataFromServer.mockImplementation(async (type) => accountData[type] ?? null);
+            client.setAccountData.mockImplementation(async (type, content) => {
+                written.push(type);
+                accountData[type] = content;
+                // At every step, the current key is described and opens every secret
+                const { key } = accountData["m.secret_storage.default_key"];
+                expect(accountData[`m.secret_storage.key.${key}`]).toBeDefined();
+                for (const name of [...names, backup]) expect(accountData[name].encrypted[key]).toBeDefined();
+                return {};
+            });
+        });
+
+        it("each step is complete, and the new key becomes the current one last", async () => {
+            const { setAccountData, getAccountDataFromServer } = client;
+            vi.mocked(setUpRecoverySilently).mockImplementation(async () => {
+                await bootstrap([...names, backup]);
+                // Written once the switch is made: right away
+                await client.setAccountData("io.element.recovery" as any, { enabled: true } as any);
+                return true;
+            });
+
+            await open(client);
+
+            expect(written).toEqual([
+                "m.secret_storage.key.new",
+                ...names,
+                backup,
+                "m.secret_storage.default_key",
+                "io.element.recovery",
+            ]);
+            expect(accountData["m.secret_storage.default_key"]).toEqual({ key: "new" });
+            expect(accountData[backup]).toEqual({
+                encrypted: { old: `${backup} under old`, new: `${backup} under new` },
+            });
+            expect(client.setAccountData).toBe(setAccountData);
+            expect(client.getAccountDataFromServer).toBe(getAccountDataFromServer);
+        });
+
+        it.each([
+            ["the backup key", names],
+            ["an identity key", [...names.slice(1), backup]],
+        ])("nothing is written when %s is left out", async (_what, secrets) => {
+            const { setAccountData } = client;
+            vi.mocked(setUpRecoverySilently).mockImplementation(async () => {
+                await bootstrap(secrets);
+                return true;
+            });
+
+            await open(client);
+
+            expect(written).toEqual([]);
+            expect(accountData["m.secret_storage.default_key"]).toEqual({ key: "old" });
+            expect(client.setAccountData).toBe(setAccountData);
+        });
     });
 });
