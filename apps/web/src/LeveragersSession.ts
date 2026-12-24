@@ -5,7 +5,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 import { detachDevice, deviceScope } from "./LeveragersStorage";
 import { idbClear } from "./utils/StorageAccess";
-import { _t } from "./languageHandler";
 import { renderSessionScreen } from "./vector/leveragers/SessionScreen";
 import type { IMatrixClientCreds } from "./utils/createMatrixClient";
 
@@ -229,8 +228,7 @@ export async function globalLogout(): Promise<boolean> {
         // Never repeat a logout against a replacement session.
     }
     ending = false;
-    window.alert(_t("action|pool_unavailable"));
-    location.reload();
+    renderSessionScreen("unavailable", () => location.reload());
     return false;
 }
 
