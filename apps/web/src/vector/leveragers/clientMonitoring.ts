@@ -39,6 +39,8 @@ import { readLastEmail } from "./frontDoor";
  */
 export interface MonitoringSettings {
     dsn?: string;
+    /** Our own address that passes on to Sentry (`cloudflare-pages/`), which ad blockers do not stop. Without it, Sentry's. */
+    tunnel?: string;
     environment?: string;
     /** Sessions recorded whole. */
     replay_session_sample_rate: number;

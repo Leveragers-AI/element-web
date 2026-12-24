@@ -60,7 +60,7 @@ chaque fusion (skill `element-fork-sync` de Leveragers).
 | `fix/telechargement-reessai` | Télécharger un fichier depuis sa carte dans la conversation : quand la première tentative échouait (vu chez un client sur PC, probablement un 401 parce que le service worker n'avait pas encore ajouté le jeton), rien ne s'affichait et l'échec restait en mémoire, donc chaque clic suivant ne faisait plus rien jusqu'à la réouverture de l'app. `LazyValue` ne garde plus une promesse rejetée (le clic suivant réessaie, ce qui vaut aussi pour l'ouverture d'un document dans la visionneuse) ; la carte réessaie seule une fois après 1 s (`retryOnce`), puis affiche « Échec du téléchargement » comme la barre d'actions ; un second clic pendant le téléchargement est ignoré | `src/utils/LazyValue.ts`, `src/viewmodels/message-body/MBodyTileViewModel.tsx` (+ nouveaux `src/utils/leveragers/retryOnce.ts` et son test) | aucune référencée |
 | `fix/defilement-saut-retour` | Le fil ne saute plus en défilant. (1) En remontant, Element remettait le focus sur un bouton de la barre d'actions d'un autre message dès que rien n'avait le focus (après un clic sur « Copier le texte », « Premier non lu »…), sans `preventScroll` : le navigateur sautait de 400 à 800 px vers le haut du long message survolé. (2) En redescendant d'un fil chargé autour d'un message (premier non lu, reprise de lecture), le retrait des vieux messages réduisait la liste avant de recaler la position : le navigateur bornait la position et on repartait une vingtaine de messages plus haut, parfois en boucle | `src/components/structures/ScrollPanel.tsx` (`updateHeight`), `packages/shared-components/src/core/roving/RovingTabIndex.tsx` (`handleRemovedActiveNode`, une ligne) (+ test `RovingTabIndex.test.tsx`) | element-hq/element-web#8565, #26076 |
 | `feat/cartes-avis` | Les messages que la plateforme poste dans une conversation (application ou skill partagé, clé à ajouter, compte à connecter, à reconnecter ou reconnecté, limite d'utilisation atteinte ou réinitialisée, message en attente, non lu ou non traité) deviennent des cartes qui disent d'où ils viennent (choix d'Arnaud du 23/12 : carte, icône douce à la couleur de l'app, la même que dans Mission Control), au lieu d'un texte gris. Le serveur joint les faits au message (`com.leveragers.notice`, format plus bas) ; les phrases sont dans l'app, en français et en anglais. Sans ces faits, ou s'il en manque un, le texte du message s'affiche dans le même cadre blanc, mise en forme gardée (auto-amélioration, récap d'appel, anciens messages). Le bouton d'une carte ne mène qu'à `https://` sur `leveragers.com` ou `leveragers.app` : ailleurs, pas de carte, le texte et son adresse restent visibles. Dans un salon d'équipe, le champ `for` dit de qui parle le message : cette personne lit la carte à la deuxième personne, avec le bouton ; les autres lisent son nom, sans bouton ni consigne. Une citation et un export montrent le texte | `src/components/views/messages/MessageEvent.tsx` (`m.text` et `m.notice` passent par `PlatformNoticeBody`, qui rend `TextualBodyFactory` pour tout autre message), `src/viewmodels/room/timeline/event-tile/ReplyTileViewModel.ts` (citation) ; à nous : `src/components/views/leveragers/{PlatformNoticeBody,PlatformNoticeIcons}.tsx`, `src/utils/leveragers/platformNotice.ts`, `res/css/views/leveragers/_LeveragersNotice.pcss`, clés `leveragers_notice` | aucune ; la feuille de style vise `_slotBody_`, `_line_` et `_layoutBubble_` de shared-components : à revérifier à chaque nouveau tag |
-| `feat/client-monitoring` | Erreurs, replays et mesures de l'app envoyés à Sentry, sans rien qui ouvre un compte. Éteint sans l'objet `leveragers` dans `sentry` de config.json (Element se comporte comme l'original) ; avec lui, allumé seulement pour les personnes dont l'espace le dit : pour les autres la bibliothèque n'est même pas chargée. Détail plus bas | `src/sentry.ts` (un import, une garde dans `initSentry`, `setSentryUser` et `sendSentryReport`, + test), `src/IConfigOptions.ts` (le type de `sentry`), `src/components/views/elements/ErrorBoundary.tsx` et `src/components/views/rooms/EventTile.tsx` (un import, un appel `reportError`), `src/components/views/leveragers/CopyableInlineCode.tsx` (fichier Leveragers : le bouton ne répète plus son texte, + clé i18n retirée) ; le reste est neuf : `src/vector/leveragers/{clientMonitoring,clientMonitoringSentry,secretScrub,secretScreens}.ts` (+ tests), `scripts/leveragers-sourcemaps.sh` | aucune |
+| `feat/client-monitoring` | Erreurs, replays et mesures de l'app envoyés à Sentry, sans rien qui ouvre un compte. Éteint sans l'objet `leveragers` dans `sentry` de config.json (Element se comporte comme l'original) ; avec lui, allumé seulement pour les personnes dont l'espace le dit : pour les autres la bibliothèque n'est même pas chargée. Détail plus bas | `src/sentry.ts` (un import, une garde dans `initSentry`, `setSentryUser` et `sendSentryReport`, + test), `src/IConfigOptions.ts` (le type de `sentry`), `src/components/views/elements/ErrorBoundary.tsx` et `src/components/views/rooms/EventTile.tsx` (un import, un appel `reportError`), `src/components/views/leveragers/CopyableInlineCode.tsx` (fichier Leveragers : le bouton ne répète plus son texte, + clé i18n retirée) ; le reste est neuf : `src/vector/leveragers/{clientMonitoring,clientMonitoringSentry,secretScrub,secretScreens}.ts` (+ tests), `scripts/leveragers-sourcemaps.sh`, `cloudflare-pages/` | aucune |
 
 Chemins relatifs à `apps/web/` sauf `modules/`.
 
@@ -268,6 +268,7 @@ Réglage, dans config.json (sans `leveragers`, Element se comporte comme l'origi
 "sentry": {
     "leveragers": {
         "dsn": "…",
+        "tunnel": "/_leveragers/support",
         "environment": "production",
         "replay_session_sample_rate": 0,
         "replay_error_sample_rate": 0,
@@ -278,6 +279,8 @@ Réglage, dans config.json (sans `leveragers`, Element se comporte comme l'origi
 
 - L'adresse est dans `leveragers`, pas dans `sentry.dsn` : un build sans ce patch, ou un réglage retiré à moitié, n'envoie
   rien.
+- `tunnel` : l'adresse de notre site à qui la page envoie, et qui transmet à Sentry ; les bloqueurs de publicité arrêtent
+  l'adresse de Sentry. Sans elle, la page envoie à Sentry directement. Détail plus bas.
 - Allumé seulement pour les personnes dont l'espace porte l'événement d'état `com.leveragers.features` (clé d'état vide)
   avec `{"v": 1, "users": ["@personne:serveur"], "monitoring": true}`, écrit par notre serveur ; l'app iOS lit le même
   événement. Il ne compte que s'il est écrit par l'agent principal de la personne (`@personne.main:serveur`), que le
@@ -304,6 +307,19 @@ Ce qui empêche un secret de partir, deux barrières :
 
 Images et fichiers : un replay n'a que leur adresse, que personne ne peut ouvrir de l'extérieur, et leur nom.
 
+L'adresse qui transmet est une fonction Cloudflare Pages (`cloudflare-pages/functions/`), publiée avec les fichiers de l'app :
+
+- `_routes.json` la limite à ce seul chemin : le reste du site est servi sans elle ;
+- elle lit `dsn` et `tunnel` dans config.json et n'existe pas (404) s'il en manque un. Elle ne transmet qu'à ce projet,
+  dans une limite de taille et de nombre, et refuse ce que le navigateur dit venir d'un autre site ;
+- Sentry reçoit l'enveloppe telle quelle, le nom du navigateur, l'adresse du site et l'adresse IP de la personne : ni
+  cookie, ni jeton. La page reçoit le code de Sentry et le temps à attendre ;
+- pour publier, copier le contenu de `apps/web/cloudflare-pages/` dans le dossier à publier, puis lancer `wrangler pages
+  deploy .` **depuis ce dossier** : la commande cherche `functions` là où elle est lancée. Un envoi vide,
+  avec l'en-tête `Origin` du site, doit alors répondre 411. 405 veut dire que ce sont les fichiers du site qui répondent à
+  sa place : elle ne tourne pas (causes dans notre documentation interne). 404 : il manque `dsn` ou `tunnel` dans
+  config.json.
+
 Cartes de source : `apps/web/scripts/leveragers-sourcemaps.sh <dossier à publier>`, sur la machine qui publie, après
 l'assemblage du dossier et avant la publication. Il envoie les cartes à Sentry (version = le fichier `version`) et les
 retire du dossier : elles ne sont plus servies au public. Sa dernière ligne dit si l'envoi a réussi.
@@ -313,5 +329,6 @@ retire du dossier : elles ne sont plus servies au public. Sa dernière ligne dit
 - `initSentry` (appelé par `MatrixChat`) et `setSentryUser` (appelé par `Lifecycle` quand le client vient d'être créé)
   sont toujours les deux seuls endroits qui chargent Sentry ;
 - `clientMonitoringReplay.test.browser.ts` passe : il enregistre avec la vraie bibliothèque dans un vrai navigateur ;
+- l'en-tête de chaque enveloppe porte `dsn` quand `tunnel` est donné : la fonction refuse le reste ;
 - `useCompression`, `block`, `maskFn` (il reçoit l'élément du texte en second, sans que ce soit documenté ; s'il ne le
   reçoit plus, tous les textes sont cachés), `dataCollection` et `tracePropagationTargets`.

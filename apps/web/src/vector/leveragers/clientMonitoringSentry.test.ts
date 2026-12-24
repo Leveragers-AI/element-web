@@ -99,6 +99,44 @@ describe("Sentry, as the page starts it", () => {
         expect(text).not.toContain("abcdef");
     });
 
+    it("sends to Sentry, or to our own address when there is one, with the project it is for", async () => {
+        const project = "https://0123456789abcdef0123456789abcdef@o1.ingest.sentry.example/42";
+        const address = (): string => vi.mocked(makeFetchTransport).mock.lastCall![0].url;
+        expect(address()).toMatch(/^https:\/\/sentry\.example\/api\/1\/envelope\//);
+
+        await stopSentry({ sendLast: true });
+        startSentry({ ...OPTIONS, dsn: project, settings: { ...OPTIONS.settings, tunnel: "/_leveragers/support" } });
+        // Whole, as the browser names it: the library then knows its own requests, and leaves them out of the replays.
+        expect(address()).toBe(`${window.location.origin}/_leveragers/support`);
+        sent.length = 0;
+        captureError(new Error("Projet Atlas"), { handled: true });
+        await flush();
+        expect(sent.length).toBeGreaterThan(0);
+        for (const [header] of sent) expect(header.dsn).toBe(project);
+    });
+
+    it("keeps saying which project it is for after somebody wrote its key in a message", async () => {
+        const key = "0123456789abcdef0123456789abcdef";
+        const project = `https://${key}@o1.ingest.sentry.example/42`;
+        await stopSentry({ sendLast: true });
+        startSentry({ ...OPTIONS, dsn: project, settings: { ...OPTIONS.settings, tunnel: "/_leveragers/support" } });
+        sent.length = 0;
+        // Taken for a secret, and hidden from then on wherever it comes back.
+        captureError(new Error(`bloqué : https://o1.ingest.sentry.example/api/42/envelope/?sentry_key=${key}`), {
+            handled: true,
+        });
+        captureError(new Error(`encore ${key}`), { handled: true });
+        await flush();
+        expect(JSON.stringify(events())).not.toContain(key);
+        expect(events()).toHaveLength(2);
+        for (const [header] of sent) {
+            expect(header.dsn).toBe(project);
+            // Sentry refuses the timings of a page without it.
+            if (header.trace) expect(header.trace.public_key).toBe(key);
+        }
+        expect(sent.some(([header]) => header.trace)).toBe(true);
+    });
+
     it("does not send the same error forever", async () => {
         for (let i = 0; i < 20; i++) {
             captureError(new Error("again"), { handled: true });
