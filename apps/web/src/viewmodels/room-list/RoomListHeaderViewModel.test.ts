@@ -319,12 +319,19 @@ describe("RoomListHeaderViewModel", () => {
         });
 
         it("hides the sort order in a Dev Space only, whose sessions are always sorted by activity", () => {
+            vi.spyOn(SettingsStore, "getValue").mockImplementation((name) => name === "RoomList.showSections");
             vm = createViewModel();
             expect(vm.getSnapshot().hideSortOptions).toBe(true);
 
             vi.spyOn(sdkContext.spaceStore, "activeSpace", "get").mockReturnValue(mockSpace.roomId);
             vi.spyOn(sdkContext.spaceStore, "activeSpaceRoom", "get").mockReturnValue(mockSpace);
             sdkContext.spaceStore.emit(UPDATE_SELECTED_SPACE);
+            expect(vm.getSnapshot().hideSortOptions).toBe(false);
+        });
+
+        it("keeps the sort order in a Dev Space shown without sections", () => {
+            vi.spyOn(SettingsStore, "getValue").mockReturnValue(false);
+            vm = createViewModel();
             expect(vm.getSnapshot().hideSortOptions).toBe(false);
         });
 

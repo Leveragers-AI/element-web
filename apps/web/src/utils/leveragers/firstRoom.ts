@@ -15,6 +15,7 @@ import { RoomListStoreV3Event } from "../../stores/room-list-v3/RoomListStoreV3E
 import DMRoomMap from "../DMRoomMap";
 import { SDKContextClass } from "../../contexts/SDKContextClass";
 import { MatrixClientPeg } from "../../MatrixClientPeg";
+import { isDevSpace } from "../../leveragers/devSessions";
 
 // Leveragers: on a device that has no "last room" yet (first sign-in), open the first room of the user's first
 // space instead of Element's home page. No room or space name is written here: the order is the one shown in the
@@ -64,7 +65,11 @@ function roomListLoaded(): Promise<boolean> {
 }
 
 function firstRoomOfSpace(spaceId: string): Room | undefined {
-    return pickFirstRoom(SDKContextClass.instance.roomListStore.getSortedRooms(), spaceId, {
+    const store = SDKContextClass.instance.roomListStore;
+    const rooms = store.getSortedRooms();
+    // A Dev Space has its own order: without it, a session filed away long ago could open first
+    const isDev = isDevSpace(MatrixClientPeg.get()?.getRoom(spaceId));
+    return pickFirstRoom(isDev ? store.sortDevSessions(rooms) : rooms, spaceId, {
         isInSpace: (spaceId, roomId) => SDKContextClass.instance.spaceStore.isRoomInSpace(spaceId, roomId),
         isDm: (roomId) => !!DMRoomMap.shared()?.getUserIdForRoomId(roomId),
     });

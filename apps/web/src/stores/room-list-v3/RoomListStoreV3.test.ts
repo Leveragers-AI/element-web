@@ -1820,6 +1820,24 @@ describe("RoomListStoreV3", () => {
                 expect(store.activeSortAlgorithm).toBe(SortingAlgorithm.Alphabetic);
             });
 
+            it("keeps the chosen sort order in an ordinary space", async () => {
+                const { rooms } = setupSpace(false);
+                enableSections(false, SortingAlgorithm.Alphabetic);
+                const inSpace = rooms.slice(0, 10).filter((room) => room !== rooms[5]);
+                // The names go against the dates of the last messages, which increase with the index
+                inSpace.forEach((room, index) => (room.name = "ABCDEFGHI"[index]));
+                const store = createStore();
+                await store.start();
+
+                const { sections } = store.getSortedRoomsInActiveSpace();
+                expect(sections.flatMap((section) => section.rooms.map((room) => room.name))).toEqual(
+                    inSpace.map((room) => room.name).sort(),
+                );
+                expect(new RecencySorter("@userId:matrix.org").sort(inSpace).map((room) => room.name)).not.toEqual(
+                    inSpace.map((room) => room.name).sort(),
+                );
+            });
+
             it("leaves out the empty sections", async () => {
                 const { rooms } = setupSpace();
                 setState(rooms[3], {});

@@ -156,6 +156,7 @@ export class RoomListHeaderViewModel
     private readonly onShowSectionsChange = (): void => {
         this.snapshot.merge({
             areSectionsEnabled: SettingsStore.getValue("RoomList.showSections"),
+            hideSortOptions: hasFixedSortOrder(this.props.spaceStore),
         });
     };
 
@@ -351,6 +352,14 @@ function getCanCreateVideoRoom(canCreateRoom: boolean): boolean {
 }
 
 /**
+ * Leveragers: whether the sort order cannot be chosen: the sections of a Dev Space are always sorted by activity, see
+ * RoomListStoreV3.getSections.
+ */
+function hasFixedSortOrder(spaceStore: SpaceStore): boolean {
+    return isDevSpace(spaceStore.activeSpaceRoom) && SettingsStore.getValue("RoomList.showSections");
+}
+
+/**
  * Computes the header space state based on the active space and user permissions.
  * @param spaceStore - The space store instance.
  * @param matrixClient - The Matrix client instance.
@@ -391,8 +400,7 @@ function computeHeaderSpaceState(
         areSectionsEnabled,
         // Leveragers: no "+" outside a space, nothing can be created there.
         hideComposeMenu: !activeSpace,
-        // Leveragers: the sessions of a Dev Space are always sorted by activity, see RoomListStoreV3.getSections
-        hideSortOptions: isDevSpace(activeSpace),
+        hideSortOptions: hasFixedSortOrder(spaceStore),
         canCreateDevSession,
     };
 }

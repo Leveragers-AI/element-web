@@ -46,6 +46,8 @@ import {
     DEV_LAUNCHER_STATE_EVENT,
     DEV_SECTION_TAGS,
     DEV_SESSION_STATE_EVENT,
+    devSectionTag,
+    devSessionStatus,
     isDevLauncher,
     isDevSpace,
 } from "../../leveragers/devSessions";
@@ -587,6 +589,19 @@ export default class RoomListStoreV3 extends AsyncStoreWithClient<EmptyObject> {
                 return { tag, rooms: inDevSpace ? this.sortByRecency(rooms) : rooms };
             })
             .filter((section) => (!filterKeys && !inDevSpace) || section.rooms.length > 0);
+    }
+
+    /**
+     * Leveragers: the sessions among `rooms`, in the order a Dev Space shows them: section by section, the latest first.
+     */
+    public sortDevSessions(rooms: Room[]): Room[] {
+        const sessions = this.sortByRecency(rooms);
+        return DEV_SECTION_TAGS.flatMap((tag) =>
+            sessions.filter((room) => {
+                const status = devSessionStatus(room);
+                return !!status && devSectionTag(status) === tag;
+            }),
+        );
     }
 
     private sortByRecency(rooms: Room[]): Room[] {

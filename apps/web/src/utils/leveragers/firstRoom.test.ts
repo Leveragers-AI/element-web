@@ -25,6 +25,7 @@ function fakeRoom(roomId: string, membership: string = KnownMembership.Join, isS
         roomId,
         isSpaceRoom: () => isSpace,
         getMyMembership: () => membership,
+        currentState: { getStateEvents: () => null },
     } as unknown as Room;
 }
 
@@ -167,6 +168,24 @@ describe("redirectSpaceHome", () => {
             expect.objectContaining({ action: Action.ViewRoom, room_id: "!general" }),
         );
         expect(viewSpace).not.toHaveBeenCalled();
+    });
+
+    it("opens the first session shown in a Dev Space, not one filed away", async () => {
+        const withState = (room: Room, type: string, content: object): Room =>
+            Object.assign(room, {
+                currentState: { getStateEvents: (t: string) => (t === type ? { getContent: () => content } : null) },
+            });
+        const session = (id: string, status: string): Room =>
+            withState(fakeRoom(id), "com.leveragers.session", { status });
+        const space = withState(fakeRoom(SPACE, KnownMembership.Join, true), "com.leveragers.dev_space", { v: 1 });
+        const { dispatch, viewSpace } = setUp(space, [
+            session("!settled", "settled"),
+            session("!working", "working"),
+            session("!done", "done"),
+        ]);
+        expect(redirectSpaceHome(viewSpaceHome, viewSpace)).toBe(true);
+        await flush();
+        expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ action: Action.ViewRoom, room_id: "!done" }));
     });
 
     it("keeps the page of a space the person is only invited to", () => {
