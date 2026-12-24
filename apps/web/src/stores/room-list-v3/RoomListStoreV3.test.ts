@@ -1283,12 +1283,13 @@ describe("RoomListStoreV3", () => {
     });
 
     describe("Sections", () => {
-        function enableSections(showPeopleSection = false): void {
+        function enableSections(showPeopleSection = false, preferredSorting?: SortingAlgorithm): void {
             vi.spyOn(SettingsStore, "getValue").mockImplementation((setting: string) => {
                 if (setting === "RoomList.showSections") return true;
                 if (setting === "RoomList.showPeopleSection") return showPeopleSection;
                 if (setting === "RoomList.OrderedCustomSections") return [];
                 if (setting === "RoomList.CustomSectionData") return {};
+                if (setting === "RoomList.preferredSorting" && preferredSorting) return preferredSorting;
                 return false;
             });
         }
@@ -1790,6 +1791,33 @@ describe("RoomListStoreV3", () => {
                 expect(roomIdsOf(sections, DEV_WORKING_TAG)).toEqual([rooms[1].roomId]);
                 expect(roomIdsOf(sections, DEV_SETTLED_TAG)).toEqual([rooms[3].roomId]);
                 expect(store.getSortedRooms()).not.toContain(rooms[5]);
+            });
+
+            it("puts the most recent session first in each section, whatever the sort order of the other spaces", async () => {
+                const { rooms } = setupSpace();
+                enableSections(false, SortingAlgorithm.Alphabetic);
+                [2, 4, 6].forEach((room, index) => {
+                    rooms[room].name = "ABC"[index];
+                    setSessionStatus(rooms[room], "done");
+                });
+                const lastMessageAt = (room: Room, ts: number): void => {
+                    const event = mkMessage({ room: room.roomId, user: "@dev:matrix.org", ts, event: true });
+                    vi.spyOn(room.getLiveTimeline(), "getEvents").mockReturnValue([event]);
+                };
+                lastMessageAt(rooms[2], 9_000_001);
+                lastMessageAt(rooms[4], 9_000_003);
+                lastMessageAt(rooms[6], 9_000_002);
+                const store = createStore();
+                await store.start();
+
+                const done = (): string[] | undefined =>
+                    roomIdsOf(store.getSortedRoomsInActiveSpace().sections, DEV_DONE_TAG);
+                expect(done()).toEqual([rooms[4].roomId, rooms[6].roomId, rooms[2].roomId]);
+
+                // A new message brings its session to the top
+                lastMessageAt(rooms[2], 9_000_004);
+                expect(done()).toEqual([rooms[2].roomId, rooms[4].roomId, rooms[6].roomId]);
+                expect(store.activeSortAlgorithm).toBe(SortingAlgorithm.Alphabetic);
             });
 
             it("leaves out the empty sections", async () => {

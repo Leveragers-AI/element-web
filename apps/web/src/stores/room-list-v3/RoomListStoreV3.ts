@@ -581,13 +581,17 @@ export default class RoomListStoreV3 extends AsyncStoreWithClient<EmptyObject> {
             .map((tag) => {
                 // The key of a section's filter is the section tag itself, see SectionFilter.
                 const filters = filterBoolean([tag, ...(filterKeys ?? [])]);
+                const rooms = Array.from(this.roomSkipList?.getRoomsInActiveSpace(filters) || []);
 
-                return {
-                    tag,
-                    rooms: Array.from(this.roomSkipList?.getRoomsInActiveSpace(filters) || []),
-                };
+                // Leveragers: the latest session first, whatever the sort order chosen for the other spaces
+                return { tag, rooms: inDevSpace ? this.sortByRecency(rooms) : rooms };
             })
             .filter((section) => (!filterKeys && !inDevSpace) || section.rooms.length > 0);
+    }
+
+    private sortByRecency(rooms: Room[]): Room[] {
+        const userId = this.matrixClient?.getUserId();
+        return userId ? new RecencySorter(userId).sort(rooms) : rooms;
     }
 
     /**

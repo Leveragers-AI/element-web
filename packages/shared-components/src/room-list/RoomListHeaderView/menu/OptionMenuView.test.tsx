@@ -25,6 +25,18 @@ describe("<OptionMenuView />", () => {
         expect(asFragment()).toMatchSnapshot();
     });
 
+    it("should leave out the sort options when hideSortOptions is set", async () => {
+        const user = userEvent.setup();
+        const vm = new MockedViewModel({ ...defaultSnapshot, hideSortOptions: true });
+        render(<OptionMenuView vm={vm} />);
+
+        await user.click(screen.getByRole("button", { name: "Room Options" }));
+
+        expect(screen.queryByRole("menuitemradio")).toBeNull();
+        expect(screen.queryByText("Sort")).toBeNull();
+        expect(screen.getByRole("menuitemcheckbox", { name: "Show message previews" })).toBeInTheDocument();
+    });
+
     it("should show A to Z selected if activeSortOption is alphabetical", async () => {
         const user = userEvent.setup();
 

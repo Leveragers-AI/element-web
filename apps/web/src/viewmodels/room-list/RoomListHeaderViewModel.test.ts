@@ -318,6 +318,16 @@ describe("RoomListHeaderViewModel", () => {
             expect(vm.getSnapshot().canCreateDevSession).toBe(true);
         });
 
+        it("hides the sort order in a Dev Space only, whose sessions are always sorted by activity", () => {
+            vm = createViewModel();
+            expect(vm.getSnapshot().hideSortOptions).toBe(true);
+
+            vi.spyOn(sdkContext.spaceStore, "activeSpace", "get").mockReturnValue(mockSpace.roomId);
+            vi.spyOn(sdkContext.spaceStore, "activeSpaceRoom", "get").mockReturnValue(mockSpace);
+            sdkContext.spaceStore.emit(UPDATE_SELECTED_SPACE);
+            expect(vm.getSnapshot().hideSortOptions).toBe(false);
+        });
+
         it("shows no button in a Dev Space without a launcher", () => {
             vi.mocked(matrixClient.getRooms).mockReturnValue([]);
             vm = createViewModel();

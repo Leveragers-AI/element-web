@@ -391,6 +391,8 @@ function computeHeaderSpaceState(
         areSectionsEnabled,
         // Leveragers: no "+" outside a space, nothing can be created there.
         hideComposeMenu: !activeSpace,
+        // Leveragers: the sessions of a Dev Space are always sorted by activity, see RoomListStoreV3.getSections
+        hideSortOptions: isDevSpace(activeSpace),
         canCreateDevSession,
     };
 }

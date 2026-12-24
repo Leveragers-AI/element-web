@@ -65,6 +65,10 @@ export interface RoomListHeaderViewSnapshot {
      */
     activeSortOption: SortOption;
     /**
+     * Leveragers: hide the sort options, where the sort order cannot be chosen (a Dev Space)
+     */
+    hideSortOptions?: boolean;
+    /**
      * Whether message previews are enabled in the room list.
      */
     isMessagePreviewEnabled: boolean;

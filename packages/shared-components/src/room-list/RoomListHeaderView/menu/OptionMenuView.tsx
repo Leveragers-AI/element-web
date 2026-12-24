@@ -33,7 +33,7 @@ interface OptionMenuViewProps {
 export function OptionMenuView({ vm }: OptionMenuViewProps): JSX.Element {
     const { translate: _t } = useI18n();
     const [open, setOpen] = useState(false);
-    const { activeSortOption, isMessagePreviewEnabled } = useViewModel(vm);
+    const { activeSortOption, hideSortOptions, isMessagePreviewEnabled } = useViewModel(vm);
 
     return (
         <Menu
@@ -54,22 +54,26 @@ export function OptionMenuView({ vm }: OptionMenuViewProps): JSX.Element {
                 </IconButton>
             }
         >
-            <MenuTitle title={_t("room_list|sort")} className={styles.title} />
-            <RadioMenuItem
-                label={_t("room_list|sort_type|activity")}
-                checked={activeSortOption === "recent"}
-                onSelect={() => vm.sort("recent")}
-            />
-            <RadioMenuItem
-                label={_t("room_list|sort_type|unread_first")}
-                checked={activeSortOption === "unread-first"}
-                onSelect={() => vm.sort("unread-first")}
-            />
-            <RadioMenuItem
-                label={_t("room_list|sort_type|atoz")}
-                checked={activeSortOption === "alphabetical"}
-                onSelect={() => vm.sort("alphabetical")}
-            />
+            {!hideSortOptions && (
+                <>
+                    <MenuTitle title={_t("room_list|sort")} className={styles.title} />
+                    <RadioMenuItem
+                        label={_t("room_list|sort_type|activity")}
+                        checked={activeSortOption === "recent"}
+                        onSelect={() => vm.sort("recent")}
+                    />
+                    <RadioMenuItem
+                        label={_t("room_list|sort_type|unread_first")}
+                        checked={activeSortOption === "unread-first"}
+                        onSelect={() => vm.sort("unread-first")}
+                    />
+                    <RadioMenuItem
+                        label={_t("room_list|sort_type|atoz")}
+                        checked={activeSortOption === "alphabetical"}
+                        onSelect={() => vm.sort("alphabetical")}
+                    />
+                </>
+            )}
             <MenuTitle title={_t("room_list|appearance")} />
             <CheckboxMenuItem
                 label={_t("room_list|show_message_previews")}
