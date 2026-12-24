@@ -58,7 +58,9 @@ export function CopyableInlineCode({ text, className, children }: Props): JSX.El
                 className={className ? `${className} mx_LeveragersCopyableCode` : "mx_LeveragersCopyableCode"}
                 role="button"
                 tabIndex={0}
-                aria-label={_t("leveragers_copyable_code|copy", { text })}
+                // Its name is its own text: a label repeating it would show what is hidden elsewhere.
+                // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- on every role since ARIA 1.3
+                aria-description={_t("action|copy")}
                 onClick={onClick}
                 onKeyDown={onKeyDown}
             >

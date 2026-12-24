@@ -15,6 +15,7 @@ import PlatformPeg from "../../../PlatformPeg";
 import SdkConfig from "../../../SdkConfig";
 import AccessibleButton from "./AccessibleButton";
 import { BugReportDialogButton } from "./BugReportDialogButton";
+import { reportError } from "../../../vector/leveragers/clientMonitoring";
 
 interface Props {
     children: ReactNode;
@@ -46,6 +47,7 @@ export default class ErrorBoundary extends React.PureComponent<Props, IState> {
         // in their own `console.error` invocation.
         logger.error(error);
         logger.error("The above error occurred while React was rendering the following components:", componentStack);
+        reportError(error, { componentStack }); // Leveragers
     }
 
     private onClearCacheAndReload = (): void => {
