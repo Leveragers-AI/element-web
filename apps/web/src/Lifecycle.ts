@@ -14,6 +14,7 @@ import { type MatrixClient, createClient, SSOAction, decodeBase64 } from "matrix
 import { type AESEncryptedSecretStoragePayload } from "matrix-js-sdk/src/types";
 import { logger } from "matrix-js-sdk/src/logger";
 
+import { exchangeToken, finishLogout, globalLogout, unified } from "./LeveragersSession";
 import { MatrixClientPeg, type MatrixClientPegAssignOpts } from "./MatrixClientPeg";
 import EventIndexPeg from "./indexing/EventIndexPeg";
 import { createMatrixClient, createClientWithCreds, type IMatrixClientCreds } from "./utils/createMatrixClient";
@@ -371,10 +372,14 @@ export function attemptTokenLogin(
         return Promise.resolve(false);
     }
 
-    return sendLoginRequest(homeserver, identityServer, "m.login.token", {
-        token: urlParams.loginToken,
-        initial_device_display_name: defaultDeviceDisplayName,
-    })
+    return (
+        unified()
+            ? exchangeToken(homeserver, urlParams.loginToken)
+            : sendLoginRequest(homeserver, identityServer, "m.login.token", {
+                  token: urlParams.loginToken,
+                  initial_device_display_name: defaultDeviceDisplayName,
+              })
+    )
         .then(async function (creds) {
             logger.log("Logged in with token");
             await onSuccessfulDelegatedAuthLogin(creds);
@@ -993,6 +998,8 @@ export async function logout(): Promise<void> {
     const client = MatrixClientPeg.get();
     if (!client) return;
 
+    if (!(await globalLogout())) return;
+    const pending = sessionStorage.getItem("pool_pending");
     PosthogAnalytics.instance.logout();
 
     if (client.isGuest()) {
@@ -1012,6 +1019,7 @@ export async function logout(): Promise<void> {
         logger.warn("Failed to call logout API: token will not be invalidated", err);
     }
     await onLoggedOut();
+    if (unified()) finishLogout(pending);
 }
 
 export function softLogout(): void {
@@ -1140,7 +1148,7 @@ export async function onLoggedOut(): Promise<void> {
 
     // Do this last, so we can make sure all storage has been cleared and all
     // customisations got the memo.
-    if (SdkConfig.get().logout_redirect_url) {
+    if (!unified() && SdkConfig.get().logout_redirect_url) {
         logger.log("Redirecting to external provider to finish logout");
         // XXX: Defer this so that it doesn't race with MatrixChat unmounting the world by going to /#/welcome
         window.setTimeout(() => {

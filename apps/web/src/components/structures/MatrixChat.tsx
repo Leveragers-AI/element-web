@@ -6,6 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
+import { prepareSession } from "../../LeveragersSession";
 import React, { type JSX, createRef, lazy } from "react";
 import {
     ClientEvent,
@@ -315,6 +316,15 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
             // we failed to get the lock. onSessionLockStolen should already have been called, so nothing left to do.
             return;
         }
+
+        if (
+            !(await prepareSession(
+                !!this.props.urlParams.legacy_sso?.loginToken,
+                () => Lifecycle.stopMatrixClient(),
+                Lifecycle.onLoggedOut,
+            ))
+        )
+            return;
 
         // If the user was soft-logged-out, we want to make the SoftLogout component responsible for doing any
         // token auth (rather than Lifecycle.attemptDelegatedAuthLogin), since SoftLogout knows about submitting the

@@ -18,6 +18,7 @@ import {
     useToastContext,
 } from "@element-hq/web-shared-components";
 
+import { switchAddress } from "../../../LeveragersSession";
 import { _t } from "../../../languageHandler";
 import { OwnProfileStore } from "../../../stores/OwnProfileStore";
 import AvatarSetting from "./AvatarSetting";
@@ -92,10 +93,17 @@ const SignOutButton: React.FC = () => {
     }, [client]);
 
     return (
-        <AccessibleButton onClick={onClick} kind="danger_outline">
-            <SignOutIcon className="mx_UserProfileSettings_accountmanageIcon" width="24" height="24" />
-            {_t("action|sign_out")}
-        </AccessibleButton>
+        <>
+            {switchAddress() && (
+                <AccessibleButton onClick={() => location.assign(switchAddress()!)} kind="primary">
+                    {_t("action|pool_change")}
+                </AccessibleButton>
+            )}
+            <AccessibleButton onClick={onClick} kind="danger_outline">
+                <SignOutIcon className="mx_UserProfileSettings_accountmanageIcon" width="24" height="24" />
+                {switchAddress() ? _t("action|pool_logout") : _t("action|sign_out")}
+            </AccessibleButton>
+        </>
     );
 };
 
