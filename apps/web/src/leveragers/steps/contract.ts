@@ -37,7 +37,10 @@ export type StepLineContent = {
     data: string;
 };
 export type StepLineUpdate = {
-    /** Grows for this room while the server lives: a sentence said again keeps its own, a new step has another. */
+    /**
+     * Only ever grows for this room, in steps of any size and even when the server restarts: a sentence said again keeps
+     * its own, a new step has another.
+     */
     n: number;
     /** Absent: the agent is done, or has nothing to show yet. */
     text?: string;

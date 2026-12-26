@@ -31,9 +31,6 @@ import {
     type StepWatchContent,
 } from "./contract";
 
-/** A smaller `n` this long after the last one is not a late message: the server restarted and counts from zero. */
-const RESTARTED_AFTER_MS = 10_000;
-
 /**
  * What the agent of one room is doing, as our server says it to the devices that look at that room. All in memory: the
  * key lives as long as the page, the sentence as long as the agent works.
@@ -46,9 +43,8 @@ export class StepLines {
     /** The agent we told that this device looks; none when it does not. */
     private agent?: string;
     private text?: string;
-    /** The last `n` received, and when. */
+    /** The last `n` received. */
     private n = -1;
-    private heardAt = 0;
     /** The last `n` the agent's own message has replaced: only a later step comes back below it. */
     private answered = -1;
 
@@ -86,7 +82,7 @@ export class StepLines {
         this.renewTimer = window.setInterval(this.renew, STEP_LINE_TIMING.renewMs);
         this.follow();
         // The agent may be among the members the first sync left out.
-        this.room.loadMembersIfNeeded().then(this.follow, () => {});
+        if (switchedOnBy(this.client, "steps")) this.room.loadMembersIfNeeded().then(this.follow, () => {});
     }
 
     private stop(): void {
@@ -185,13 +181,8 @@ export class StepLines {
         const { n, text }: StepLineUpdate = JSON.parse(new TextDecoder().decode(clear));
         // This device may have stopped looking in the meantime.
         if (!this.agent || !Number.isInteger(n) || (text !== undefined && typeof text !== "string")) return;
-
-        if (n < this.n) {
-            if (Date.now() - this.heardAt < RESTARTED_AFTER_MS) return;
-            this.answered = -1;
-        }
+        if (n < this.n) return;
         this.n = n;
-        this.heardAt = Date.now();
         this.show(n > this.answered ? text : undefined);
     }
 
