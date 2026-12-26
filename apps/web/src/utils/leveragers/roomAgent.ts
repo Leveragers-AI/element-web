@@ -36,7 +36,7 @@ export interface SpaceAgent {
 }
 
 export interface AgentOffer {
-    /** The main agent first, then the others in the order of the server. Never empty. */
+    /** The main agent first, then the others in alphabetical order. Never empty. */
     agents: SpaceAgent[];
     main: SpaceAgent;
     /** Whether a room can be opened to create a new agent. */
@@ -75,7 +75,10 @@ export function readAgentOffer(space: Room | undefined): AgentOffer | undefined 
     }
     const main = agents.find((agent) => agent.main);
     if (!main) return undefined;
-    return { agents: [main, ...agents.filter((agent) => agent !== main)], main, canCreate: content.create === true };
+    const others = agents
+        .filter((agent) => agent !== main)
+        .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+    return { agents: [main, ...others], main, canCreate: content.create === true };
 }
 
 /**

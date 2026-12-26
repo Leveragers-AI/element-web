@@ -278,6 +278,8 @@ version ou sans la personne dans `users`, elle est ignorée.
 ```
 
 - l'agent principal est celui dont le compte a écrit la liste ; il doit y figurer ;
+- l'ordre de `agents` ne compte pas : l'app montre l'agent principal en premier, puis les autres par ordre
+  alphabétique de `label` ;
 - `description` est facultative. La photo d'un agent est celle de son compte, lue dans les membres de l'espace ;
 - `create` : le salon « nouvel agent » est proposé. Absent ou faux, il ne l'est pas.
 

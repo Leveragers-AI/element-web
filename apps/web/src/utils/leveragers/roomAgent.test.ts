@@ -93,6 +93,21 @@ describe("readAgentOffer", () => {
         expect(offer.agents.map((agent) => agent.label)).toEqual(["Nagomi", "Hibiki"]);
         expect(offer.main.name).toBe("main");
         expect(offer.agents[1].description).toBe("Site web");
+    });
+
+    it("sorts the other agents by the name shown, whatever the order of the server", () => {
+        const labels = ["Veille", "écriture", "Agent 10", "Finance", "Agent 2", "Dev"];
+        const others = labels.map((label, i) => ({ name: `a${i}`, label, mxid: `@camille.a${i}:chat.example` }));
+        const offer = readAgentOffer(setup({ list: { ...LIST, agents: [...others, LIST.agents[1]] } }).space)!;
+        expect(offer.agents.map((agent) => agent.label)).toEqual([
+            "Nagomi",
+            "Agent 2",
+            "Agent 10",
+            "Dev",
+            "écriture",
+            "Finance",
+            "Veille",
+        ]);
         expect(offer.canCreate).toBe(true);
     });
 
