@@ -67,8 +67,13 @@ Please see LICENSE files in the repository root for full details.
         overflow-y: auto;
 
         /* Five fit whole. */
-        &:not(:has(> :nth-child(6))) {
+        &:not(:has(> :nth-child(6)), .mx_LeveragersAgentChoice_list_searching) {
             max-height: clamp(94px, 100vh - 400px, 304px);
+        }
+
+        /* The window keeps its size while the results come and go. */
+        &.mx_LeveragersAgentChoice_list_searching {
+            height: clamp(94px, 100vh - 450px, 270px);
         }
     }
 
@@ -92,6 +97,7 @@ Please see LICENSE files in the repository root for full details.
     cursor: pointer;
 
     & + &,
+    .mx_LeveragersAgentChoice_none + &,
     .mx_LeveragersAgentChoice_list + & {
         border-block-start: 1px solid var(--cpd-color-separator-primary);
     }

@@ -129,7 +129,12 @@ describe("<CreateRoomDialog /> with the agents of the space", () => {
         const onFinished = await open(["main", "hibiki", "kaname", "Comptabilité", "juridique", "veille", "support"]);
         const search = screen.getByRole("searchbox");
         fireEvent.change(search, { target: { value: "comptabilite" } });
-        expect(screen.getAllByRole("radio")).toHaveLength(3);
+        // The result, the chosen agent, a new agent.
+        expect(screen.getAllByRole("radio").map((radio) => radio.closest("label")?.textContent)).toEqual([
+            expect.stringContaining("Comptabilité"),
+            expect.stringContaining("Main agent"),
+            expect.stringContaining("Create a new agent"),
+        ]);
         fireEvent.keyDown(search, { key: "Enter" });
         await flushPromises();
         expect(onFinished).not.toHaveBeenCalled();
@@ -137,5 +142,20 @@ describe("<CreateRoomDialog /> with the agents of the space", () => {
         fireEvent.change(search, { target: { value: "zzz" } });
         expect(screen.getByText("No agent with that name.")).toBeInTheDocument();
         expect(screen.getByRole("radio", { name: "Comptabilité" })).toBeInTheDocument();
+    });
+
+    it("shows the chosen agent again once the search is cleared", async () => {
+        await open(["main", "hibiki", "kaname", "juridique", "veille", "support", "Comptabilité"]);
+        const list = document.querySelector<HTMLElement>(".mx_LeveragersAgentChoice_list")!;
+        const box = (top: number, height: number): DOMRect => ({ top, height, bottom: top + height }) as DOMRect;
+        list.getBoundingClientRect = () => box(100, 270);
+        Object.defineProperty(list, "clientHeight", { value: 270 });
+        const search = screen.getByRole("searchbox");
+        fireEvent.change(search, { target: { value: "compta" } });
+        const radio = screen.getByRole("radio", { name: "Comptabilité" });
+        fireEvent.click(radio);
+        radio.closest("label")!.getBoundingClientRect = () => box(460, 60);
+        fireEvent.change(search, { target: { value: "" } });
+        expect(list.scrollTop).toBe(255);
     });
 });

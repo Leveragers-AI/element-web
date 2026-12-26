@@ -5,7 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type JSX, type KeyboardEvent, useEffect, useId, useState } from "react";
+import React, { type JSX, type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import classNames from "classnames";
 import CheckIcon from "@vector-im/compound-design-tokens/assets/web/icons/check";
 import PlusIcon from "@vector-im/compound-design-tokens/assets/web/icons/plus";
 import SearchIcon from "@vector-im/compound-design-tokens/assets/web/icons/search";
@@ -42,6 +43,17 @@ interface Props {
 export function AgentChoiceField({ offer, space, value, onChange, onCreateAgent }: Props): JSX.Element | null {
     const id = useId();
     const [query, setQuery] = useState("");
+    const list = useRef<HTMLDivElement>(null);
+    // Back to the whole list after a search: the agent picked in the results may be far down.
+    useLayoutEffect(() => {
+        if (query) return;
+        const chosen = list.current?.querySelector<HTMLElement>("label:has(input:checked)");
+        if (!list.current || !chosen) return;
+        const { top, bottom } = list.current.getBoundingClientRect();
+        const row = chosen.getBoundingClientRect();
+        if (row.top < top || row.bottom > bottom)
+            list.current.scrollTop += row.top - top - (list.current.clientHeight - row.height) / 2;
+    }, [query]);
     // The pictures come with the members of the Space, which are only loaded when needed.
     const [, setMembersLoaded] = useState(false);
     useEffect(() => {
@@ -69,9 +81,9 @@ export function AgentChoiceField({ offer, space, value, onChange, onCreateAgent 
 
     const isChecked = (agent: SpaceAgent): boolean => !isNewAgent(value) && value.name === agent.name;
     const wanted = fold(query.trim());
-    // The chosen agent stays in sight whatever is searched: the room is created with it.
+    // The chosen agent stays in sight whatever is searched, after the results: the room is created with it.
     const matches = agents.filter((agent) => fold(`${agent.label} ${agent.description ?? ""}`).includes(wanted));
-    const shown = agents.filter((agent) => isChecked(agent) || matches.includes(agent));
+    const shown = [...matches, ...agents.filter((agent) => isChecked(agent) && !matches.includes(agent))];
 
     const option = (
         key: string,
@@ -126,7 +138,17 @@ export function AgentChoiceField({ offer, space, value, onChange, onCreateAgent 
                     </div>
                 )}
                 <div className="mx_LeveragersAgentChoice_box">
-                    <div className="mx_LeveragersAgentChoice_list">
+                    <div
+                        ref={list}
+                        className={classNames("mx_LeveragersAgentChoice_list", {
+                            mx_LeveragersAgentChoice_list_searching: wanted,
+                        })}
+                    >
+                        {matches.length === 0 && (
+                            <p className="mx_LeveragersAgentChoice_none" role="status">
+                                {_t("leveragers_room_agent|no_match")}
+                            </p>
+                        )}
                         {shown.map((agent) =>
                             option(
                                 `agent:${agent.name}`,
@@ -135,11 +157,6 @@ export function AgentChoiceField({ offer, space, value, onChange, onCreateAgent 
                                 agent.label,
                                 agent.description ?? (agent.main ? _t("leveragers_room_agent|main_agent") : undefined),
                             ),
-                        )}
-                        {matches.length === 0 && (
-                            <p className="mx_LeveragersAgentChoice_none" role="status">
-                                {_t("leveragers_room_agent|no_match")}
-                            </p>
                         )}
                     </div>
                     {canCreate &&
