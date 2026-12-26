@@ -98,6 +98,8 @@ export interface IOpts {
     parentSpace?: Room;
     // contextually only makes sense if parentSpace is specified, if true then will be added to parentSpace as suggested
     suggested?: boolean;
+    /** Leveragers: added to the content of the event that puts the room in `parentSpace`, see utils/leveragers/roomAgent. */
+    spaceChildContent?: Record<string, unknown>;
     joinRule?: JoinRule;
 }
 
@@ -400,6 +402,7 @@ export default async function createRoom(client: MatrixClient, opts: IOpts): Pro
                     roomId,
                     [client.getDomain()!],
                     opts.suggested,
+                    opts.spaceChildContent,
                 );
             }
         })

@@ -108,7 +108,7 @@ export function reportError(error: unknown, extra?: Record<string, unknown>): vo
  * Whether `sender` is the main agent of `me`, `@<person>.main` on her server; the oldest bear the first part of her name
  * only. Its account writes what our server says: anyone else may write in a Space she joined.
  */
-function isMainAgentOf(me: string, sender: string | undefined): boolean {
+export function isMainAgentOf(me: string, sender: string | undefined): boolean {
     const [, person, server] = /^(@[^:]+)\.main(:.+)$/.exec(sender ?? "") ?? [];
     return !!person && (me === person + server || (me.startsWith(`${person}.`) && me.endsWith(server)));
 }

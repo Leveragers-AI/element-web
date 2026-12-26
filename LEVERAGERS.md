@@ -63,6 +63,7 @@ chaque fusion (skill `element-fork-sync` de Leveragers).
 | `feat/client-monitoring` | Erreurs, replays et mesures de l'app envoyés à Sentry, sans rien qui ouvre un compte. Éteint sans l'objet `leveragers` dans `sentry` de config.json (Element se comporte comme l'original) ; avec lui, allumé seulement pour les personnes dont l'espace le dit : pour les autres la bibliothèque n'est même pas chargée. Détail plus bas | `src/sentry.ts` (un import, une garde dans `initSentry`, `setSentryUser` et `sendSentryReport`, + test), `src/IConfigOptions.ts` (le type de `sentry`), `src/components/views/elements/ErrorBoundary.tsx` et `src/components/views/rooms/EventTile.tsx` (un import, un appel `reportError`), `src/components/views/leveragers/CopyableInlineCode.tsx` (fichier Leveragers : le bouton ne répète plus son texte, + clé i18n retirée) ; le reste est neuf : `src/vector/leveragers/{clientMonitoring,clientMonitoringSentry,secretScrub,secretScreens}.ts` (+ tests), `scripts/leveragers-sourcemaps.sh`, `cloudflare-pages/` | aucune |
 | `fix/sans-bandeau-chiffrement` | Plus de bandeau « Chiffrement activé » au début d'un salon (demande d'Arnaud du 26/12) : tous nos salons sont chiffrés dès leur création, il n'apprenait rien, et sa barre « ... » débordait du bandeau et ouvrait un menu vide. Les avertissements restent : chiffrement modifié, tentative de le couper, chiffrement non pris en charge | `src/shouldHideEvent.ts` (une fonction, une ligne), `src/components/structures/RoomView.tsx` (une condition), test `MessagePanel.test.tsx` | aucune |
 | `fix/html-telecharger-direct` | Plus de panneau ouvert pour ne rien montrer. Un fichier trop lourd pour son lecteur se télécharge d'un clic sur sa carte, icône de téléchargement visible (taille annoncée par l'expéditeur, connue avant le clic : 25 Mo pour un HTML au lieu de 5, car ses images sont écrites dedans, 5 Mo pour les autres textes, 2 Mo pour un Markdown). Un HTML est lu au clic : sans code il s'ouvre (le fichier lu est passé au lecteur, pas téléchargé deux fois), avec du code il se télécharge et la carte dit « Téléchargé, à ouvrir dans votre navigateur ». Au-delà de 0,3 s, la carte dit « Ouverture… » ou « Téléchargement… » à la place de la taille ; second clic ignoré ; un autre document cliqué entre-temps garde sa place. Une page de plus de 5 Mo sans compter ses images se télécharge aussi (420 000 paragraphes, soit 20 Mo de texte, faisaient tomber un navigateur limité à 2 Go de mémoire ; 24 Mo d'images y passent). Au-delà de 5 Mo, un HTML n'a que l'aperçu : la vue « Code » de 24 Mo y faisait tomber l'onglet. Les scripts ne tournent toujours pas. Demande d'Arnaud du 26/12/2026 | `src/viewmodels/message-body/MBodyTileViewModel.tsx` (réécrit autour des mêmes données, + test neuf), `src/utils/documentViewer.ts` (`maxBytes` sur deux lecteurs, contrôle de la taille annoncée, fichier déjà lu), `src/utils/markdownViewer.ts` et `src/components/views/right_panel/MarkdownViewer.tsx` (la limite passe de l'un à l'autre), `src/i18n/strings/{en_EN,fr}.json` (`opening`, `downloading`, `downloaded_for_browser`, `too_large` avec la limite) ; `TextDocumentViewer.tsx` et `textDocuments.ts` (fichiers Leveragers : `maxTextBytes`) ; neuf : `src/utils/leveragers/openDocument.ts` | aucune |
+| `feat/choisir-agent-salon` | « Créer un salon » demande avec quel agent (demande d'Arnaud du 26/12, à la place de « bind » en cours de route) : l'agent principal est coché d'avance, recherche à partir de 7 agents, « Créer un nouvel agent » en fin de liste (salon où l'agent principal pose ses questions, nom facultatif), champ « Sujet » retiré ; un seul agent : pas de question, seulement un lien pour en créer un autre. Le début du salon dit qui répond ; la barre de saisie reste fermée jusqu'à l'arrivée de l'agent (un message écrit avant ne lui parviendrait pas), et au bout de 30 s sans lui on propose « Réessayer » ou « Continuer avec » l'agent principal. Sans la liste publiée par notre serveur, la fenêtre d'Element telle quelle ; format plus bas | `src/components/views/dialogs/CreateRoomDialog.tsx` (état `agent`, choix à la place du sujet, libellés, nom facultatif), `src/createRoom.ts` (champ `spaceChildContent`), `src/stores/spaces/SpaceStore.ts` (`addRoomToSpace` : contenu en plus), `src/components/views/rooms/NewRoomIntro.tsx` et `src/components/structures/RoomView.tsx` (un import + un appel chacun), `src/i18n/strings/{en_EN,fr}.json` (section `leveragers_room_agent`) ; le reste est neuf : `src/utils/leveragers/roomAgent.ts`, `src/components/views/leveragers/{AgentChoiceField,RoomAgentArrival}.tsx`, `_LeveragersRoomAgent.pcss` (+ tests) | aucune |
 
 Chemins relatifs à `apps/web/` sauf `modules/`.
 
@@ -257,6 +258,44 @@ obligatoire là où le tableau le dit, même avec `for`.
 montrer aux autres ne doit pas partir dans un salon d'équipe.
 
 Le nom de l'agent est celui de l'expéditeur du message, ou « Ton agent » s'il n'en a pas.
+
+## Formats de `com.leveragers.agents` et `com.leveragers.agent` (choix de l'agent d'un salon)
+
+Lus et écrits par `src/utils/leveragers/roomAgent.ts`, à garder identiques dans les apps iPhone et Android.
+
+La liste : événement d'état `com.leveragers.agents` (clé d'état vide) dans l'espace de la personne, écrit par notre
+serveur sous le compte de son agent principal (`@personne.main:serveur`). Écrite par un autre compte, d'une autre
+version ou sans la personne dans `users`, elle est ignorée.
+
+```json
+{
+    "v": 1,
+    "users": ["@personne:serveur"],
+    "create": true,
+    "agents": [
+        { "name": "main", "label": "Nagomi", "mxid": "@personne.main:serveur" },
+        { "name": "hibiki", "label": "Hibiki", "mxid": "@personne.hibiki:serveur", "description": "Site web" }
+    ]
+}
+```
+
+- l'agent principal est celui dont le compte a écrit la liste ; il doit y figurer ;
+- l'ordre de `agents` ne compte pas : l'app montre l'agent principal en premier, puis les autres par ordre
+  alphabétique de `label` ;
+- `description` est facultative. La photo d'un agent est celle de son compte, lue dans les membres de l'espace ;
+- `create` : le salon « nouvel agent » est proposé. Absent ou faux, il ne l'est pas.
+
+Le choix : clé `com.leveragers.agent` dans le contenu du `m.space.child` qui range le salon dans l'espace, l'événement
+que notre serveur attend déjà pour faire entrer un agent.
+
+| Contenu | Sens |
+| --- | --- |
+| `{ "v": 1, "name": "hibiki" }` | cet agent entre directement, sans passer par l'agent principal |
+| `{ "v": 1, "new": true }` | l'agent principal entre et crée un nouvel agent avec la personne, puis lui laisse le salon |
+| avec `"unnamed": true` | la personne n'a pas donné de nom : le salon prend celui du nouvel agent |
+| avec `"at": <millisecondes>` | demande refaite (« Réessayer », « Continuer avec… ») : la date rend l'événement nouveau |
+
+L'arrivée se lit dans les membres du salon : rien d'autre n'est à écrire par le serveur.
 
 ## `feat/client-monitoring` : erreurs, replays et mesures dans Sentry
 

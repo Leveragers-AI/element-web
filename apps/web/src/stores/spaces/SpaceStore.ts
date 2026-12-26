@@ -338,13 +338,20 @@ export default class SpaceStore extends AsyncStoreWithClient<EmptyObject> {
         return [];
     };
 
-    public addRoomToSpace(space: Room, roomId: string, via: string[], suggested = false): Promise<ISendEventResponse> {
+    public addRoomToSpace(
+        space: Room,
+        roomId: string,
+        via: string[],
+        suggested = false,
+        extraContent?: Record<string, unknown>,
+    ): Promise<ISendEventResponse> {
         return this.matrixClient!.sendStateEvent(
             space.roomId,
             EventType.SpaceChild,
             {
                 via,
                 suggested,
+                ...extraContent,
             },
             roomId,
         );
