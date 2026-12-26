@@ -61,6 +61,7 @@ chaque fusion (skill `element-fork-sync` de Leveragers).
 | `fix/defilement-saut-retour` | Le fil ne saute plus en défilant. (1) En remontant, Element remettait le focus sur un bouton de la barre d'actions d'un autre message dès que rien n'avait le focus (après un clic sur « Copier le texte », « Premier non lu »…), sans `preventScroll` : le navigateur sautait de 400 à 800 px vers le haut du long message survolé. (2) En redescendant d'un fil chargé autour d'un message (premier non lu, reprise de lecture), le retrait des vieux messages réduisait la liste avant de recaler la position : le navigateur bornait la position et on repartait une vingtaine de messages plus haut, parfois en boucle | `src/components/structures/ScrollPanel.tsx` (`updateHeight`), `packages/shared-components/src/core/roving/RovingTabIndex.tsx` (`handleRemovedActiveNode`, une ligne) (+ test `RovingTabIndex.test.tsx`) | element-hq/element-web#8565, #26076 |
 | `feat/cartes-avis` | Les messages que la plateforme poste dans une conversation (application ou skill partagé, clé à ajouter, compte à connecter, à reconnecter ou reconnecté, limite d'utilisation atteinte ou réinitialisée, message en attente, non lu ou non traité) deviennent des cartes qui disent d'où ils viennent (choix d'Arnaud du 23/12 : carte, icône douce à la couleur de l'app, la même que dans Mission Control), au lieu d'un texte gris. Le serveur joint les faits au message (`com.leveragers.notice`, format plus bas) ; les phrases sont dans l'app, en français et en anglais. Sans ces faits, ou s'il en manque un, le texte du message s'affiche dans le même cadre blanc, mise en forme gardée (auto-amélioration, récap d'appel, anciens messages). Le bouton d'une carte ne mène qu'à `https://` sur `leveragers.com` ou `leveragers.app` : ailleurs, pas de carte, le texte et son adresse restent visibles. Dans un salon d'équipe, le champ `for` dit de qui parle le message : cette personne lit la carte à la deuxième personne, avec le bouton ; les autres lisent son nom, sans bouton ni consigne. Une citation et un export montrent le texte | `src/components/views/messages/MessageEvent.tsx` (`m.text` et `m.notice` passent par `PlatformNoticeBody`, qui rend `TextualBodyFactory` pour tout autre message), `src/viewmodels/room/timeline/event-tile/ReplyTileViewModel.ts` (citation) ; à nous : `src/components/views/leveragers/{PlatformNoticeBody,PlatformNoticeIcons}.tsx`, `src/utils/leveragers/platformNotice.ts`, `res/css/views/leveragers/_LeveragersNotice.pcss`, clés `leveragers_notice` | aucune ; la feuille de style vise `_slotBody_`, `_line_` et `_layoutBubble_` de shared-components : à revérifier à chaque nouveau tag |
 | `feat/client-monitoring` | Erreurs, replays et mesures de l'app envoyés à Sentry, sans rien qui ouvre un compte. Éteint sans l'objet `leveragers` dans `sentry` de config.json (Element se comporte comme l'original) ; avec lui, allumé seulement pour les personnes dont l'espace le dit : pour les autres la bibliothèque n'est même pas chargée. Détail plus bas | `src/sentry.ts` (un import, une garde dans `initSentry`, `setSentryUser` et `sendSentryReport`, + test), `src/IConfigOptions.ts` (le type de `sentry`), `src/components/views/elements/ErrorBoundary.tsx` et `src/components/views/rooms/EventTile.tsx` (un import, un appel `reportError`), `src/components/views/leveragers/CopyableInlineCode.tsx` (fichier Leveragers : le bouton ne répète plus son texte, + clé i18n retirée) ; le reste est neuf : `src/vector/leveragers/{clientMonitoring,clientMonitoringSentry,secretScrub,secretScreens}.ts` (+ tests), `scripts/leveragers-sourcemaps.sh`, `cloudflare-pages/` | aucune |
+| `feat/choisir-agent-salon` | « Créer un salon » demande avec quel agent (demande d'Arnaud du 26/12, à la place de « bind » en cours de route) : l'agent principal est coché d'avance, recherche à partir de 7 agents, « Créer un nouvel agent » en fin de liste (salon où l'agent principal pose ses questions, nom facultatif), champ « Sujet » retiré ; un seul agent : pas de question, seulement un lien pour en créer un autre. Le début du salon dit qui répond ; la barre de saisie reste fermée jusqu'à l'arrivée de l'agent (un message écrit avant ne lui parviendrait pas), et au bout de 30 s sans lui on propose « Réessayer » ou « Continuer avec » l'agent principal. Sans la liste publiée par notre serveur, la fenêtre d'Element telle quelle ; format plus bas | `src/components/views/dialogs/CreateRoomDialog.tsx` (état `agent`, choix à la place du sujet, libellés, nom facultatif), `src/createRoom.ts` (champ `spaceChildContent`), `src/stores/spaces/SpaceStore.ts` (`addRoomToSpace` : contenu en plus), `src/components/views/rooms/NewRoomIntro.tsx` et `src/components/structures/RoomView.tsx` (un import + un appel chacun), `src/i18n/strings/{en_EN,fr}.json` (section `leveragers_room_agent`) ; le reste est neuf : `src/utils/leveragers/roomAgent.ts`, `src/components/views/leveragers/{AgentChoiceField,RoomAgentArrival}.tsx`, `_LeveragersRoomAgent.pcss` (+ tests) | aucune |
 
 Chemins relatifs à `apps/web/` sauf `modules/`.
 
@@ -255,6 +256,42 @@ obligatoire là où le tableau le dit, même avec `for`.
 montrer aux autres ne doit pas partir dans un salon d'équipe.
 
 Le nom de l'agent est celui de l'expéditeur du message, ou « Ton agent » s'il n'en a pas.
+
+## Formats de `com.leveragers.agents` et `com.leveragers.agent` (choix de l'agent d'un salon)
+
+Lus et écrits par `src/utils/leveragers/roomAgent.ts`, à garder identiques dans les apps iPhone et Android.
+
+La liste : événement d'état `com.leveragers.agents` (clé d'état vide) dans l'espace de la personne, écrit par notre
+serveur sous le compte de son agent principal (`@personne.main:serveur`). Écrite par un autre compte, d'une autre
+version ou sans la personne dans `users`, elle est ignorée.
+
+```json
+{
+    "v": 1,
+    "users": ["@personne:serveur"],
+    "create": true,
+    "agents": [
+        { "name": "main", "label": "Nagomi", "mxid": "@personne.main:serveur" },
+        { "name": "hibiki", "label": "Hibiki", "mxid": "@personne.hibiki:serveur", "description": "Site web" }
+    ]
+}
+```
+
+- l'agent principal est celui dont le compte a écrit la liste ; il doit y figurer ;
+- `description` est facultative. La photo d'un agent est celle de son compte, lue dans les membres de l'espace ;
+- `create` : le salon « nouvel agent » est proposé. Absent ou faux, il ne l'est pas.
+
+Le choix : clé `com.leveragers.agent` dans le contenu du `m.space.child` qui range le salon dans l'espace, l'événement
+que notre serveur attend déjà pour faire entrer un agent.
+
+| Contenu | Sens |
+| --- | --- |
+| `{ "v": 1, "name": "hibiki" }` | cet agent entre directement, sans passer par l'agent principal |
+| `{ "v": 1, "new": true }` | l'agent principal entre et crée un nouvel agent avec la personne, puis lui laisse le salon |
+| avec `"unnamed": true` | la personne n'a pas donné de nom : le salon prend celui du nouvel agent |
+| avec `"at": <millisecondes>` | demande refaite (« Réessayer », « Continuer avec… ») : la date rend l'événement nouveau |
+
+L'arrivée se lit dans les membres du salon : rien d'autre n'est à écrire par le serveur.
 
 ## `feat/client-monitoring` : erreurs, replays et mesures dans Sentry
 

@@ -1,0 +1,256 @@
+/*
+Copyright 2026 Leveragers.
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/* Leveragers: choosing the agent of a new room (AgentChoiceField.tsx, in Element's CreateRoomDialog). */
+.mx_LeveragersAgentChoice {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+
+    legend {
+        margin-bottom: var(--cpd-space-2x);
+        padding: 0;
+        font: var(--cpd-font-body-md-medium);
+        color: var(--cpd-color-text-primary);
+    }
+
+    .mx_LeveragersAgentChoice_search {
+        position: relative;
+        margin-bottom: var(--cpd-space-2x);
+
+        svg {
+            position: absolute;
+            inset-block-start: 12px;
+            inset-inline-start: 12px;
+            color: var(--cpd-color-icon-secondary);
+            pointer-events: none;
+        }
+
+        input {
+            box-sizing: border-box;
+            width: 100%;
+            height: 44px;
+            padding: 0 12px 0 40px;
+            border: 1px solid var(--cpd-color-border-interactive-secondary);
+            border-radius: 8px;
+            background: transparent;
+            font: var(--cpd-font-body-md-regular);
+            color: var(--cpd-color-text-primary);
+
+            &::placeholder {
+                color: var(--cpd-color-text-secondary);
+                opacity: 1;
+            }
+
+            &:focus-visible {
+                outline: 2px solid var(--cpd-color-border-focused);
+                outline-offset: -1px;
+            }
+        }
+    }
+
+    .mx_LeveragersAgentChoice_box {
+        overflow: hidden;
+        border: 1px solid var(--cpd-color-border-interactive-secondary);
+        border-radius: 14px;
+    }
+
+    .mx_LeveragersAgentChoice_list {
+        /* Four agents and a half: the cut one says there are more. Fewer in a low window, so that the buttons of the
+           dialog stay on screen. */
+        max-height: clamp(94px, 100vh - 450px, 270px);
+        overflow-y: auto;
+
+        /* Five fit whole. */
+        &:not(:has(> :nth-child(6))) {
+            max-height: clamp(94px, 100vh - 400px, 304px);
+        }
+    }
+
+    .mx_LeveragersAgentChoice_none {
+        margin: 0;
+        padding: var(--cpd-space-4x);
+        text-align: center;
+        font: var(--cpd-font-body-md-regular);
+        color: var(--cpd-color-text-secondary);
+    }
+}
+
+.mx_LeveragersAgentChoice_option {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-3x);
+    min-height: 60px;
+    padding: var(--cpd-space-2x) var(--cpd-space-4x) var(--cpd-space-2x) var(--cpd-space-3x);
+    box-sizing: border-box;
+    cursor: pointer;
+
+    & + &,
+    .mx_LeveragersAgentChoice_list + & {
+        border-block-start: 1px solid var(--cpd-color-separator-primary);
+    }
+
+    &:hover,
+    &:has(input:checked) {
+        background: var(--cpd-color-bg-action-secondary-hovered);
+    }
+
+    &:has(input:focus-visible) {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: -2px;
+        border-radius: 13px;
+    }
+
+    input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        opacity: 0;
+        cursor: pointer;
+    }
+
+    .mx_BaseAvatar,
+    .mx_LeveragersAgentChoice_plus {
+        flex: none;
+    }
+}
+
+.mx_LeveragersAgentChoice_plus {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 40px;
+    height: 40px;
+    border: 1.5px dashed var(--cpd-color-border-interactive-primary);
+    border-radius: 50%;
+    color: var(--cpd-color-icon-primary);
+}
+
+.mx_LeveragersAgentChoice_text {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    text-align: start;
+}
+
+.mx_LeveragersAgentChoice_label {
+    display: block;
+    font: var(--cpd-font-body-md-medium);
+    color: var(--cpd-color-text-primary);
+}
+
+.mx_LeveragersAgentChoice_detail {
+    display: block;
+    font: var(--cpd-font-body-sm-regular);
+    color: var(--cpd-color-text-secondary);
+}
+
+.mx_LeveragersAgentChoice_check {
+    flex: none;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 22px;
+    height: 22px;
+    border: 1.5px solid var(--cpd-color-border-interactive-primary);
+    border-radius: 50%;
+    color: transparent;
+
+    input:checked ~ & {
+        border-color: var(--cpd-color-bg-action-primary-rest);
+        background: var(--cpd-color-bg-action-primary-rest);
+        color: var(--cpd-color-icon-on-solid-primary);
+    }
+}
+
+.mx_CreateRoomDialog .mx_LeveragersAgentChoice_hint {
+    margin: 0 0 0 var(--cpd-space-1x);
+    font: var(--cpd-font-body-sm-regular);
+    color: var(--cpd-color-text-secondary);
+}
+
+/* Element's opaque input hides the bottom border of the field when the dialog falls on half a pixel. */
+.mx_CreateRoomDialog .mx_CreateRoomDialog_name input {
+    background-color: transparent;
+}
+
+/* Leveragers: the start of a room whose agent was chosen, and its message bar until the agent is there
+   (RoomAgentArrival.tsx). */
+.mx_LeveragersRoomAgent {
+    max-width: 440px;
+    margin-inline: auto;
+    text-align: center;
+
+    h2 {
+        margin: var(--cpd-space-4x) 0 var(--cpd-space-1x);
+        font: var(--cpd-font-heading-md-semibold);
+        overflow-wrap: anywhere;
+        text-wrap: balance;
+    }
+
+    p {
+        margin: 0;
+        font: var(--cpd-font-body-md-regular);
+        color: var(--cpd-color-text-secondary);
+        text-wrap: pretty;
+    }
+}
+
+.mx_LeveragersRoomAgent_actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--cpd-space-2x);
+    margin-block-start: var(--cpd-space-5x);
+}
+
+.mx_LeveragersRoomAgent_dots {
+    display: inline-flex;
+    gap: 4px;
+    margin-inline-start: 7px;
+    vertical-align: middle;
+
+    i {
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: currentcolor;
+        opacity: 0.3;
+        animation: mx_LeveragersRoomAgent_dot 1.2s infinite;
+
+        &:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        &:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        i {
+            animation-duration: 3s;
+        }
+    }
+}
+
+@keyframes mx_LeveragersRoomAgent_dot {
+    40% {
+        opacity: 1;
+    }
+}
+
+.mx_LeveragersRoomAgent_bar .mx_MessageComposer_row {
+    align-items: center;
+    min-height: 44px;
+    font: var(--cpd-font-body-md-regular);
+    color: var(--cpd-color-text-secondary);
+}

@@ -100,6 +100,7 @@ import EditorStateTransfer from "../../utils/EditorStateTransfer";
 import ErrorDialog from "../views/dialogs/ErrorDialog";
 import UploadBar from "./UploadBar";
 import MessageComposer from "../views/rooms/MessageComposer";
+import { RoomAgentGate } from "../views/leveragers/RoomAgentArrival";
 import JumpToBottomButton from "../views/rooms/JumpToBottomButton";
 import TopUnreadMessagesBar from "../views/rooms/TopUnreadMessagesBar";
 import { fetchInitialEvent } from "../../utils/EventUtils";
@@ -2563,6 +2564,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
                     permalinkCreator={this.permalinkCreator}
                 />
             );
+            messageComposer = <RoomAgentGate room={this.state.room}>{messageComposer}</RoomAgentGate>;
         }
 
         // if we have search results, we keep the messagepanel (so that it preserves its

@@ -34,6 +34,8 @@ import { KeyBindingAction } from "../../../accessibility/KeyboardShortcuts";
 import { privateShouldBeEncrypted } from "../../../utils/rooms";
 import SettingsStore from "../../../settings/SettingsStore";
 import { UIFeature } from "../../../settings/UIFeature";
+import { AgentChoiceField } from "../leveragers/AgentChoiceField";
+import { type AgentChoice, isNewAgent, readAgentOffer, roomAgentContent } from "../../../utils/leveragers/roomAgent";
 
 interface IProps {
     type?: RoomType;
@@ -92,6 +94,10 @@ interface IState {
      * Indicates whether the user can change encryption settings for the room.
      */
     canChangeEncryption: boolean;
+    /**
+     * Leveragers: who answers in the room, when our server lists the agents of the space.
+     */
+    agent?: AgentChoice;
 }
 
 export default class CreateRoomDialog extends React.Component<IProps, IState> {
@@ -99,6 +105,7 @@ export default class CreateRoomDialog extends React.Component<IProps, IState> {
     private readonly advancedSettingsEnabled: boolean;
     private readonly allowCreatingPublicRooms: boolean;
     private readonly supportsRestricted: boolean;
+    private readonly agentOffer = this.props.type ? undefined : readAgentOffer(this.props.parentSpace);
     private nameField = createRef<Field>();
     private aliasField = createRef<RoomAliasField>();
 
@@ -132,6 +139,7 @@ export default class CreateRoomDialog extends React.Component<IProps, IState> {
             noFederate: SdkConfig.get().default_federate === false,
             nameIsValid: false,
             canChangeEncryption: false,
+            agent: this.agentOffer && { name: this.agentOffer.main.name },
         };
     }
 
@@ -170,7 +178,17 @@ export default class CreateRoomDialog extends React.Component<IProps, IState> {
             createOpts.visibility = this.state.isPublicKnockRoom ? Visibility.Public : Visibility.Private;
         }
 
+        if (this.state.agent) {
+            opts.spaceChildContent = roomAgentContent(this.state.agent, !opts.name);
+            opts.name ||= _t("leveragers_room_agent|unnamed_room");
+        }
+
         return opts;
+    }
+
+    /** Leveragers: the room of a new agent can go without a name, it then takes the agent's. */
+    private canBeUnnamed(): boolean {
+        return isNewAgent(this.state.agent) && !removeHiddenChars(this.state.name);
     }
 
     public componentDidMount(): void {
@@ -202,14 +220,15 @@ export default class CreateRoomDialog extends React.Component<IProps, IState> {
         if (!this.nameField.current) return;
         const activeElement = document.activeElement as HTMLElement;
         activeElement?.blur();
-        await this.nameField.current.validate({ allowEmpty: false });
+        const unnamed = this.canBeUnnamed();
+        if (!unnamed) await this.nameField.current.validate({ allowEmpty: false });
         if (this.aliasField.current) {
             await this.aliasField.current.validate({ allowEmpty: false });
         }
         // Validation and state updates are async, so we need to wait for them to complete
         // first. Queue a `setState` callback and wait for it to resolve.
         await new Promise<void>((resolve) => this.setState({}, resolve));
-        if (this.state.nameIsValid && (!this.aliasField.current || this.aliasField.current.isValid)) {
+        if ((this.state.nameIsValid || unnamed) && (!this.aliasField.current || this.aliasField.current.isValid)) {
             this.props.onFinished(true, this.roomCreateOptions());
         } else {
             let field: RoomAliasField | Field | null = null;
@@ -435,18 +454,29 @@ export default class CreateRoomDialog extends React.Component<IProps, IState> {
                     <Form.Root onSubmit={this.onOk} onKeyDown={this.onKeyDown}>
                         <Field
                             ref={this.nameField}
-                            label={_t("common|name")}
+                            label={this.agentOffer ? _t("leveragers_room_agent|room_name") : _t("common|name")}
+                            placeholder={this.agentOffer && _t("leveragers_room_agent|room_name_example")}
                             onChange={this.onNameChange}
                             onValidate={this.onNameValidate}
                             value={this.state.name}
                             className="mx_CreateRoomDialog_name"
                         />
-                        <Field
-                            label={_t("create_room|topic_label")}
-                            onChange={this.onTopicChange}
-                            value={this.state.topic}
-                            className="mx_CreateRoomDialog_topic"
-                        />
+                        {this.agentOffer ? (
+                            <AgentChoiceField
+                                offer={this.agentOffer}
+                                space={this.props.parentSpace!}
+                                value={this.state.agent!}
+                                onChange={(agent) => this.setState({ agent })}
+                                onCreateAgent={() => this.setState({ agent: { new: true } }, this.onOk)}
+                            />
+                        ) : (
+                            <Field
+                                label={_t("create_room|topic_label")}
+                                onChange={this.onTopicChange}
+                                value={this.state.topic}
+                                className="mx_CreateRoomDialog_topic"
+                            />
+                        )}
 
                         <div>
                             <JoinRuleDropdown
@@ -489,7 +519,11 @@ export default class CreateRoomDialog extends React.Component<IProps, IState> {
                 </div>
                 <DialogButtons
                     primaryButton={
-                        isVideoRoom ? _t("create_room|action_create_video_room") : _t("create_room|action_create_room")
+                        isNewAgent(this.state.agent)
+                            ? _t("action|continue")
+                            : isVideoRoom
+                              ? _t("create_room|action_create_video_room")
+                              : _t("create_room|action_create_room")
                     }
                     onPrimaryButtonClick={this.onOk}
                     onCancel={this.onCancel}

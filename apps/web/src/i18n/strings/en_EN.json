@@ -1897,6 +1897,28 @@
         "usage_restored_member_detail": "Their usage limit has reset.",
         "your_agent": "Your agent"
     },
+    "leveragers_room_agent": {
+        "answers_here": "%(agent)s answers you in this room.",
+        "arriving": "%(agent)s is on the way",
+        "arriving_bar": "%(agent)s is on the way…",
+        "continue_with": "Continue with %(agent)s",
+        "create": "Create a new agent",
+        "create_detail": "%(agent)s asks you a few questions",
+        "create_instead": "Create a new agent instead",
+        "creating_here": "%(agent)s asks you a few questions to create your new agent.",
+        "legend": "With which agent?",
+        "main_agent": "Main agent",
+        "missing_bar": "Choose who answers you",
+        "missing_bar_main": "Try again to be able to write",
+        "missing_detail": "Your room has been created.",
+        "missing_title": "%(agent)s couldn't join this room",
+        "name_optional": "Optional: otherwise, the room takes the agent's name.",
+        "no_match": "No agent with that name.",
+        "room_name": "Room name",
+        "room_name_example": "E.g. January campaign",
+        "search": "Search for an agent",
+        "unnamed_room": "New agent"
+    },
     "leveragers_session_lock": {
         "here_action": "Continue here",
         "here_description": "Agents works in one window at a time. Continue here, and the other window will pause.",
