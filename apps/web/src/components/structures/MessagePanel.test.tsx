@@ -635,21 +635,20 @@ describe("MessagePanel", function () {
         const { container } = render(getComponent({ events }), clientAndSDKContextRenderOptions(client, sdkContext));
 
         // we expect that
-        // - the room creation event, the room encryption event, and Alice inviting Bob,
-        //   should be outside of the room creation summary
+        // - the room creation event and Alice inviting Bob should be outside of the room creation summary
+        // - Leveragers: the room encryption event should not be shown
         // - all other events should be inside the room creation summary
 
         const tiles = container.getElementsByClassName("mx_EventTile");
 
         expect(tiles[0].getAttribute("data-event-id")).toEqual(createEvent.getId());
-        expect(tiles[1].getAttribute("data-event-id")).toEqual(encryptionEvent.getId());
+        expect(container.querySelector(`[data-event-id="${encryptionEvent.getId()}"]`)).toBeNull();
 
         const [summaryTile] = container.getElementsByClassName("mx_GenericEventListSummary");
 
         const summaryEventTiles = summaryTile.getElementsByClassName("mx_EventTile");
-        // every event except for the room creation, room encryption, and Bob's
-        // invite event should be in the event summary
-        expect(summaryEventTiles.length).toEqual(tiles.length - 3);
+        // every event except for the room creation and Bob's invite event should be in the event summary
+        expect(summaryEventTiles.length).toEqual(tiles.length - 2);
     });
 
     it("should not collapse beacons as part of creation events", function () {
