@@ -69,6 +69,7 @@ describe("MessagePanel", function () {
         getRoom: vi.fn(),
         supportsThreads: vi.fn().mockReturnValue(true),
         getVisibleRooms: vi.fn().mockReturnValue([]),
+        getRooms: vi.fn().mockReturnValue([]),
     });
     let sdkContext: TestSDKContext;
     vi.spyOn(MatrixClientPeg, "get").mockReturnValue(client);
