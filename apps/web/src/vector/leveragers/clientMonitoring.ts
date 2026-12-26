@@ -8,7 +8,6 @@ Please see LICENSE files in the repository root for full details.
 import {
     ClientEvent,
     EventStatus,
-    KnownMembership,
     RoomEvent,
     RoomStateEvent,
     SyncState,
@@ -26,6 +25,7 @@ import { type UploadErrorPayload } from "../../dispatcher/payloads/UploadPayload
 import type * as ClientMonitoringSentry from "./clientMonitoringSentry";
 import { type ErrorDetails } from "./clientMonitoringSentry";
 import { readLastEmail } from "./frontDoor";
+import { FEATURES_EVENT, switchedOnBy } from "../../utils/leveragers/features";
 
 /*
  * Leveragers: who Sentry is on for, and when it starts (`clientMonitoringSentry.ts` is Sentry itself). It starts only
@@ -49,9 +49,6 @@ export interface MonitoringSettings {
     /** Page loads and navigations timed. */
     traces_sample_rate: number;
 }
-
-/** What is switched on for a person, written in their Space by our server; the iOS app reads the same event. */
-const FEATURES_EVENT = "com.leveragers.features";
 
 /** The library waits for the first sync, then for this long, then for the page to have nothing to do. */
 const START_DELAY_MS = 3000;
@@ -102,31 +99,6 @@ export function reportError(error: unknown, extra?: Record<string, unknown>): vo
     const details: ErrorDetails = { handled: true, extra };
     if (isMonitoring()) sentry?.captureError(error, details);
     else if (earlyErrors && earlyErrors.length < MAX_EARLY_ERRORS) earlyErrors.push({ error, details });
-}
-
-/**
- * Whether `sender` is the main agent of `me`, `@<person>.main` on her server; the oldest bear the first part of her name
- * only. Its account writes what our server says: anyone else may write in a Space she joined.
- */
-function isMainAgentOf(me: string, sender: string | undefined): boolean {
-    const [, person, server] = /^(@[^:]+)\.main(:.+)$/.exec(sender ?? "") ?? [];
-    return !!person && (me === person + server || (me.startsWith(`${person}.`) && me.endsWith(server)));
-}
-
-function isOnFor(client: MatrixClient): boolean {
-    const me = client.getSafeUserId();
-    return client.getRooms().some((room) => {
-        if (!room.isSpaceRoom() || room.getMyMembership() !== KnownMembership.Join) return false;
-        const event = room.currentState.getStateEvents(FEATURES_EVENT, "");
-        const features = event?.getContent();
-        return (
-            isMainAgentOf(me, event?.getSender()) &&
-            features?.v === 1 &&
-            features.monitoring === true &&
-            Array.isArray(features.users) &&
-            features.users.includes(me)
-        );
-    });
 }
 
 /** The tokens of the session, the replaced ones included: a line printed before the change can leave after it. */
@@ -196,7 +168,7 @@ export function watchClient(client: MatrixClient): void {
     let ready = false;
 
     const follow = (): void => {
-        if (isOnFor(client)) void start(client);
+        if (switchedOnBy(client, "monitoring")) void start(client);
         else if (phase === "off") forgetEarlyErrors();
         else stop(false);
     };
