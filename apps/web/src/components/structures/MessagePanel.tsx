@@ -1004,15 +1004,15 @@ export default class MessagePanel extends React.Component<IProps, IState> {
                 >
                     {topSpinner}
                     {this.getEventTiles()}
+                    {whoIsTyping}
                     {whoIsTyping && (
-                        // Leveragers: before the typing tile, which it hides while the agent says what it does.
+                        // Leveragers: hides the typing tile while the agent says what it is doing.
                         <StepLineTile
                             room={this.props.room!}
                             onShown={this.onTypingShown}
                             onHidden={this.onTypingHidden}
                         />
                     )}
-                    {whoIsTyping}
                     {bottomSpinner}
                 </ScrollPanel>
             </ErrorBoundary>

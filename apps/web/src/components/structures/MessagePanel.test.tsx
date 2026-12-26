@@ -41,6 +41,7 @@ import { ScopedRoomContextProvider } from "../../contexts/ScopedRoomContext.tsx"
 import { ModuleApi } from "../../modules/Api.ts";
 import { CustomComponentsApi } from "../../modules/customComponentApi.ts";
 import { getEventDisplayInfo } from "../../utils/EventRenderingUtils";
+import { stepLinesOf } from "../../leveragers/steps/StepLines";
 
 vi.mock("../../utils/beacon", () => ({
     useBeacon: vi.fn(),
@@ -336,6 +337,33 @@ describe("MessagePanel", function () {
     function isReadMarkerVisible(rmContainer?: Element) {
         return !!rmContainer?.children.length;
     }
+
+    describe("Leveragers: what the agent is doing", () => {
+        beforeEach(() => {
+            vi.spyOn(SettingsStore, "getValue").mockImplementation((arg) => arg === "showTypingNotifications");
+            bobMember.typing = true;
+            room.currentState.members = { [bobMember.userId]: bobMember };
+            client.getRooms = vi.fn().mockReturnValue([]);
+        });
+
+        afterEach(() => {
+            bobMember.typing = false;
+            room.currentState.members = {};
+        });
+
+        it("keeps the typing tile when there is no sentence", () => {
+            const { container } = render(getComponent(), clientAndSDKContextRenderOptions(client, sdkContext));
+            expect(container.querySelectorAll(".mx_WhoIsTypingTile")).toHaveLength(1);
+            expect(within(container).queryByRole("status")).toBeNull();
+        });
+
+        it("draws the sentence last, right after the typing tile, which it hides", () => {
+            trackSpy(vi.spyOn(stepLinesOf(room), "getText")).mockReturnValue("Je relis le devis");
+            const { container } = render(getComponent(), clientAndSDKContextRenderOptions(client, sdkContext));
+            expect(within(container).getByRole("status")).toHaveTextContent("Je relis le devis");
+            expect(container.querySelector(".mx_WhoIsTypingTile + .mx_StepLineTile:last-child")).not.toBeNull();
+        });
+    });
 
     it("should show the events", function () {
         const { container } = render(getComponent({ events }), clientAndSDKContextRenderOptions(client, sdkContext));

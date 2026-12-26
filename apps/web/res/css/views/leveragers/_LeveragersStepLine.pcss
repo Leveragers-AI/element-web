@@ -8,8 +8,9 @@ Please see LICENSE files in the repository root for full details.
 /* Leveragers: what the agent is doing, in place of the typing dots (StepLineTile). */
 
 /* The typing tile stays there, hidden: put back, it would show its dots for a moment below the agent's last message.
-   Its class twice and !important, because the theme of config.json shows it with !important. */
-.mx_StepLineTile + .mx_WhoIsTypingTile.mx_WhoIsTypingTile {
+   It comes first: ScrollPanel measures the list down to its last element, which must not be a hidden one.
+   !important, because the theme of config.json shows it with !important. */
+.mx_WhoIsTypingTile.mx_WhoIsTypingTile:has(+ .mx_StepLineTile) {
     display: none !important;
 }
 
@@ -17,7 +18,6 @@ Please see LICENSE files in the repository root for full details.
     flex: 1;
     min-width: 0;
     max-width: 560px;
-    margin-inline-end: var(--cpd-space-5x);
 }
 
 .mx_StepLineTile_bubble {
@@ -41,7 +41,8 @@ Please see LICENSE files in the repository root for full details.
 
 .mx_StepLineTile_sentence {
     grid-area: 1 / 1;
-    justify-self: start;
+    /* Its own height, not that of a longer sentence leaving in the same place. */
+    place-self: start;
     font: var(--cpd-font-body-md-regular);
     font-size: $font-14px;
     line-height: $font-20px;
