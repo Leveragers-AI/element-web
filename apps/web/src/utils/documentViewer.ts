@@ -13,8 +13,9 @@ import { type DocumentFile, type DocumentMedia } from "../@types/document-viewer
 import { _t } from "../languageHandler";
 import { MediaEventHelper } from "./MediaEventHelper";
 import { isPdfMimetype } from "./pdfViewer";
-import { isMarkdownFile } from "./markdownViewer";
-import { textDocumentKind } from "./leveragers/textDocuments";
+import { isMarkdownFile, MAX_MARKDOWN_BYTES } from "./markdownViewer";
+import { maxTextBytes, textDocumentKind } from "./leveragers/textDocuments";
+import { readForViewer } from "./leveragers/openDocument";
 import defaultDispatcher from "../dispatcher/dispatcher";
 import { Action } from "../dispatcher/actions";
 import { type OpenDocumentViewerPayload } from "../dispatcher/payloads/OpenDocumentViewerPayload";
@@ -28,6 +29,11 @@ export interface DocumentViewerProps {
 export interface DocumentViewer {
     /** Whether this viewer can open a file with the given mimetype and name. */
     matches: (file: { mimetype?: string; name?: string }) => boolean;
+    /**
+     * Leveragers: the largest file this viewer shows, in bytes. An event that declares more is not offered
+     * the viewer: its card downloads the file, rather than opening a panel that refuses it.
+     */
+    maxBytes?: (file: { mimetype?: string; name?: string }) => number;
     /** Label for the timeline action that opens the viewer, in the current language. */
     openLabel: () => string;
     /**
@@ -56,6 +62,7 @@ const DOCUMENT_VIEWERS: readonly DocumentViewer[] = [
     },
     {
         matches: ({ mimetype, name }) => isMarkdownFile(mimetype, name),
+        maxBytes: () => MAX_MARKDOWN_BYTES,
         openLabel: () => _t("markdown_viewer|open"),
         Component: lazyViewer(() =>
             import("../components/views/right_panel/MarkdownViewer").then((module) => module.MarkdownViewer),
@@ -64,6 +71,7 @@ const DOCUMENT_VIEWERS: readonly DocumentViewer[] = [
     // Leveragers: JSON, CSV, HTML, text and code, after PDF and Markdown which keep their own viewers.
     {
         matches: ({ mimetype, name }) => textDocumentKind(mimetype, name) !== undefined,
+        maxBytes: ({ mimetype, name }) => maxTextBytes(textDocumentKind(mimetype, name) ?? "text"),
         openLabel: () => _t("leveragers_document_viewer|open"),
         Component: lazyViewer(() =>
             import("../components/views/leveragers/TextDocumentViewer").then((module) => module.TextDocumentViewer),
@@ -77,7 +85,12 @@ export function documentViewerForEvent(mxEvent: MatrixEvent): DocumentViewer | u
 
     const content = mxEvent.getContent<MediaEventContent & FileContent>();
     const file = { mimetype: content.info?.mimetype, name: content.filename || content.body };
-    return DOCUMENT_VIEWERS.find((viewer) => viewer.matches(file));
+    const viewer = DOCUMENT_VIEWERS.find((viewer) => viewer.matches(file));
+    // Leveragers: too large for its viewer, going by the size the sender declared.
+    const size = content.info?.size;
+    const max = viewer?.maxBytes?.(file);
+    if (typeof size === "number" && max !== undefined && size > max) return;
+    return viewer;
 }
 
 /** The viewer, if any, that can open a file with this mimetype and name. */
@@ -92,7 +105,7 @@ export function documentViewerForFile(file: Pick<DocumentFile, "mimetype" | "nam
 export function documentMediaForEvent(mxEvent: MatrixEvent, helper?: MediaEventHelper): DocumentMedia | undefined {
     if (!documentViewerForEvent(mxEvent)) return;
 
-    const mediaEventHelper = helper ?? new MediaEventHelper(mxEvent);
+    const mediaEventHelper = helper ?? readForViewer(mxEvent) ?? new MediaEventHelper(mxEvent);
     const size = mxEvent.getContent<MediaEventContent>().info?.size;
 
     return {

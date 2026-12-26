@@ -13,16 +13,11 @@ import { type DocumentMedia } from "../../../@types/document-viewer";
 import { renderMarkdown } from "../../../utils/renderMarkdown";
 import { tryTransformPermalinkToLocalHref } from "../../../utils/permalinks/Permalinks";
 import { _t } from "../../../languageHandler";
+import { MAX_MARKDOWN_BYTES } from "../../../utils/markdownViewer";
 import { CopyBar, type CopyAll, type CopySelection } from "../leveragers/DocumentCopy";
 import { CodeView } from "../leveragers/TextDocumentViewer";
 
 const loggerMarkdown = logger.getChild("MarkdownViewer");
-
-/**
- * Cap on the attachment. The whole rendered document sits in the DOM for as long as it is open, and
- * the sender chooses how big it is.
- */
-const MAX_MARKDOWN_BYTES = 2 * 1024 * 1024;
 
 /**
  * Renders a Markdown attachment.
