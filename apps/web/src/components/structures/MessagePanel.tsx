@@ -27,6 +27,7 @@ import IRCTimelineProfileResizer from "../views/elements/IRCTimelineProfileResiz
 import defaultDispatcher from "../../dispatcher/dispatcher";
 import type LegacyCallEventGrouper from "./LegacyCallEventGrouper";
 import WhoIsTypingTile from "../views/rooms/WhoIsTypingTile";
+import { StepLineTile } from "../../leveragers/steps/StepLineTile";
 import ScrollPanel, { type IScrollState } from "./ScrollPanel";
 import ErrorBoundary from "../views/elements/ErrorBoundary";
 import Spinner from "../views/elements/Spinner";
@@ -1003,6 +1004,14 @@ export default class MessagePanel extends React.Component<IProps, IState> {
                 >
                     {topSpinner}
                     {this.getEventTiles()}
+                    {whoIsTyping && (
+                        // Leveragers: before the typing tile, which it hides while the agent says what it does.
+                        <StepLineTile
+                            room={this.props.room!}
+                            onShown={this.onTypingShown}
+                            onHidden={this.onTypingHidden}
+                        />
+                    )}
                     {whoIsTyping}
                     {bottomSpinner}
                 </ScrollPanel>
