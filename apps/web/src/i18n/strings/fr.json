@@ -1906,6 +1906,28 @@
         "usage_restored_member_detail": "Sa limite d'utilisation a été réinitialisée.",
         "your_agent": "Ton agent"
     },
+    "leveragers_room_agent": {
+        "answers_here": "%(agent)s vous répond dans ce salon.",
+        "arriving": "%(agent)s arrive",
+        "arriving_bar": "%(agent)s arrive…",
+        "continue_with": "Continuer avec %(agent)s",
+        "create": "Créer un nouvel agent",
+        "create_detail": "%(agent)s vous pose quelques questions",
+        "create_instead": "Créer plutôt un nouvel agent",
+        "creating_here": "%(agent)s vous pose quelques questions pour créer votre nouvel agent.",
+        "legend": "Avec quel agent ?",
+        "main_agent": "Agent principal",
+        "missing_bar": "Choisissez qui vous répond",
+        "missing_bar_main": "Réessayez pour pouvoir écrire",
+        "missing_detail": "Votre salon est bien créé.",
+        "missing_title": "%(agent)s n'a pas pu rejoindre ce salon",
+        "name_optional": "Facultatif : sinon, le salon prend le nom de l'agent.",
+        "no_match": "Aucun agent à ce nom.",
+        "room_name": "Nom du salon",
+        "room_name_example": "Ex. Campagne de janvier",
+        "search": "Rechercher un agent",
+        "unnamed_room": "Nouvel agent"
+    },
     "leveragers_session_lock": {
         "here_action": "Continuer ici",
         "here_description": "Agents s’utilise dans une seule fenêtre à la fois. Continuez ici, et l’autre fenêtre se mettra en pause.",

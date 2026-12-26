@@ -31,6 +31,7 @@ import { useScopedRoomContext } from "../../../contexts/ScopedRoomContext.tsx";
 import { useTopic } from "../../../hooks/room/useTopic";
 import { topicToHtml } from "../../../HtmlUtils";
 import { SDKContext } from "../../../contexts/SDKContext.ts";
+import { RoomAgentIntro, useRoomAgent } from "../leveragers/RoomAgentArrival";
 
 function hasExpectedEncryptionSettings(matrixClient: MatrixClient, room: Room): boolean {
     const isEncrypted: boolean = matrixClient.isRoomEncrypted(room.roomId);
@@ -55,6 +56,7 @@ const NewRoomIntro: React.FC = () => {
     const cli = sdkContext.client!;
     const { room, roomId } = useScopedRoomContext("room", "roomId");
     const topic = useTopic(room);
+    const roomAgent = useRoomAgent(room);
     const isLocalRoom = room instanceof LocalRoom;
 
     let dmPartner: string | undefined;
@@ -304,7 +306,7 @@ const NewRoomIntro: React.FC = () => {
                 />
             )}
 
-            {body}
+            {room && roomAgent ? <RoomAgentIntro found={roomAgent} room={room} /> : body}
         </li>
     );
 };
