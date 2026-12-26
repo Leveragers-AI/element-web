@@ -121,6 +121,11 @@ Please see LICENSE files in the repository root for full details.
     .mx_LeveragersAgentChoice_plus {
         flex: none;
     }
+
+    /* The portraits are cut out: no disc behind them on the selected row. */
+    .mx_BaseAvatar:not([class*="_avatar-imageless_"]) {
+        background: transparent;
+    }
 }
 
 .mx_LeveragersAgentChoice_plus {
