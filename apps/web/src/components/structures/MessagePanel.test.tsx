@@ -692,8 +692,8 @@ describe("MessagePanel", function () {
 
         const [messageList] = container.getElementsByClassName("mx_RoomView_MessageList");
         const rows = messageList.children;
-        expect(rows.length).toEqual(7); // 6 events + the NewRoomIntro
-        expect(rm.previousSibling).toEqual(rows[5]);
+        expect(rows.length).toEqual(6); // Leveragers: one less than Element, the encryption event is not shown
+        expect(rm.previousSibling).toEqual(rows[4]);
 
         // read marker should be hidden given props and at the last event
         expect(isReadMarkerVisible(rm)).toBeFalsy();
