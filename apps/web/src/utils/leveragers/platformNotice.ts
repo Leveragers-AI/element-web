@@ -32,15 +32,19 @@ export type PlatformNotice = {
     | { kind: "message_failed" }
 );
 
-/** A card looks like it comes from the platform: its button only ever leads to ours. */
-const TRUSTED_DOMAINS = ["leveragers.com", "leveragers.app"];
+/**
+ * A card looks like it comes from the platform: its button only ever leads to ours. Anyone can publish an app on
+ * leveragers.app: only the card of a shared app leads there.
+ */
+const PLATFORM_DOMAINS = ["leveragers.com"];
+const APP_DOMAINS = [...PLATFORM_DOMAINS, "leveragers.app"];
 
-function trustedUrl(value: unknown): string | null {
+function trustedUrl(value: unknown, domains: string[]): string | null {
     // `new URL()` repairs a backslash or a space; the phone apps refuse them, and a message must look the same everywhere
     if (typeof value !== "string" || /[\\\s]/.test(value) || !URL.canParse(value)) return null;
     const { protocol, hostname, username, password } = new URL(value);
     if (protocol !== "https:" || username || password) return null;
-    return TRUSTED_DOMAINS.some((domain) => hostname === domain || hostname.endsWith(`.${domain}`)) ? value : null;
+    return domains.some((domain) => hostname === domain || hostname.endsWith(`.${domain}`)) ? value : null;
 }
 
 const text = (value: unknown): string | undefined => (typeof value === "string" && value.trim()) || undefined;
@@ -66,7 +70,7 @@ function readFacts(data: Record<string, unknown>): PlatformNotice | null {
     const by = text(data.by);
     const title = text(data.title);
     const service = text(data.service);
-    const url = trustedUrl(data.url);
+    const url = trustedUrl(data.url, data.kind === "app_shared" ? APP_DOMAINS : PLATFORM_DOMAINS);
 
     switch (data.kind) {
         case "app_shared":

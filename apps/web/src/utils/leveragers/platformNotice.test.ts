@@ -12,6 +12,7 @@ import { appHue, NOTICE_KEY, readPlatformNotice } from "./platformNotice";
 const read = (data: unknown): ReturnType<typeof readPlatformNotice> =>
     readPlatformNotice({ msgtype: "m.notice", body: "text", [NOTICE_KEY]: data });
 const app = { kind: "app_shared", by: "Léa", app: "ventes", title: "Ventes", url: "https://ventes-lea.leveragers.app" };
+const page = "https://app.leveragers.com/x";
 
 describe("readPlatformNotice", () => {
     it("reads the facts of a shared app", () => {
@@ -31,11 +32,11 @@ describe("readPlatformNotice", () => {
         expect(read("app_shared")).toBeNull();
         expect(read({ ...app, by: "" })).toBeNull();
         expect(read({ ...app, title: 12 })).toBeNull();
-        expect(read({ kind: "key_request", url: app.url })).toBeNull();
+        expect(read({ kind: "key_request", url: page })).toBeNull();
         expect(read({ kind: "something_new" })).toBeNull();
         expect(read({ kind: "file_partial" })).toBeNull();
-        expect(read({ kind: "connect_request", url: app.url })).toBeNull();
-        expect(read({ kind: "integration_broken", url: app.url })).toBeNull();
+        expect(read({ kind: "connect_request", url: page })).toBeNull();
+        expect(read({ kind: "integration_broken", url: page })).toBeNull();
         expect(read({ kind: "message_held" })).toBeNull();
         expect(read({ kind: "message_held", reason: "mood" })).toBeNull();
     });
@@ -65,6 +66,21 @@ describe("readPlatformNotice", () => {
         expect(read({ kind: "claude_login", url })).toBeNull();
     });
 
+    it("leads to an app, which anyone can publish, only from the card of a shared app", () => {
+        expect(read(app)).not.toBeNull();
+        for (const facts of [
+            { kind: "key_request", service: "Axonaut" },
+            { kind: "skill_shared", by: "Léa", title: "relances" },
+            { kind: "connect_request", service: "Gmail" },
+            { kind: "integration_broken", service: "Gmail" },
+            { kind: "claude_login" },
+            { kind: "message_held", reason: "claude_login" },
+        ]) {
+            expect(read({ ...facts, url: page })).not.toBeNull();
+            expect(read({ ...facts, url: app.url })).toBeNull();
+        }
+    });
+
     it.each([
         "https://leveragers.com",
         "https://app.leveragers.com/connect-claude?reconnect=1",
@@ -91,7 +107,7 @@ describe("readPlatformNotice", () => {
     it("holds a message with or without its address, but not with an address that is not ours", () => {
         const held = { kind: "message_held", reason: "claude_login" };
         expect(read(held)).toEqual({ ...held, url: undefined });
-        expect(read({ ...held, url: app.url })).toEqual({ ...held, url: app.url });
+        expect(read({ ...held, url: page })).toEqual({ ...held, url: page });
         expect(read({ ...held, url: "https://example.org" })).toBeNull();
     });
 
