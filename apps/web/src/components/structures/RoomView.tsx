@@ -318,7 +318,7 @@ function LocalRoomView(props: LocalRoomViewProps): ReactElement {
     const encryptionEvent = props.localRoom.currentState.getStateEvents(EventType.RoomEncryption)[0];
     let encryptionTile: ReactNode;
 
-    if (encryptionEvent) {
+    if (encryptionEvent && !shouldHideEvent(encryptionEvent)) {
         encryptionTile = <EncryptionEventWrappedView mxEvent={encryptionEvent} />;
     }
 
