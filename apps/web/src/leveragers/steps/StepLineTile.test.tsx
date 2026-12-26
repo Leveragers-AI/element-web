@@ -94,6 +94,16 @@ describe("<StepLineTile />", () => {
         expect(screen.queryByText("J'ouvre le dossier")).toBeNull();
     });
 
+    it("keeps the same dots moving from one sentence to the next", () => {
+        say(SHORT);
+        const dots = document.querySelector(".mx_StepLineTile_dots");
+        expect(dots).not.toBeNull();
+        say(LONG);
+        wait(10_000);
+        expect(shown()).toBe(LONG);
+        expect(document.querySelector(".mx_StepLineTile_dots")).toBe(dots);
+    });
+
     it("leaves a long sentence longer", () => {
         say(LONG);
         say(SHORT);

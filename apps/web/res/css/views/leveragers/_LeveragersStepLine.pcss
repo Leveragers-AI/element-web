@@ -24,13 +24,15 @@ Please see LICENSE files in the repository root for full details.
     --mx-step-line-color: color-mix(in srgb, var(--cpd-color-text-primary) 62%, transparent);
     --mx-step-line-shine: color-mix(in srgb, var(--cpd-color-text-primary) 95%, transparent);
 
+    position: relative;
     display: grid;
     align-content: start;
     box-sizing: border-box;
     /* The size of the dots' bubble, from which it grows. */
     width: 54px;
     height: 28px;
-    padding: 4px 14px;
+    /* On the right, the room of the dots. */
+    padding: 4px 39px 4px 14px;
     overflow: hidden;
     border-radius: 14px;
     background: $eventbubble-others-bg;
@@ -63,6 +65,44 @@ Please see LICENSE files in the repository root for full details.
 
 .mx_StepLineTile_sentence_leaving {
     animation: mx_StepLineTile_leave 0.2s ease-in both;
+}
+
+/* They keep moving when the sentence does not: a step that lasts never looks frozen. */
+.mx_StepLineTile_dots {
+    position: absolute;
+    right: 14px;
+    bottom: 11px;
+    display: flex;
+    gap: 3px;
+}
+
+.mx_StepLineTile_dots > span {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--mx-step-line-shine);
+    animation: mx_StepLineTile_dot 1.2s ease-in-out infinite both;
+}
+
+.mx_StepLineTile_dots > span:nth-child(2) {
+    animation-delay: 0.16s;
+}
+
+.mx_StepLineTile_dots > span:nth-child(3) {
+    animation-delay: 0.32s;
+}
+
+@keyframes mx_StepLineTile_dot {
+    0%,
+    60%,
+    100% {
+        opacity: 0.3;
+    }
+
+    30% {
+        opacity: 0.9;
+        translate: 0 -3px;
+    }
 }
 
 @keyframes mx_StepLineTile_enter {
@@ -102,5 +142,10 @@ Please see LICENSE files in the repository root for full details.
 
     .mx_StepLineTile_sentence_leaving {
         display: none;
+    }
+
+    .mx_StepLineTile_dots > span {
+        opacity: 0.5;
+        animation: none;
     }
 }

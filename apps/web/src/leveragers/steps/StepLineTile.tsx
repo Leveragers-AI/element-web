@@ -128,6 +128,11 @@ export function StepLineTile({ room, onShown, onHidden }: Props): JSX.Element | 
                             </span>
                         ),
                     )}
+                    <span className="mx_StepLineTile_dots" aria-hidden="true">
+                        <span />
+                        <span />
+                        <span />
+                    </span>
                 </div>
             </div>
         </li>
