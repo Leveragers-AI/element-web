@@ -31,6 +31,9 @@ import {
     type StepWatchContent,
 } from "./contract";
 
+/** Off the screen, the agent is still followed for that long: who comes back finds the sentence of the moment. */
+const AWAY_MS = 300_000;
+
 /**
  * What the agent of one room is doing, as our server says it to the devices that look at that room. All in memory: the
  * key lives as long as the page, the sentence as long as the agent works.
@@ -50,6 +53,7 @@ export class StepLines {
 
     private renewTimer?: number;
     private leaseTimer?: number;
+    private awayTimer?: number;
     /** One at a time, in order: "no longer looks" must not overtake "looks", nor a sentence the message after it. */
     private sending: Promise<void> = Promise.resolve();
     private receiving: Promise<void> = Promise.resolve();
@@ -67,32 +71,48 @@ export class StepLines {
     /** The room is on screen until the returned function is called; `listener` hears each change of the sentence. */
     public watch = (listener: () => void): (() => void) => {
         this.listeners.add(listener);
-        if (this.listeners.size === 1) this.start();
+        if (this.listeners.size === 1) {
+            document.addEventListener("visibilitychange", this.onScreen);
+            this.onScreen();
+        }
         return () => {
             this.listeners.delete(listener);
-            if (this.listeners.size === 0) this.stop();
+            if (this.listeners.size > 0) return;
+            document.removeEventListener("visibilitychange", this.onScreen);
+            this.onScreen();
         };
+    };
+
+    /** The room came on screen, or left it, with the page or not. */
+    private onScreen = (): void => {
+        const looking = this.listeners.size > 0 && document.visibilityState === "visible";
+        window.clearTimeout(this.awayTimer);
+        if (!looking) {
+            if (this.renewTimer) this.awayTimer = window.setTimeout(this.stop, AWAY_MS);
+        } else if (this.renewTimer) {
+            // A page left aside may have renewed too late.
+            this.renew();
+        } else this.start();
     };
 
     private start(): void {
         this.client.on(ClientEvent.ReceivedToDeviceMessage, this.onToDevice);
         this.client.on(RoomStateEvent.Events, this.onState);
         this.room.on(RoomEvent.Timeline, this.onTimeline);
-        document.addEventListener("visibilitychange", this.follow);
         this.renewTimer = window.setInterval(this.renew, STEP_LINE_TIMING.renewMs);
         this.follow();
         // The agent may be among the members the first sync left out.
         if (switchedOnBy(this.client, "steps")) this.room.loadMembersIfNeeded().then(this.follow, () => {});
     }
 
-    private stop(): void {
+    private stop = (): void => {
         this.client.off(ClientEvent.ReceivedToDeviceMessage, this.onToDevice);
         this.client.off(RoomStateEvent.Events, this.onState);
         this.room.off(RoomEvent.Timeline, this.onTimeline);
-        document.removeEventListener("visibilitychange", this.follow);
         window.clearInterval(this.renewTimer);
+        this.renewTimer = undefined;
         this.follow();
-    }
+    };
 
     /**
      * The account to talk to, if it is on for this person: the only member of the room named as an agent of hers. An
@@ -108,10 +128,9 @@ export class StepLines {
         return agents.length === 1 ? agents[0].userId : undefined;
     }
 
-    /** Tell the agent when this device starts or stops looking. */
+    /** Tell the agent when this device starts or stops following it. */
     private follow = (): void => {
-        const looking = this.listeners.size > 0 && document.visibilityState === "visible";
-        const agent = looking ? this.findAgent() : undefined;
+        const agent = this.renewTimer ? this.findAgent() : undefined;
         if (agent === this.agent) return;
         if (this.agent) this.tell(this.agent, false);
         this.show(undefined);

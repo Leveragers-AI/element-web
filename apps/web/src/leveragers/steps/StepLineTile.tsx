@@ -33,7 +33,8 @@ interface Line {
  * and only the latest waits; no sentence at all takes effect at once.
  */
 function useReadableLines(text: string | undefined): Line[] {
-    const [lines, setLines] = useState<Line[]>([]);
+    // A room that is opened again shows the sentence it had at once, not the dots first.
+    const [lines, setLines] = useState<Line[]>(() => (text ? [{ text, since: Date.now() }] : []));
     const current = lines.at(-1);
 
     useEffect(() => {

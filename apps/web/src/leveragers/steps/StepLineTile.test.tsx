@@ -7,10 +7,10 @@ Please see LICENSE files in the repository root for full details.
 
 // @vitest-environment happy-dom
 
-import React from "react";
+import React, { Profiler } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Room } from "matrix-js-sdk/src/matrix";
-import { act, render, screen } from "test-utils-rtl";
+import { act, cleanup, render, screen } from "test-utils-rtl";
 import { createTestClient, mkStubRoom } from "test-utils";
 
 import { StepLineTile } from "./StepLineTile";
@@ -65,6 +65,18 @@ describe("<StepLineTile />", () => {
     it("shows the first sentence at once, in a status region", () => {
         say(SHORT);
         expect(shown()).toBe(SHORT);
+    });
+
+    it("shows the sentence of the moment from the first drawing of a room that is opened again", () => {
+        say(SHORT);
+        cleanup();
+        const drawn: (string | undefined)[] = [];
+        render(
+            <Profiler id="tile" onRender={() => drawn.push(shown())}>
+                <StepLineTile room={room} onShown={onShown} onHidden={onHidden} />
+            </Profiler>,
+        );
+        expect(drawn[0]).toBe(SHORT);
     });
 
     it("leaves a sentence the time to be read, then shows only the latest", () => {

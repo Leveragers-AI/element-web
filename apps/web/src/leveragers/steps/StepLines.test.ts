@@ -193,34 +193,63 @@ describe("StepLines", () => {
             expect(new Set(told.map(({ key }) => key)).size).toBe(1);
         });
 
-        it("says it stops when the room leaves the screen, and forgets the sentence", async () => {
+        const leaveRoom = (): void => stop();
+        const hidePage = (): void => {
+            visibility = "hidden";
+            document.dispatchEvent(new Event("visibilitychange"));
+        };
+
+        it.each([
+            ["the room", leaveRoom],
+            ["the page", hidePage],
+        ])("goes on while %s is off the screen: who comes back finds the sentence of the moment", async (_, leave) => {
+            await watch();
+            await receive({ n: 1, text: "Je relis le devis" });
+            leave();
+            expect(lines.getText()).toBe("Je relis le devis");
+            await receive({ n: 2, text: "Je compare les prix" });
+            await vi.advanceTimersByTimeAsync(60_000);
+            await settle();
+            expect(lines.getText()).toBe("Je compare les prix");
+            expect(told.map(({ on }) => on)).toEqual([true, true, true]);
+
+            visibility = "visible";
+            if (leave === leaveRoom) stop = lines.watch(changed);
+            else document.dispatchEvent(new Event("visibilitychange"));
+            await settle();
+            expect(lines.getText()).toBe("Je compare les prix");
+            expect(told.map(({ on }) => on)).toEqual([true, true, true, true]);
+            // Back for good: what was to stop it no longer does.
+            await vi.advanceTimersByTimeAsync(300_000);
+            await settle();
+            expect(told.every(({ on }) => on)).toBe(true);
+        });
+
+        it.each([
+            ["the room", leaveRoom],
+            ["the page", hidePage],
+        ])("says it stops, and forgets the sentence, once %s has been off the screen for 5 min", async (_, leave) => {
+            await watch();
+            leave();
+            await vi.advanceTimersByTimeAsync(299_000);
+            await receive({ n: 1, text: "Je relis le devis" });
+            await vi.advanceTimersByTimeAsync(1000);
+            await settle();
+            expect(told.at(-1)!.on).toBe(false);
+            expect(lines.getText()).toBeUndefined();
+            const before = told.length;
+            await vi.advanceTimersByTimeAsync(300_000);
+            await settle();
+            expect(told).toHaveLength(before);
+        });
+
+        it("hides the sentence when the agent answers while the room is off the screen", async () => {
             await watch();
             await receive({ n: 1, text: "Je relis le devis" });
             stop();
-            await settle();
-            expect(told.map(({ on }) => on)).toEqual([true, false]);
-            expect(lines.getText()).toBeUndefined();
-            await vi.advanceTimersByTimeAsync(90_000);
-            expect(told).toHaveLength(2);
-        });
-
-        it("says it stops when the page is hidden, and starts again when it is back", async () => {
-            await watch();
-            await receive({ n: 1, text: "Je relis le devis" });
-            visibility = "hidden";
-            document.dispatchEvent(new Event("visibilitychange"));
+            message();
             await settle();
             expect(lines.getText()).toBeUndefined();
-            await vi.advanceTimersByTimeAsync(60_000);
-            expect(told.map(({ on }) => on)).toEqual([true, false]);
-
-            visibility = "visible";
-            document.dispatchEvent(new Event("visibilitychange"));
-            await settle();
-            expect(told.map(({ on }) => on)).toEqual([true, false, true]);
-            // The server says the current sentence again, under the same `n`.
-            await receive({ n: 1, text: "Je relis le devis" });
-            expect(lines.getText()).toBe("Je relis le devis");
         });
 
         it("goes on after a message that could not leave", async () => {
