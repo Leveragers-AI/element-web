@@ -12,6 +12,7 @@ import { KnownMembership } from "matrix-js-sdk/src/types";
 import SettingsStore from "./settings/SettingsStore";
 import { type IRoomState } from "./components/structures/RoomView";
 import { type SettingKey } from "./settings/Settings.tsx";
+import { MEGOLM_ENCRYPTION_ALGORITHM } from "./utils/crypto";
 
 interface IDiff {
     isMemberEvent: boolean;
@@ -44,6 +45,18 @@ function memberEventDiff(ev: MatrixEvent): IDiff {
 }
 
 /**
+ * Leveragers: encryption being turned on, which every room of ours does when it is created. Encryption changed, refused
+ * or not supported is still shown.
+ */
+function isEncryptionTurnedOn(ev: MatrixEvent): boolean {
+    return (
+        ev.getType() === EventType.RoomEncryption &&
+        ev.getContent().algorithm === MEGOLM_ENCRYPTION_ALGORITHM &&
+        !ev.getPrevContent().algorithm
+    );
+}
+
+/**
  * Determines whether the given event should be hidden from timelines.
  * @param ev The event
  * @param ctx An optional RoomContext to pull cached settings values from to avoid
@@ -52,6 +65,8 @@ function memberEventDiff(ev: MatrixEvent): IDiff {
 export default function shouldHideEvent(ev: MatrixEvent, ctx?: IRoomState): boolean {
     // Hide all poll end events
     if (M_POLL_END.matches(ev.getType())) return true;
+
+    if (isEncryptionTurnedOn(ev)) return true;
 
     // Accessing the settings store directly can be expensive if done frequently,
     // so we should prefer using cached values if a RoomContext is available

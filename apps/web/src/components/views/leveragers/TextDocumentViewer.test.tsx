@@ -104,6 +104,17 @@ describe("TextDocumentViewer, HTML", () => {
         expect(screen.getByRole("button", { name: "Download" })).toBeInTheDocument();
     });
 
+    it("shows a page heavy with images, without its code view", async () => {
+        const image = `<img src="data:image/png;base64,${"A".repeat(6 * 1024 * 1024)}">`;
+        const { unmount } = render(<TextDocumentViewer media={htmlMedia(`<!doctype html><h1>Photos</h1>${image}`)} />);
+        await vi.waitFor(() => expect(document.querySelector("iframe")).not.toBeNull());
+        expect(screen.queryByRole("button", { name: "Code" })).toBeNull();
+        unmount();
+
+        render(<TextDocumentViewer media={htmlMedia("<!doctype html><h1>Photos</h1>")} />);
+        expect(await screen.findByRole("button", { name: "Code" })).toBeInTheDocument();
+    });
+
     it("never runs a document with code: a message replaces it, with the file to download", async () => {
         const download = vi.spyOn(FileDownloader.prototype, "download").mockResolvedValue(undefined);
         render(<TextDocumentViewer media={htmlMedia(DASHBOARD)} />);
