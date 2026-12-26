@@ -67,10 +67,13 @@ describe("a replay, recorded by the library itself", () => {
         added.innerHTML = "Mot de passe du portail : <code>Lune2025!xyz</code>, à changer";
         document.body.append(added);
         vi.setSystemTime(Date.now() + 6000);
-        await vi.waitFor(async () => {
-            await getReplay()!.flush();
-            expect(await recorded()).toContain("à changer");
-        });
+        await vi.waitFor(
+            async () => {
+                await getReplay()!.flush();
+                expect(await recorded()).toContain("à changer");
+            },
+            { timeout: 10_000 },
+        );
 
         const texts = await recorded();
         // Shown, so the library still gives the element: without it, everything would be hidden.

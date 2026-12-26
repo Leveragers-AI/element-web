@@ -304,6 +304,19 @@ async function scrubItem([header, payload]: Item, liveSecrets: readonly string[]
     return [header, scrubValue(JSON.parse(JSON.stringify(payload)), liveSecrets)];
 }
 
+type Header = { dsn?: string; trace?: { public_key?: string } };
+
+/**
+ * The first line of an envelope. The key of the Sentry project stays there even when somebody wrote it in a message,
+ * where it is taken for a secret: it is public, and nothing would arrive any more without it.
+ */
+function scrubHeader(header: Header, liveSecrets: readonly string[]): Header {
+    const clean = scrubValue(header, liveSecrets) as Header;
+    if (header.dsn) clean.dsn = header.dsn;
+    if (header.trace) clean.trace = { ...clean.trace, public_key: header.trace.public_key };
+    return clean;
+}
+
 /**
  * A Sentry transport that sends nothing before taking the secrets out of it. `liveSecrets` is read at each send: the
  * tokens of the session change while the page is open. Never throws: what fails is not sent, and nobody is told.
@@ -319,11 +332,11 @@ export function scrubbingTransport(
             send: async (envelope) => {
                 try {
                     const secrets = liveSecrets();
-                    const [header, items] = envelope as unknown as [unknown, Item[]];
+                    const [header, items] = envelope as unknown as [Header, Item[]];
                     const scrubbed = await Promise.all(items.map((item) => scrubItem(item, secrets)));
                     const kept = scrubbed.filter((item) => item !== undefined);
                     if (kept.length === 0) return {};
-                    return await transport.send([scrubValue(header, secrets), kept] as unknown as Envelope);
+                    return await transport.send([scrubHeader(header, secrets), kept] as unknown as Envelope);
                 } catch {
                     return {};
                 }

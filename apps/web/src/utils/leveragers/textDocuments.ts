@@ -111,6 +111,24 @@ export function textDocumentKind(mimetype?: string, name?: string): TextDocument
     return undefined;
 }
 
+/**
+ * Cap on the attachment, in bytes: the whole text stays in memory while the viewer is open. A page is often
+ * heavy because its images are written inside it, which the browser copes with far better than that much
+ * code or data.
+ */
+export function maxTextBytes(kind: TextDocumentKind): number {
+    return (kind === "html" ? 25 : 5) * 1024 * 1024;
+}
+
+/**
+ * Whether a page holds too much markup to be shown, whatever its images weigh: laying out that many elements
+ * can exhaust the tab's memory, where the same weight in images written inside the page (`data:`) does not.
+ */
+export function htmlTooHeavy(html: string): boolean {
+    const max = maxTextBytes("text");
+    return html.length > max && html.replace(/data:[^"'()\s<>]+/g, "").length > max;
+}
+
 /** The highlight.js language for a file name, or `undefined` for plain text. */
 export function highlightLanguage(name?: string): string | undefined {
     return TEXT_EXTENSIONS[extensionOf(name)] ?? undefined;

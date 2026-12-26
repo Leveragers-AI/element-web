@@ -70,6 +70,8 @@ export function startSentry({ dsn, settings, user, server, liveSecrets }: Sentry
 
     init({
         dsn,
+        // Whole: the library compares it with the addresses the browser gives, to leave its own requests out.
+        tunnel: settings.tunnel && new URL(settings.tunnel, window.location.origin).href,
         environment: settings.environment,
         // oxlint-disable-next-line node/no-process-env
         release: process.env.VERSION,
