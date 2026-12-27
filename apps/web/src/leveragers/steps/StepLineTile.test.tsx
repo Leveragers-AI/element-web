@@ -13,7 +13,7 @@ import { type Room } from "matrix-js-sdk/src/matrix";
 import { act, cleanup, render, screen } from "test-utils-rtl";
 import { createTestClient, mkStubRoom } from "test-utils";
 
-import { StepLineTile } from "./StepLineTile";
+import { StepLineTile, StepLineWaitingTile } from "./StepLineTile";
 import { stepLinesOf } from "./StepLines";
 
 const SHORT = "Je relis le devis";
@@ -41,7 +41,7 @@ describe("<StepLineTile />", () => {
                 text = next;
                 changed();
             });
-        render(<StepLineTile room={room} onShown={onShown} onHidden={onHidden} />);
+        render(<StepLineTile room={room} continues={false} onShown={onShown} onHidden={onHidden} />);
     });
 
     afterEach(() => {
@@ -52,6 +52,7 @@ describe("<StepLineTile />", () => {
 
     const shown = (): string | undefined =>
         screen.queryByRole("status")?.querySelector(":scope > :not([aria-hidden])")?.textContent ?? undefined;
+    const leaving = (): Element | null => document.querySelector(".mx_StepLineTile_sentence_leaving");
     const wait = (ms: number): void =>
         act(() => {
             vi.advanceTimersByTime(ms);
@@ -73,7 +74,7 @@ describe("<StepLineTile />", () => {
         const drawn: (string | undefined)[] = [];
         render(
             <Profiler id="tile" onRender={() => drawn.push(shown())}>
-                <StepLineTile room={room} onShown={onShown} onHidden={onHidden} />
+                <StepLineTile room={room} continues={false} onShown={onShown} onHidden={onHidden} />
             </Profiler>,
         );
         expect(drawn[0]).toBe(SHORT);
@@ -90,18 +91,34 @@ describe("<StepLineTile />", () => {
         wait(1);
         expect(shown()).toBe(LONG);
         // The one that leaves is no longer read aloud.
-        expect(screen.getByText(SHORT)).toHaveAttribute("aria-hidden", "true");
-        expect(screen.queryByText("J'ouvre le dossier")).toBeNull();
+        expect(leaving()?.textContent).toBe(SHORT);
+        expect(leaving()).toHaveAttribute("aria-hidden", "true");
+        expect(screen.getByRole("status").textContent).not.toContain("J'ouvre");
     });
 
-    it("keeps the same dots moving from one sentence to the next", () => {
-        say(SHORT);
-        const dots = document.querySelector(".mx_StepLineTile_dots");
-        expect(dots).not.toBeNull();
+    it("ends the sentence with the dots, which never leave the last word", () => {
         say(LONG);
-        wait(10_000);
-        expect(shown()).toBe(LONG);
-        expect(document.querySelector(".mx_StepLineTile_dots")).toBe(dots);
+        const end = document.querySelector(".mx_StepLineTile_end");
+        expect(end?.textContent).toBe("dernier");
+        expect(end?.lastElementChild).toHaveClass("mx_StepLineTile_dots");
+        say(undefined);
+        say("Réflexion");
+        expect(shown()).toBe("Réflexion");
+        expect(document.querySelector(".mx_StepLineTile_end")?.textContent).toBe("Réflexion");
+    });
+
+    it("stands where the next message of the agent will come: without the avatar below its last one", () => {
+        const avatar = (): Element | null => document.querySelector(".mx_StepLineTile_avatar");
+        say(SHORT);
+        expect(avatar()).not.toBeNull();
+        cleanup();
+        render(<StepLineTile room={room} continues={true} onShown={onShown} onHidden={onHidden} />);
+        expect(shown()).toBe(SHORT);
+        expect(avatar()).toBeNull();
+        cleanup();
+        render(<StepLineWaitingTile room={room} continues={false} label="Nova écrit…" />);
+        expect(avatar()).not.toBeNull();
+        expect(screen.getByRole("img", { name: "Nova écrit…" }).querySelector(".mx_StepLineTile_dots")).not.toBeNull();
     });
 
     it("leaves a long sentence longer", () => {

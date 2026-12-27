@@ -357,6 +357,25 @@ describe("MessagePanel", function () {
             expect(within(container).queryByRole("status")).toBeNull();
         });
 
+        it("puts the dots of the agent that says its steps in the place of its next message", () => {
+            trackSpy(vi.spyOn(stepLinesOf(room), "getAgent")).mockReturnValue(bobMember.userId);
+            const by = (user: string, ts: number): MatrixEvent =>
+                TestUtilsMatrix.mkMessage({ event: true, room: room.roomId, user, msg: "Voilà", ts });
+            const { container, rerender } = render(
+                getComponent({ events: [by(bobMember.userId, Date.now() - 1000), by("@me:here", Date.now())] }),
+                clientAndSDKContextRenderOptions(client, sdkContext),
+            );
+            const dots = (): Element | null => container.querySelector("li:last-child.mx_StepLineTile_waiting");
+            expect(dots()?.querySelector(".mx_StepLineTile_avatar")).not.toBeNull();
+            expect(container.querySelector(".mx_WhoIsTypingTile")).toBeNull();
+            // Its last message is just above, and recent: the next one will join it.
+            rerender(getComponent({ events: [by(bobMember.userId, Date.now() - 1000)] }));
+            expect(dots()).not.toBeNull();
+            expect(dots()?.querySelector(".mx_StepLineTile_avatar")).toBeNull();
+            rerender(getComponent({ events: [by(bobMember.userId, Date.now() - 6 * 60_000)] }));
+            expect(dots()?.querySelector(".mx_StepLineTile_avatar")).not.toBeNull();
+        });
+
         it("draws the sentence last, right after the typing tile, which it hides", () => {
             trackSpy(vi.spyOn(stepLinesOf(room), "getText")).mockReturnValue("Je relis le devis");
             const { container } = render(getComponent(), clientAndSDKContextRenderOptions(client, sdkContext));

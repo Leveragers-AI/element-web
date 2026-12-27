@@ -65,8 +65,8 @@ export class StepLines {
     /** The sentence to show now. */
     public getText = (): string | undefined => this.text;
 
-    /** The agent the sentence is about. */
-    public getAgent = (): string | undefined => this.agent;
+    /** The agent the sentence is about, or will be: it is known before the first one. */
+    public getAgent = (): string | undefined => this.agent ?? this.findAgent();
 
     /** The room is on screen until the returned function is called; `listener` hears each change of the sentence. */
     public watch = (listener: () => void): (() => void) => {

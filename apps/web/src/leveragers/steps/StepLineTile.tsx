@@ -6,7 +6,9 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import React, {
+    type CSSProperties,
     type JSX,
+    type PropsWithChildren,
     useCallback,
     useEffect,
     useLayoutEffect,
@@ -14,6 +16,7 @@ import React, {
     useState,
     useSyncExternalStore,
 } from "react";
+import classNames from "classnames";
 import { type Room } from "matrix-js-sdk/src/matrix";
 
 import MemberAvatar from "../../components/views/avatars/MemberAvatar";
@@ -49,15 +52,91 @@ function useReadableLines(text: string | undefined): Line[] {
     return text ? lines : [];
 }
 
+/** They keep moving when the sentence does not: a step that lasts never looks frozen. */
+function Dots(): JSX.Element {
+    // Every set of dots is at the same point of the wave: it goes on from one sentence to the next.
+    const [phase] = useState(() => -(performance.now() % 1200));
+    return (
+        <span
+            className="mx_StepLineTile_dots"
+            aria-hidden="true"
+            style={{ "--mx-step-line-phase": `${phase}ms` } as CSSProperties}
+        >
+            <span />
+            <span />
+            <span />
+        </span>
+    );
+}
+
+/** The dots follow the last word, which never leaves them alone on a line. */
+function Sentence({ text }: { text: string }): JSX.Element {
+    const end = text.lastIndexOf(" ") + 1;
+    return (
+        <>
+            {text.slice(0, end)}
+            <span className="mx_StepLineTile_end">
+                {text.slice(end)}
+                <Dots />
+            </span>
+        </>
+    );
+}
+
+interface AgentProps {
+    room: Room;
+    agent?: string;
+    /** The agent wrote the last message: its next one joins it, without the avatar. */
+    continues: boolean;
+}
+
+/** The place of the agent's next message: same avatar, same edges. */
+function AgentTile({
+    room,
+    agent,
+    continues,
+    className,
+    children,
+}: PropsWithChildren<AgentProps & { className?: string }>): JSX.Element {
+    return (
+        <li className={classNames("mx_StepLineTile", className, { mx_StepLineTile_continues: continues })}>
+            {!continues && (
+                <div className="mx_StepLineTile_avatar">
+                    <MemberAvatar
+                        member={agent ? room.getMember(agent) : null}
+                        size="30px"
+                        resizeMethod="crop"
+                        viewUserOnClick={true}
+                        aria-live="off"
+                    />
+                </div>
+            )}
+            {children}
+        </li>
+    );
+}
+
+/** Leveragers: the agent of the room works and has not said on what yet. `label` is read aloud. */
+export function StepLineWaitingTile({ label, ...agent }: AgentProps & { label: string }): JSX.Element {
+    return (
+        <AgentTile {...agent} className="mx_StepLineTile_waiting">
+            <div className="mx_StepLineTile_bubble" role="img" aria-label={label}>
+                <Dots />
+            </div>
+        </AgentTile>
+    );
+}
+
 interface Props {
     room: Room;
+    continues: boolean;
     /** The bubble came on screen, or its height changed. */
     onShown: () => void;
     onHidden: () => void;
 }
 
 /** Leveragers: while the agent of the room works, one sentence about what it is doing, in place of the typing dots. */
-export function StepLineTile({ room, onShown, onHidden }: Props): JSX.Element | null {
+export function StepLineTile({ room, continues, onShown, onHidden }: Props): JSX.Element | null {
     const steps = stepLinesOf(room);
     const lines = useReadableLines(useSyncExternalStore(steps.watch, steps.getText));
     const current = lines.at(-1);
@@ -98,25 +177,15 @@ export function StepLineTile({ room, onShown, onHidden }: Props): JSX.Element | 
     }, [visible, layOut, onShown, onHidden]);
 
     if (!visible) return null;
-    const agent = steps.getAgent();
 
     return (
-        <li className="mx_WhoIsTypingTile mx_StepLineTile">
-            <div className="mx_WhoIsTypingTile_avatars">
-                <MemberAvatar
-                    member={agent ? room.getMember(agent) : null}
-                    size="24px"
-                    resizeMethod="crop"
-                    viewUserOnClick={true}
-                    aria-live="off"
-                />
-            </div>
+        <AgentTile room={room} agent={steps.getAgent()} continues={continues}>
             <div className="mx_StepLineTile_space" ref={space}>
                 <div className="mx_StepLineTile_bubble" role="status" ref={bubble}>
                     {lines.map((line) =>
                         line === current ? (
                             <span key={line.since} className="mx_StepLineTile_sentence" ref={sentence}>
-                                {line.text}
+                                <Sentence text={line.text} />
                             </span>
                         ) : (
                             <span
@@ -124,17 +193,12 @@ export function StepLineTile({ room, onShown, onHidden }: Props): JSX.Element | 
                                 className="mx_StepLineTile_sentence mx_StepLineTile_sentence_leaving"
                                 aria-hidden="true"
                             >
-                                {line.text}
+                                <Sentence text={line.text} />
                             </span>
                         ),
                     )}
-                    <span className="mx_StepLineTile_dots" aria-hidden="true">
-                        <span />
-                        <span />
-                        <span />
-                    </span>
                 </div>
             </div>
-        </li>
+        </AgentTile>
     );
 }

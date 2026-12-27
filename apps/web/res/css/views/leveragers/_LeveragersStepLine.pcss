@@ -5,36 +5,51 @@ SPDX-License-Identifier: AGPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-/* Leveragers: what the agent is doing, in place of the typing dots (StepLineTile). */
+/* Leveragers: what the agent is doing, in place of the typing dots (StepLineTile). The bubble stands where the agent's
+   next message will come: its margins, avatar, padding, corners and text are those of a message of someone else in the
+   theme of config.json, to be changed with them. */
 
-/* The typing tile stays there, hidden: put back, it would show its dots for a moment below the agent's last message.
+/* The tile with the dots stays there, hidden: put back, it would show them for a moment below the agent's last message.
    It comes first: ScrollPanel measures the list down to its last element, which must not be a hidden one.
-   !important, because the theme of config.json shows it with !important. */
-.mx_WhoIsTypingTile.mx_WhoIsTypingTile:has(+ .mx_StepLineTile) {
+   !important, because the theme of config.json shows the typing tile with !important. */
+.mx_WhoIsTypingTile.mx_WhoIsTypingTile:has(+ .mx_StepLineTile),
+.mx_StepLineTile_waiting:has(+ .mx_StepLineTile) {
     display: none !important;
 }
 
+.mx_StepLineTile {
+    position: relative;
+    margin: 5.5px 24px;
+}
+
+/* 2px below the last message, which has the margin of the end of a group. */
+.mx_StepLineTile_continues {
+    margin-top: -3.5px;
+}
+
+.mx_StepLineTile_avatar {
+    position: absolute;
+    top: 8px;
+    left: -36px;
+}
+
 .mx_StepLineTile_space {
-    flex: 1;
-    min-width: 0;
-    max-width: 560px;
+    max-width: min(560px, 92%);
 }
 
 .mx_StepLineTile_bubble {
     --mx-step-line-color: color-mix(in srgb, var(--cpd-color-text-primary) 62%, transparent);
     --mx-step-line-shine: color-mix(in srgb, var(--cpd-color-text-primary) 95%, transparent);
 
-    position: relative;
     display: grid;
     align-content: start;
     box-sizing: border-box;
-    /* The size of the dots' bubble, from which it grows. */
-    width: 54px;
-    height: 28px;
-    /* On the right, the room of the dots. */
-    padding: 4px 39px 4px 14px;
+    /* The bubble of the dots alone, from which it grows. */
+    width: 48px;
+    height: 44px;
+    padding: 10px 15px;
     overflow: hidden;
-    border-radius: 14px;
+    border-radius: 21px;
     background: $eventbubble-others-bg;
     transition:
         width 0.28s cubic-bezier(0.3, 0.7, 0.3, 1),
@@ -46,8 +61,9 @@ Please see LICENSE files in the repository root for full details.
     /* Its own height, not that of a longer sentence leaving in the same place. */
     place-self: start;
     font: var(--cpd-font-body-md-regular);
-    font-size: $font-14px;
-    line-height: $font-20px;
+    font-size: $font-16px;
+    line-height: $font-24px;
+    letter-spacing: -0.15px;
     overflow-wrap: anywhere;
     color: transparent;
     background-image: linear-gradient(
@@ -67,13 +83,25 @@ Please see LICENSE files in the repository root for full details.
     animation: mx_StepLineTile_leave 0.2s ease-in both;
 }
 
-/* They keep moving when the sentence does not: a step that lasts never looks frozen. */
+.mx_StepLineTile_end {
+    white-space: nowrap;
+}
+
+/* On the line of the text, like the end of the sentence. */
 .mx_StepLineTile_dots {
-    position: absolute;
-    right: 14px;
-    bottom: 11px;
-    display: flex;
+    /* Set by the tile. */
+    --mx-step-line-phase: 0ms;
+
+    display: inline-flex;
     gap: 3px;
+}
+
+.mx_StepLineTile_end .mx_StepLineTile_dots {
+    margin-left: 8px;
+}
+
+.mx_StepLineTile_waiting .mx_StepLineTile_bubble {
+    place-content: center;
 }
 
 .mx_StepLineTile_dots > span {
@@ -81,27 +109,27 @@ Please see LICENSE files in the repository root for full details.
     height: 4px;
     border-radius: 50%;
     background: var(--mx-step-line-shine);
-    animation: mx_StepLineTile_dot 1.2s ease-in-out infinite both;
+    animation: mx_StepLineTile_dot 1.2s ease-in-out var(--mx-step-line-phase) infinite both;
 }
 
 .mx_StepLineTile_dots > span:nth-child(2) {
-    animation-delay: 0.16s;
+    animation-delay: calc(var(--mx-step-line-phase) + 0.16s);
 }
 
 .mx_StepLineTile_dots > span:nth-child(3) {
-    animation-delay: 0.32s;
+    animation-delay: calc(var(--mx-step-line-phase) + 0.32s);
 }
 
 @keyframes mx_StepLineTile_dot {
     0%,
     60%,
     100% {
-        opacity: 0.3;
+        opacity: 0.35;
     }
 
     30% {
-        opacity: 0.9;
-        translate: 0 -3px;
+        opacity: 0.8;
+        translate: 0 -2.5px;
     }
 }
 
