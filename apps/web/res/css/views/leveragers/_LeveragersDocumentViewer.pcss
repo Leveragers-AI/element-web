@@ -586,6 +586,16 @@ Please see LICENSE files in the repository root for full details.
 }
 
 /* The document cannot show properly here: a message in its place, and the file. */
+.mx_LeveragersPowerPointViewer_iframe {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+
+    &[hidden] {
+        display: none;
+    }
+}
+
 .mx_LeveragersTextViewer_blocked {
     display: flex;
     flex-direction: column;

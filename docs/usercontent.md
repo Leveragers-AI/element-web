@@ -60,3 +60,9 @@ Two consequences of the opaque origin are worth knowing about:
   scripts under it), so the iframe's policy is applied from its script once everything it needs from the app
   has loaded. From then on the iframe may start blob workers and use inline styles, and nothing else: no fetch,
   image, script or form can carry a decrypted document anywhere.
+
+## PowerPoint viewer (Leveragers)
+
+PowerPoint decks (`.pptx`) are drawn the same way, in a third target at `usercontent/leveragers-pptx/`, with the
+same sandbox and the PDF viewer's protocol plus one message, `partial`: something in the deck could not be drawn.
+No worker is needed, so once its script has loaded the page allows no script at all, and no network.

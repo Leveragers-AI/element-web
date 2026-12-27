@@ -64,6 +64,15 @@ describe("documentViewerForFile", () => {
         expect(documentViewerForFile({ mimetype: "application/pdf" })?.openLabel()).toBe("Open PDF");
     });
 
+    // Leveragers: PowerPoint decks, but not the old .ppt.
+    it("picks the PowerPoint viewer for a .pptx", () => {
+        const viewer = documentViewerForFile({ mimetype: "application/octet-stream", name: "bilan.pptx" });
+        expect(viewer).toBeDefined();
+        expect(
+            documentViewerForFile({ mimetype: "application/vnd.ms-powerpoint", name: "ancien.ppt" }),
+        ).toBeUndefined();
+    });
+
     // Leveragers: Word documents, but not the old .doc, nor any other zip.
     it("picks the Word viewer for a .docx", () => {
         const viewer = documentViewerForFile({ mimetype: "application/octet-stream", name: "compte-rendu.docx" });

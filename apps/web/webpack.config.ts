@@ -133,6 +133,8 @@ export default (env: string, argv: Record<string, any>): webpack.Configuration =
             "jitsi": "./src/vector/jitsi/index.ts",
             "usercontent": "./src/usercontent/index.ts",
             "usercontent-pdf": "./src/usercontent/pdf/index.ts",
+            // Leveragers: PowerPoint decks, drawn in an isolated page like the PDF.
+            "usercontent-leveragers-pptx": "./src/usercontent/leveragers-pptx/index.ts",
             "serviceworker": {
                 import: "./src/serviceworker/index.ts",
                 filename: "sw.js", // update WebPlatform if this changes
@@ -627,6 +629,7 @@ export default (env: string, argv: Record<string, any>): webpack.Configuration =
                     "mobileguide",
                     "usercontent",
                     "usercontent-pdf",
+                    "usercontent-leveragers-pptx",
                     "jitsi",
                     "serviceworker",
                     "maplibre.worker",
@@ -682,6 +685,14 @@ export default (env: string, argv: Record<string, any>): webpack.Configuration =
                 filename: "usercontent/pdf/index.html",
                 minify: false,
                 chunks: ["usercontent-pdf"],
+            }),
+
+            // Leveragers: the PowerPoint viewer's usercontent target
+            new HtmlWebpackPlugin({
+                template: "./src/usercontent/leveragers-pptx/index.html",
+                filename: "usercontent/leveragers-pptx/index.html",
+                minify: false,
+                chunks: ["usercontent-leveragers-pptx"],
             }),
 
             new HtmlWebpackInjectPreload({
