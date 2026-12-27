@@ -254,6 +254,8 @@ class TimelinePanel extends React.Component<IProps, IState> {
     private callEventGroupers = new Map<string, LegacyCallEventGrouper>();
     private initialReadMarkerId: string | null = null;
     private syncImpliesForwardPaginating: boolean;
+    // Leveragers: messages came in before the app knew what was already read, see getUnreadReplyStart
+    private replyStartAwaitsSync = false;
 
     public constructor(props: IProps, context: React.ContextType<typeof RoomContext>) {
         super(props, context);
@@ -764,12 +766,15 @@ class TimelinePanel extends React.Component<IProps, IState> {
     private holdReplyStart(ev: MatrixEvent): void {
         const messagePanel = this.messagePanel.current;
         if (!messagePanel || this.context.timelineRenderingType !== TimelineRenderingType.Room) return;
+        if (this.syncImpliesForwardPaginating) {
+            this.replyStartAwaitsSync = true;
+            return;
+        }
         const held = messagePanel.getReplyStart();
         const myUserId = MatrixClientPeg.safeGet().getSafeUserId();
-        const missed =
-            !!held &&
-            !UserActivity.sharedInstance().userActiveRecently() &&
-            !this.props.timelineSet.room?.hasUserReadEvent(myUserId, held.eventId);
+        const isRead = (eventId: string): boolean => !!this.props.timelineSet.room?.hasUserReadEvent(myUserId, eventId);
+        if (isRead(ev.getId()!)) return;
+        const missed = !!held && !UserActivity.sharedInstance().userActiveRecently() && !isRead(held.eventId);
         const next = nextReplyStart(held, ev, myUserId, missed);
         if (next !== held) messagePanel.setReplyStart(next);
     }
@@ -779,8 +784,14 @@ class TimelinePanel extends React.Component<IProps, IState> {
         const room = this.props.timelineSet.room;
         if (!room || !this.props.manageReadReceipts) return null;
         if (this.context.timelineRenderingType !== TimelineRenderingType.Room) return null;
+        // Until the app has caught up with the server, what was read elsewhere or before a reload is not known
+        this.replyStartAwaitsSync = this.syncImpliesForwardPaginating;
+        if (this.replyStartAwaitsSync) return null;
         const myUserId = MatrixClientPeg.safeGet().getSafeUserId();
-        const events = this.state.events.filter((ev) => !shouldHideEvent(ev, this.context));
+        const events = this.props.timelineSet
+            .getLiveTimeline()
+            .getEvents()
+            .filter((ev) => !shouldHideEvent(ev, this.context));
         return unreadReplyStart(events, myUserId, (eventId) => room.hasUserReadEvent(myUserId, eventId));
     }
 
@@ -792,7 +803,7 @@ class TimelinePanel extends React.Component<IProps, IState> {
         if (timelineSet !== this.props.timelineSet) return;
 
         if (this.canResetTimeline()) {
-            this.loadTimeline();
+            this.loadTimeline(undefined, undefined, undefined, true, true);
         }
     };
 
@@ -938,6 +949,10 @@ class TimelinePanel extends React.Component<IProps, IState> {
         if (nextSyncImpliesForwardPaginating === this.syncImpliesForwardPaginating) return;
 
         this.syncImpliesForwardPaginating = nextSyncImpliesForwardPaginating;
+        if (this.replyStartAwaitsSync && this.messagePanel.current?.isAtBottom()) {
+            const replyStart = this.getUnreadReplyStart();
+            if (replyStart) this.messagePanel.current.setReplyStart(replyStart);
+        }
         this.forceUpdate();
     };
 
