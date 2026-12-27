@@ -180,6 +180,8 @@ export class RoomSearch {
     private atStart = false;
     private oldest?: number;
     private lastKeyAt = 0;
+    /** Messages without a key were read since the last wait. */
+    private keysExpected = false;
     private older?: Promise<void>;
     private newer?: Promise<void>;
 
@@ -268,7 +270,11 @@ export class RoomSearch {
                 if (stale()) return;
                 const allCompared = this.next >= this.cards.length;
                 if (allCompared && this.atStart) break;
-                if (this.results.length >= this.maxResults || this.budget <= 0) return this.emit("paused");
+                if (this.results.length >= this.maxResults || this.budget <= 0) {
+                    await this.waitForKeys(stale);
+                    if (!stale()) this.emit("paused");
+                    return;
+                }
                 this.emit("reading");
                 await this.readOlder();
             }
@@ -436,9 +442,12 @@ export class RoomSearch {
         const stop = (): void => parts.forEach((part) => part.off(MatrixEventEvent.Decrypted, onDecrypted));
         parts.forEach((part) => part.on(MatrixEventEvent.Decrypted, onDecrypted));
         this.unread.set(ev, stop);
+        this.keysExpected = true;
     }
 
+    /** Before saying where the search stands: a key that is on its way is not a missing one. */
     private async waitForKeys(stale: () => boolean): Promise<void> {
+        if (!this.keysExpected) return;
         const start = Date.now();
         this.lastKeyAt = start;
         let left = this.unread.size;
@@ -452,6 +461,7 @@ export class RoomSearch {
             if (this.unread.size !== left && !stale()) this.emit("reading");
             left = this.unread.size;
         }
+        if (!stale()) this.keysExpected = false;
     }
 }
 

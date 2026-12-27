@@ -86,6 +86,17 @@ describe("the search of a room", () => {
         });
     const ids = (): string[] => search.getState().results.map((r) => r.id);
     const settle = (ms = 1000): Promise<unknown> => vi.advanceTimersByTimeAsync(ms);
+    const locked = (id: string, day: number): MatrixEvent & { open(body: string): void } => {
+        let failed = true;
+        const ev = message(id, "** Unable to decrypt **", day) as any;
+        ev.isDecryptionFailure = () => failed;
+        ev.open = (body: string) => {
+            failed = false;
+            ev.event.content = { msgtype: "m.text", body };
+            ev.emit("Event.decrypted", ev);
+        };
+        return ev;
+    };
 
     beforeEach(() => {
         vi.useFakeTimers();
@@ -232,17 +243,6 @@ describe("the search of a room", () => {
     });
 
     it("adds, in their place, the messages whose key comes late, and counts the others", async () => {
-        const locked = (id: string, day: number): MatrixEvent & { open(body: string): void } => {
-            let failed = true;
-            const ev = message(id, "** Unable to decrypt **", day) as any;
-            ev.isDecryptionFailure = () => failed;
-            ev.open = (body: string) => {
-                failed = false;
-                ev.event.content = { msgtype: "m.text", body };
-                ev.emit("Event.decrypted", ev);
-            };
-            return ev;
-        };
         const late = locked("$2", 1);
         history = [history[0], late, history[2], locked("$4", 3)];
         search.search("lenoir");
@@ -252,6 +252,22 @@ describe("the search of a room", () => {
         await settle(10_000);
         expect(ids()).toEqual(["$3", "$2", "$1"]);
         expect(search.getState()).toMatchObject({ status: "done", unreadable: 1 });
+    });
+
+    it("waits for the keys on their way before a pause, once", async () => {
+        history = Array.from({ length: READ_BEFORE_PAUSE + 100 }, (_, i) => message(`$${i}`, "autre", i));
+        const late = locked("$late", 6000);
+        history.push(locked("$never", 5999), late);
+        search.search("lenoir");
+        await settle(2000);
+        expect(search.getState()).toMatchObject({ status: "reading", unreadable: 0 });
+        late.open("Lenoir");
+        await settle(5000);
+        expect(ids()).toEqual(["$late"]);
+        expect(search.getState()).toMatchObject({ status: "paused", unreadable: 1 });
+        search.search("rien");
+        await settle(1000);
+        expect(search.getState().status).toBe("done");
     });
 
     it("skips voice messages and older versions of an edited message", async () => {
