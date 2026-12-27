@@ -256,15 +256,18 @@ const RoomSummaryCardView: React.FC<IProps> = ({
                 <MenuItem Icon={ThreadsIcon} label={_t("common|threads")} onSelect={vm.onRoomThreadsClick} />
                 {!vm.isVideoRoom && (
                     <>
-                        <MenuItem
-                            Icon={PinIcon}
-                            label={_t("right_panel|pinned_messages_button")}
-                            onSelect={vm.onRoomPinsClick}
-                        >
-                            <Text as="span" size="sm">
-                                {vm.pinCount}
-                            </Text>
-                        </MenuItem>
+                        {/* Leveragers: only when messages are already pinned */}
+                        {vm.pinCount > 0 && (
+                            <MenuItem
+                                Icon={PinIcon}
+                                label={_t("right_panel|pinned_messages_button")}
+                                onSelect={vm.onRoomPinsClick}
+                            >
+                                <Text as="span" size="sm">
+                                    {vm.pinCount}
+                                </Text>
+                            </MenuItem>
+                        )}
                         <MenuItem
                             Icon={FilesIcon}
                             label={_t("right_panel|files_button")}

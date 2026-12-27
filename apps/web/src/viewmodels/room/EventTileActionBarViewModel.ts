@@ -160,9 +160,6 @@ export class EventTileActionBarViewModel
             return [ActionBarAction.Resend, ActionBarAction.Cancel];
         }
 
-        if (mediaState.showHide) {
-            actions.push(ActionBarAction.Hide);
-        }
         if (mediaState.showDownload) {
             actions.push(ActionBarAction.Download);
         }
@@ -181,8 +178,7 @@ export class EventTileActionBarViewModel
         if (eventState.showEdit) {
             actions.push(ActionBarAction.Edit);
         }
-        // Leveragers: no Pin button, the bar keeps the key actions only (Arnaud, 2026-12-27). Right-clicking a message
-        // still pins and unpins it.
+        // Leveragers: no Pin nor Hide button, the bar keeps the key actions only (Arnaud, 2026-12-27).
         if (eventState.showCancel) {
             actions.push(ActionBarAction.Cancel);
         }
@@ -237,7 +233,12 @@ export class EventTileActionBarViewModel
         const mediaHelper = MediaEventHelper.isEligible(mxEvent) ? new MediaEventHelper(mxEvent) : undefined;
 
         return {
-            showDownload: contentActionable && Boolean(mediaHelper) && localState.canDownload,
+            // Leveragers: not on a file, whose card has its own download button
+            showDownload:
+                contentActionable &&
+                Boolean(mediaHelper) &&
+                localState.canDownload &&
+                mxEvent.getContent().msgtype !== MsgType.File,
             showHide: contentActionable && MediaEventHelper.canHide(mxEvent) && getMediaVisibility(mxEvent, client),
             isDownloadEncrypted: mediaHelper?.media.isEncrypted ?? false,
             isDownloadLoading: localState.isDownloadLoading,
