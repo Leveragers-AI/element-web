@@ -181,9 +181,8 @@ export class EventTileActionBarViewModel
         if (eventState.showEdit) {
             actions.push(ActionBarAction.Edit);
         }
-        if (eventState.showPinOrUnpin) {
-            actions.push(ActionBarAction.Pin);
-        }
+        // Leveragers: no Pin button, the bar keeps the key actions only (Arnaud, 2026-12-27). Right-clicking a message
+        // still pins and unpins it.
         if (eventState.showCancel) {
             actions.push(ActionBarAction.Cancel);
         }

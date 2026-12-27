@@ -655,6 +655,14 @@ describe("EventTileActionBarViewModel", () => {
             unexpectedActions.forEach((action) => expect(vm.getSnapshot().actions).not.toContain(action));
         });
 
+        it("has no pin button, even on a message which can be pinned or unpinned", () => {
+            // Leveragers: pinning stays in the right-click menu
+            vi.mocked(PinningUtils.canPin).mockReturnValue(true);
+            vi.mocked(PinningUtils.canUnpin).mockReturnValue(true);
+
+            expect(createVm().getSnapshot().actions).not.toContain(ActionBarAction.Pin);
+        });
+
         it.each([
             {
                 // Leveragers: the "Expand quotes" button is removed, even when the quote can expand
