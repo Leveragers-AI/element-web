@@ -129,14 +129,15 @@ export function StepLineWaitingTile({ label, ...agent }: AgentProps & { label: s
 
 interface Props {
     room: Room;
-    continues: boolean;
+    /** Asked again with each sentence: a message is not recent for long. */
+    agentContinues: () => boolean;
     /** The bubble came on screen, or its height changed. */
     onShown: () => void;
     onHidden: () => void;
 }
 
 /** Leveragers: while the agent of the room works, one sentence about what it is doing, in place of the typing dots. */
-export function StepLineTile({ room, continues, onShown, onHidden }: Props): JSX.Element | null {
+export function StepLineTile({ room, agentContinues, onShown, onHidden }: Props): JSX.Element | null {
     const steps = stepLinesOf(room);
     const lines = useReadableLines(useSyncExternalStore(steps.watch, steps.getText));
     const current = lines.at(-1);
@@ -179,7 +180,7 @@ export function StepLineTile({ room, continues, onShown, onHidden }: Props): JSX
     if (!visible) return null;
 
     return (
-        <AgentTile room={room} agent={steps.getAgent()} continues={continues}>
+        <AgentTile room={room} agent={steps.getAgent()} continues={agentContinues()}>
             <div className="mx_StepLineTile_space" ref={space}>
                 <div className="mx_StepLineTile_bubble" role="status" ref={bubble}>
                     {lines.map((line) =>

@@ -24,9 +24,11 @@ describe("<StepLineTile />", () => {
     let say: (text: string | undefined) => void;
     const onShown = vi.fn();
     const onHidden = vi.fn();
+    const agentContinues = vi.fn<() => boolean>();
 
     beforeEach(() => {
         vi.useFakeTimers();
+        agentContinues.mockReturnValue(false);
         room = mkStubRoom("!room:chat.example", "Room", createTestClient());
         const steps = stepLinesOf(room);
         let text: string | undefined;
@@ -41,7 +43,7 @@ describe("<StepLineTile />", () => {
                 text = next;
                 changed();
             });
-        render(<StepLineTile room={room} continues={false} onShown={onShown} onHidden={onHidden} />);
+        render(<StepLineTile room={room} agentContinues={agentContinues} onShown={onShown} onHidden={onHidden} />);
     });
 
     afterEach(() => {
@@ -74,7 +76,7 @@ describe("<StepLineTile />", () => {
         const drawn: (string | undefined)[] = [];
         render(
             <Profiler id="tile" onRender={() => drawn.push(shown())}>
-                <StepLineTile room={room} continues={false} onShown={onShown} onHidden={onHidden} />
+                <StepLineTile room={room} agentContinues={agentContinues} onShown={onShown} onHidden={onHidden} />
             </Profiler>,
         );
         expect(drawn[0]).toBe(SHORT);
@@ -112,9 +114,15 @@ describe("<StepLineTile />", () => {
         say(SHORT);
         expect(avatar()).not.toBeNull();
         cleanup();
-        render(<StepLineTile room={room} continues={true} onShown={onShown} onHidden={onHidden} />);
+        agentContinues.mockReturnValue(true);
+        render(<StepLineTile room={room} agentContinues={agentContinues} onShown={onShown} onHidden={onHidden} />);
         expect(shown()).toBe(SHORT);
         expect(avatar()).toBeNull();
+        // Its last message is no longer recent: the next one will have the avatar.
+        agentContinues.mockReturnValue(false);
+        wait(10_000);
+        say(LONG);
+        expect(avatar()).not.toBeNull();
         cleanup();
         render(<StepLineWaitingTile room={room} continues={false} label="Nova écrit…" />);
         expect(avatar()).not.toBeNull();

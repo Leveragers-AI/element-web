@@ -944,9 +944,9 @@ export default class MessagePanel extends React.Component<IProps, IState> {
         }
     }
 
-    /** Leveragers: whether the next message of the agent joins the last one, without its avatar. */
-    private agentContinues(room: Room): boolean {
-        const agent = stepLinesOf(room).getAgent();
+    /** Leveragers: whether the next message of the agent joins the last one, without its avatar: not for long. */
+    private agentContinues = (): boolean => {
+        const agent = this.props.room && stepLinesOf(this.props.room).getAgent();
         if (!agent) return false;
         let i = this.props.events.length - 1;
         while (i >= 0 && !this.shouldShowEvent({ event: this.props.events[i] })) i--;
@@ -954,9 +954,10 @@ export default class MessagePanel extends React.Component<IProps, IState> {
         return (
             last?.getSender() === agent &&
             continuedTypes.includes(last.getType() as EventType) &&
+            !hasThreadSummary(last) &&
             Date.now() - last.getTs() <= CONTINUATION_MAX_INTERVAL
         );
-    }
+    };
 
     public render(): React.ReactNode {
         let topSpinner;
@@ -979,17 +980,15 @@ export default class MessagePanel extends React.Component<IProps, IState> {
         const style = this.props.hidden ? { display: "none" } : {};
 
         let whoIsTyping;
-        let agentContinues = false;
         if (
             this.props.room &&
             this.state.showTypingNotifications &&
             this.context.timelineRenderingType === TimelineRenderingType.Room
         ) {
-            agentContinues = this.agentContinues(this.props.room);
             whoIsTyping = (
                 <WhoIsTypingTile
                     room={this.props.room}
-                    agentContinues={agentContinues}
+                    agentContinues={this.agentContinues}
                     onShown={this.onTypingShown}
                     onHidden={this.onTypingHidden}
                     ref={this.whoIsTyping}
@@ -1027,7 +1026,7 @@ export default class MessagePanel extends React.Component<IProps, IState> {
                         // Leveragers: hides the typing tile while the agent says what it is doing.
                         <StepLineTile
                             room={this.props.room!}
-                            continues={agentContinues}
+                            agentContinues={this.agentContinues}
                             onShown={this.onTypingShown}
                             onHidden={this.onTypingHidden}
                         />
