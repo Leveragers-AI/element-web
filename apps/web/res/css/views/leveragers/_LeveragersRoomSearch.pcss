@@ -1,0 +1,264 @@
+/*
+Copyright 2026 Leveragers.
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/* Leveragers: the results of a search in the conversation, in the right panel (RoomSearchResults.tsx). */
+.mx_LeveragersRoomSearch {
+    text-align: start;
+
+    h2,
+    p,
+    ul {
+        margin: 0;
+        padding: 0;
+    }
+
+    ul {
+        padding: 0 var(--cpd-space-2x);
+        list-style: none;
+    }
+
+    mark {
+        margin: 0 -1px;
+        padding: 0 1px;
+        border-radius: 3px;
+        background: #fbe3a2;
+        color: inherit;
+        box-decoration-break: clone;
+    }
+
+    .mx_LeveragersRoomSearch_live {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .mx_LeveragersRoomSearch_count {
+        padding: 14px var(--cpd-space-5x) 6px;
+        font: var(--cpd-font-body-sm-medium);
+        font-size: 14px;
+        color: var(--cpd-color-text-primary);
+    }
+
+    .mx_LeveragersRoomSearch_result {
+        display: flex;
+        gap: var(--cpd-space-3x);
+        width: 100%;
+        margin-bottom: 2px;
+        padding: 10px var(--cpd-space-3x);
+        border: 0;
+        border-radius: 12px;
+        background: none;
+        font: inherit;
+        color: var(--cpd-color-text-primary);
+        text-align: start;
+        cursor: pointer;
+
+        &:hover {
+            background: var(--cpd-color-bg-action-tertiary-hovered);
+        }
+
+        &[aria-current] {
+            background: var(--cpd-color-bg-action-tertiary-selected);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--cpd-color-border-focused);
+            outline-offset: -2px;
+        }
+
+        > :first-child {
+            flex: none;
+            align-self: flex-start;
+            margin-top: 2px;
+        }
+    }
+
+    .mx_LeveragersRoomSearch_content {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .mx_LeveragersRoomSearch_head {
+        display: flex;
+        align-items: baseline;
+        gap: var(--cpd-space-2x);
+        font-size: 14px;
+        line-height: 20px;
+
+        time {
+            flex: none;
+            font-size: 13px;
+            color: var(--cpd-color-text-secondary);
+        }
+    }
+
+    .mx_LeveragersRoomSearch_name {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        font-weight: 500;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .mx_LeveragersRoomSearch_extract {
+        display: -webkit-box;
+        margin-top: 1px;
+        overflow: hidden;
+        font-size: 14px;
+        line-height: 20px;
+        color: #3c4354;
+        overflow-wrap: anywhere;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+    }
+
+    .mx_LeveragersRoomSearch_file {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--cpd-space-2x);
+        margin-top: 3px;
+        font-size: 14px;
+        line-height: 20px;
+        color: #3c4354;
+        overflow-wrap: anywhere;
+
+        svg {
+            flex: none;
+            color: var(--cpd-color-icon-secondary);
+        }
+    }
+
+    .mx_LeveragersRoomSearch_end {
+        padding: var(--cpd-space-3x) var(--cpd-space-5x) var(--cpd-space-6x);
+        font-size: 14px;
+        line-height: 20px;
+        color: var(--cpd-color-text-secondary);
+
+        p {
+            text-wrap: pretty;
+        }
+
+        p + p {
+            margin-top: var(--cpd-space-2x);
+        }
+
+        &[data-cut] p:first-child {
+            color: #7a2e22;
+        }
+    }
+
+    .mx_LeveragersRoomSearch_more {
+        min-height: 44px;
+        margin-top: var(--cpd-space-3x);
+        padding: 0 var(--cpd-space-5x);
+        border: 1px solid #cfcac1;
+        border-radius: 22px;
+        background: var(--cpd-color-bg-canvas-default);
+        font: inherit;
+        font-weight: 500;
+        color: var(--cpd-color-text-primary);
+        cursor: pointer;
+
+        &:hover {
+            background: var(--cpd-color-bg-action-tertiary-hovered);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--cpd-color-border-focused);
+            outline-offset: 2px;
+        }
+    }
+
+    .mx_LeveragersRoomSearch_none {
+        padding: 72px 28px 0;
+        text-align: center;
+
+        svg {
+            margin-bottom: 14px;
+            color: var(--cpd-color-icon-secondary);
+        }
+
+        h2 {
+            margin-bottom: 6px;
+            font-size: 16px;
+            font-weight: 500;
+            line-height: 24px;
+            color: var(--cpd-color-text-primary);
+            overflow-wrap: anywhere;
+            text-wrap: balance;
+        }
+
+        p {
+            font-size: 14px;
+            line-height: 20px;
+            color: var(--cpd-color-text-secondary);
+            text-wrap: pretty;
+        }
+
+        & + .mx_LeveragersRoomSearch_end {
+            padding-top: 0;
+            text-align: center;
+        }
+    }
+
+    .mx_LeveragersRoomSearch_dots {
+        display: inline-flex;
+        gap: 4px;
+        margin-inline-start: 8px;
+        vertical-align: middle;
+
+        i {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: currentColor;
+            opacity: 0.3;
+            animation: mx_LeveragersRoomSearch_wait 1.2s infinite;
+        }
+
+        i:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        i:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+    }
+}
+
+@keyframes mx_LeveragersRoomSearch_wait {
+    40% {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mx_LeveragersRoomSearch .mx_LeveragersRoomSearch_dots i {
+        animation-duration: 3s;
+    }
+}
+
+/* While the results are on screen, the message shown in the conversation is outlined. */
+.mx_MatrixChat:has(.mx_LeveragersRoomSearch)
+    .mx_RoomView_MessageList
+    [class*="_layoutBubble_"][class*="_stateSelected_"]
+    > [class*="_line_"] {
+    outline: 2px solid #7f97c9;
+    outline-offset: 2px;
+}
+
+.mx_RoomSummaryCard_search input[type="search"]::-webkit-search-cancel-button {
+    filter: grayscale(1);
+}
+
+/* The searched words, in the message the click leads to (searchHighlight.ts). */
+::highlight(leveragers-room-search) {
+    background-color: #fbe3a2;
+}

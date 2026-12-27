@@ -1931,6 +1931,29 @@
         "search": "Rechercher un agent",
         "unnamed_room": "Nouvel agent"
     },
+    "leveragers_room_search": {
+        "beginning": "Début de la conversation, %(date)s.",
+        "count": {
+            "one": "%(count)s résultat",
+            "other": "%(count)s résultats"
+        },
+        "cut": "Connexion perdue. La recherche s'est arrêtée au %(date)s.",
+        "cut_before_start": "Connexion perdue. La recherche n'a pas pu commencer.",
+        "none": "Aucun résultat",
+        "none_description": "Toute la conversation a été lue, depuis le %(date)s.",
+        "none_title": "Aucun message avec « %(term)s »",
+        "none_yet": "Aucun résultat pour l'instant",
+        "open": "Rechercher dans la conversation",
+        "read_until": "Messages lus jusqu'au %(date)s.",
+        "results": "Résultats de la recherche",
+        "resume": "Reprendre la recherche",
+        "search_further": "Chercher plus loin",
+        "searching": "Recherche",
+        "unreadable": {
+            "one": "%(number)s message ne peut pas être lu sur cet ordinateur.",
+            "other": "%(number)s messages ne peuvent pas être lus sur cet ordinateur."
+        }
+    },
     "leveragers_session_lock": {
         "here_action": "Continuer ici",
         "here_description": "Agents s’utilise dans une seule fenêtre à la fois. Continuez ici, et l’autre fenêtre se mettra en pause.",

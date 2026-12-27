@@ -20,6 +20,7 @@ import NotificationsIcon from "@vector-im/compound-design-tokens/assets/web/icon
 import VerifiedIcon from "@vector-im/compound-design-tokens/assets/web/icons/verified";
 import ErrorIcon from "@vector-im/compound-design-tokens/assets/web/icons/error-solid";
 import PublicIcon from "@vector-im/compound-design-tokens/assets/web/icons/public";
+import SearchIcon from "@vector-im/compound-design-tokens/assets/web/icons/search";
 import { HistoryVisibility, JoinRule, type Room } from "matrix-js-sdk/src/matrix";
 import { Flex, Box, StatusTextView } from "@element-hq/web-shared-components";
 import { CallType } from "matrix-js-sdk/src/webrtc/call";
@@ -51,6 +52,7 @@ import WithPresenceIndicator, { useDmMember } from "../../avatars/WithPresenceIn
 import { type IOOBData } from "../../../../stores/ThreepidInviteStore.ts";
 import { MainSplitContentType } from "../../../../contexts/RoomContext.ts";
 import defaultDispatcher from "../../../../dispatcher/dispatcher.ts";
+import { Action } from "../../../../dispatcher/actions.ts";
 import { RoomSettingsTab } from "../../dialogs/RoomSettingsDialog-tab";
 import { useScopedRoomContext } from "../../../../contexts/ScopedRoomContext.tsx";
 import { ToggleableIcon } from "./toggle/ToggleableIcon.tsx";
@@ -341,6 +343,19 @@ function RoomHeaderButtons({ room, extraButtons }: { room: Room; extraButtons?: 
                     </IconButton>
                 </Tooltip>
             )}
+
+            {/* Leveragers: searching the conversation is one click away */}
+            <Tooltip label={_t("leveragers_room_search|open")}>
+                <IconButton
+                    onClick={(evt) => {
+                        evt.stopPropagation();
+                        defaultDispatcher.fire(Action.FocusMessageSearch);
+                    }}
+                    aria-label={_t("leveragers_room_search|open")}
+                >
+                    <SearchIcon />
+                </IconButton>
+            </Tooltip>
 
             <Tooltip label={_t("right_panel|room_summary_card|title")}>
                 <IconButton

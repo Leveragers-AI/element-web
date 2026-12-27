@@ -25,6 +25,7 @@ import {
     useRoomSummaryCardViewModel,
 } from "../../viewmodels/right_panel/RoomSummaryCardViewModel";
 import DMRoomMap from "../../../utils/DMRoomMap";
+import { getRoomSearch } from "../../../utils/leveragers/roomSearch";
 import { SDKContext } from "../../../contexts/SDKContext";
 import { SDKContextClass } from "../../../contexts/SDKContextClass";
 
@@ -187,7 +188,7 @@ describe("<RoomSummaryCard />", () => {
         it("should update the search field value correctly", async () => {
             const user = userEvent.setup();
 
-            const onSearchChange = vi.fn();
+            const onSearchChange = vi.fn((term: string) => getRoomSearch(mockClient, room).search(term));
             const { getByPlaceholderText } = getComponent({
                 onSearchChange,
             });
