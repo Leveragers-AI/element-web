@@ -59,6 +59,7 @@ import { type ViewRoomPayload } from "../../dispatcher/payloads/ViewRoomPayload"
 import { getKeyBindingsManager } from "../../KeyBindingsManager";
 import { KeyBindingAction } from "../../accessibility/KeyboardShortcuts";
 import { haveRendererForEvent } from "../../events/EventTileFactory";
+import { nextReplyStart, type ReplyStart, unreadReplyStart } from "../../utils/leveragers/replyStart";
 
 // These pagination sizes are higher than they may possibly need be
 // once https://github.com/matrix-org/matrix-spec-proposals/pull/3874 lands
@@ -718,6 +719,7 @@ class TimelinePanel extends React.Component<IProps, IState> {
             const { events, liveEvents } = this.getEvents();
             this.buildLegacyCallEventGroupers(events);
             const lastLiveEvent = liveEvents[liveEvents.length - 1];
+            this.holdReplyStart(ev);
 
             const updatedState: Partial<IState> = {
                 events,
@@ -757,6 +759,30 @@ class TimelinePanel extends React.Component<IProps, IState> {
             });
         });
     };
+
+    /** Leveragers: a new reply taller than the screen is shown from its start, not from its end. */
+    private holdReplyStart(ev: MatrixEvent): void {
+        const messagePanel = this.messagePanel.current;
+        if (!messagePanel || this.context.timelineRenderingType !== TimelineRenderingType.Room) return;
+        const held = messagePanel.getReplyStart();
+        const myUserId = MatrixClientPeg.safeGet().getSafeUserId();
+        const missed =
+            !!held &&
+            !UserActivity.sharedInstance().userActiveRecently() &&
+            !this.props.timelineSet.room?.hasUserReadEvent(myUserId, held.eventId);
+        const next = nextReplyStart(held, ev, myUserId, missed);
+        if (next !== held) messagePanel.setReplyStart(next);
+    }
+
+    /** Leveragers: where to start reading when the room opens on unread messages. */
+    private getUnreadReplyStart(): ReplyStart | null {
+        const room = this.props.timelineSet.room;
+        if (!room || !this.props.manageReadReceipts) return null;
+        if (this.context.timelineRenderingType !== TimelineRenderingType.Room) return null;
+        const myUserId = MatrixClientPeg.safeGet().getSafeUserId();
+        const events = this.state.events.filter((ev) => !shouldHideEvent(ev, this.context));
+        return unreadReplyStart(events, myUserId, (eventId) => room.hasUserReadEvent(myUserId, eventId));
+    }
 
     private hasTimelineSetFor(roomId: string | undefined): boolean {
         return roomId !== undefined && roomId === this.props.timelineSet.room?.roomId;
@@ -1403,10 +1429,11 @@ class TimelinePanel extends React.Component<IProps, IState> {
             offsetBase = 0.5;
         }
 
-        return this.loadTimeline(initialEvent, pixelOffset, offsetBase, props.eventScrollIntoView);
+        return this.loadTimeline(initialEvent, pixelOffset, offsetBase, props.eventScrollIntoView, true);
     }
 
-    private scrollIntoView(eventId?: string, pixelOffset?: number, offsetBase?: number): void {
+    private scrollIntoView(eventId?: string, pixelOffset?: number, offsetBase?: number, atReplyStart = false): void {
+        const replyStart = atReplyStart && !eventId ? this.getUnreadReplyStart() : null;
         const doScroll = (): void => {
             if (!this.messagePanel.current) return;
             if (eventId) {
@@ -1422,6 +1449,7 @@ class TimelinePanel extends React.Component<IProps, IState> {
             } else {
                 debuglog("TimelinePanel scrolling to bottom");
                 this.messagePanel.current.scrollToBottom();
+                if (replyStart) this.messagePanel.current.setReplyStart(replyStart);
             }
         };
 
@@ -1458,8 +1486,17 @@ class TimelinePanel extends React.Component<IProps, IState> {
      *     values mean somewhere in the middle. If omitted, it defaults to 0.
      *
      * @param {boolean?} scrollIntoView whether to scroll the event into view.
+     *
+     * @param {boolean?} atReplyStart Leveragers: without an eventId, stop at the first unread message when
+     *     what is unread is taller than the screen, instead of going to the very bottom.
      */
-    private loadTimeline(eventId?: string, pixelOffset?: number, offsetBase?: number, scrollIntoView = true): void {
+    private loadTimeline(
+        eventId?: string,
+        pixelOffset?: number,
+        offsetBase?: number,
+        scrollIntoView = true,
+        atReplyStart = false,
+    ): void {
         const cli = MatrixClientPeg.safeGet();
         this.timelineWindow = new TimelineWindow(cli, this.props.timelineSet, { windowLimit: this.props.timelineCap });
 
@@ -1493,7 +1530,7 @@ class TimelinePanel extends React.Component<IProps, IState> {
                     }
 
                     if (scrollIntoView) {
-                        this.scrollIntoView(eventId, pixelOffset, offsetBase);
+                        this.scrollIntoView(eventId, pixelOffset, offsetBase, atReplyStart);
                     }
 
                     if (this.props.sendReadReceiptOnLoad) {
