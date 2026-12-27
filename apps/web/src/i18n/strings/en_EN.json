@@ -1709,6 +1709,8 @@
         "table_too_large": "Too large to show as a table, so it is shown as text. Download it to open it in a spreadsheet.",
         "too_large": "This file is larger than %(limit)s MB, the preview limit. Download it to open it.",
         "tree": "Tree",
+        "word_protected": "This Word document is protected by a password, or saved in an older format. Download it to open it in Word.",
+        "word_unreadable": "This Word document cannot be shown here. Download it to open it in Word.",
         "zoom": "Zoom"
     },
     "leveragers_home": {
