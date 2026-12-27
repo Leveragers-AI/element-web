@@ -64,6 +64,7 @@ import { Landmark, LandmarkNavigation } from "../../accessibility/LandmarkNaviga
 import { ModuleApi } from "../../modules/Api.ts";
 import { SDKContext } from "../../contexts/SDKContext.ts";
 import { ResizerViewModel } from "../../viewmodels/structures/ResizerViewModel.ts";
+import { RoomListColumn, RoomListDrawer } from "../views/leveragers/RoomListDrawer";
 
 // We need to fetch each pinned message individually (if we don't already have it)
 // so each pinned message may trigger a request. Limit the number per room for sanity.
@@ -705,10 +706,12 @@ class LoggedInView extends React.Component<IProps, IState> {
                         maxSize="370px"
                         defaultSize="370px"
                     >
-                        {leftPanel}
+                        <RoomListColumn>{leftPanel}</RoomListColumn>
                     </LeftResizablePanelView>
                     <SeparatorView className="mx_Separator" vm={resizerViewModel} />
-                    <Panel className="mx_LeftPanel_panel">{roomView}</Panel>
+                    <Panel className="mx_LeftPanel_panel">
+                        <RoomListDrawer roomList={leftPanel}>{pageElement}</RoomListDrawer>
+                    </Panel>
                 </GroupView>
             );
         } else {

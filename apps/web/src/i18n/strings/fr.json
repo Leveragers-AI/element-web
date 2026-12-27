@@ -1931,6 +1931,10 @@
         "search": "Rechercher un agent",
         "unnamed_room": "Nouvel agent"
     },
+    "leveragers_room_list": {
+        "hide": "Masquer les conversations",
+        "show": "Afficher les conversations"
+    },
     "leveragers_session_lock": {
         "here_action": "Continuer ici",
         "here_description": "Agents s’utilise dans une seule fenêtre à la fois. Continuez ici, et l’autre fenêtre se mettra en pause.",
