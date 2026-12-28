@@ -377,6 +377,20 @@ describe("MessagePanel", function () {
             expect(dots()?.querySelector(".mx_StepLineTile_avatar")).not.toBeNull();
         });
 
+        it.each([
+            ["an account that holds old messages does not", "@bob.tg-1000000001:here", 1],
+            ["a colleague does", "@alice:here", 0],
+        ])("counts who is there with the agent: %s", (_, third, places) => {
+            trackSpy(vi.spyOn(stepLinesOf(room), "getAgent")).mockReturnValue(bobMember.userId);
+            trackSpy(vi.spyOn(room, "getInvitedAndJoinedMemberCount")).mockReturnValue(3);
+            trackSpy(vi.spyOn(room, "getJoinedMembers")).mockReturnValue(
+                ["@me:here", bobMember.userId, third].map((userId) => new RoomMember(room.roomId, userId)),
+            );
+            const { container } = render(getComponent(), clientAndSDKContextRenderOptions(client, sdkContext));
+            expect(container.querySelectorAll(".mx_StepLineTile_waiting")).toHaveLength(places);
+            expect(container.querySelectorAll(".mx_WhoIsTypingTile")).toHaveLength(1 - places);
+        });
+
         it("draws the sentence last, right after the typing tile, which it hides", () => {
             trackSpy(vi.spyOn(stepLinesOf(room), "getText")).mockReturnValue("Je relis le devis");
             const { container } = render(getComponent(), clientAndSDKContextRenderOptions(client, sdkContext));

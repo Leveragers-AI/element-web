@@ -167,6 +167,12 @@ describe("StepLines", () => {
     }
 
     describe("saying that this device looks", () => {
+        it("finds the agent next to the accounts that hold the messages brought from another app", async () => {
+            join(ME, "@camille.tg-1000000001:chat.example", AGENT, "@camille.tg-1000000002:chat.example");
+            await watch();
+            expect(told).toMatchObject([{ on: true, to: [`${AGENT} ONE`, `${AGENT} TWO`] }]);
+        });
+
         it("tells every device of the agent, encrypted, with a key for this room", async () => {
             await watch();
             expect(told).toEqual([
