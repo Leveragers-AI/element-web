@@ -64,6 +64,13 @@ describe("documentViewerForFile", () => {
         expect(documentViewerForFile({ mimetype: "application/pdf" })?.openLabel()).toBe("Open PDF");
     });
 
+    // Leveragers: Word documents, but not the old .doc, nor any other zip.
+    it("picks the Word viewer for a .docx", () => {
+        const viewer = documentViewerForFile({ mimetype: "application/octet-stream", name: "compte-rendu.docx" });
+        expect(viewer?.openLabel()).toBe("Open document");
+        expect(documentViewerForFile({ mimetype: "application/msword", name: "ancien.doc" })).toBeUndefined();
+    });
+
     // Leveragers: text attachments (JSON, CSV, HTML, text and code) open in the text viewer.
     it("picks the text viewer for JSON, CSV and plain text", () => {
         for (const file of [
