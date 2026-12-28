@@ -265,6 +265,7 @@ describe("<RoomSummaryCard />", () => {
     });
 
     it("opens room pinned messages on button click", () => {
+        vi.mocked(useRoomSummaryCardViewModel).mockReturnValue({ ...vmDefaultValues, pinCount: 1 });
         const { getByText } = getComponent();
 
         fireEvent.click(getByText("Pinned messages"));
@@ -286,10 +287,10 @@ describe("<RoomSummaryCard />", () => {
     });
 
     describe("pinning", () => {
-        it("renders pins options", () => {
-            const { getByText } = getComponent();
+        it("renders pins options only when messages are pinned", () => {
+            const { queryByText } = getComponent();
 
-            expect(getByText("Pinned messages")).toBeInTheDocument();
+            expect(queryByText("Pinned messages")).not.toBeInTheDocument();
         });
     });
 

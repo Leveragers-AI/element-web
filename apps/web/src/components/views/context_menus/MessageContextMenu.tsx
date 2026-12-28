@@ -678,8 +678,9 @@ export default class MessageContextMenu extends React.Component<IProps, IState> 
         }
 
         let pinButton: JSX.Element | undefined;
-        if (rightClick && this.state.canPin) {
-            const isPinned = PinningUtils.isPinned(MatrixClientPeg.safeGet(), this.props.mxEvent);
+        const isPinned = PinningUtils.isPinned(MatrixClientPeg.safeGet(), this.props.mxEvent);
+        // Leveragers: messages are no longer pinned here, only unpinned (Arnaud, 2026-12-27)
+        if (rightClick && this.state.canPin && isPinned) {
             pinButton = (
                 <IconizedContextMenuOption
                     icon={isPinned ? <UnpinIcon /> : <PinIcon />}

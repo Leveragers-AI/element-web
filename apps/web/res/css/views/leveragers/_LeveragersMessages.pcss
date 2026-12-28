@@ -171,3 +171,58 @@ Please see LICENSE files in the repository root for full details.
         pointer-events: auto;
     }
 }
+
+/*
+ * Leveragers: with room beside the bubble, the action bar sits there instead, halfway up and without a frame:
+ * right of someone else's message, left of one's own. On a tall message it stays in the visible part.
+ * Below this width (right panel or document open, small window) the bar keeps its place on top of the bubble.
+ */
+@container roomview (width >= 840px) {
+    .mx_RoomView_MessageList
+        [class*="_layoutBubble_"]:not([class*="_stateBubbleContainer_"])
+        [class*="_slotActionBar_"] {
+        --lvg-bar-side: calc(100% + 6px);
+
+        /* Its height is the bubble's: the short bubble rule below reads it. */
+        container: leveragers-action-bar / size;
+        display: flex;
+        width: 240px;
+        inset-block: 0;
+        inset-inline: var(--lvg-bar-side) auto;
+        justify-content: flex-start;
+        pointer-events: none;
+
+        &::before {
+            content: none;
+        }
+
+        > * {
+            position: sticky;
+            inset-block: 12px;
+            margin-block: auto;
+            background: none;
+            border-color: transparent;
+            pointer-events: auto;
+        }
+    }
+
+    .mx_RoomView_MessageList [class*="_layoutBubble_"][class*="_stateOwnEvent_"] [class*="_slotActionBar_"] {
+        inset-inline: auto var(--lvg-bar-side);
+        justify-content: flex-end;
+    }
+}
+
+/* The time shows at the bottom of that same side: beside a one or two line bubble, the bar goes after it. */
+@container leveragers-action-bar (height < 80px) {
+    [class*="_slotActionBar_"] > * {
+        margin-inline: 48px;
+    }
+}
+
+/*
+ * Leveragers: the « new messages » line stays behind the action bar. The theme animates the last message in,
+ * which gives it a layer of its own: with a z-index, the line went over that message's bar.
+ */
+.mx_MessagePanel_myReadMarker > hr {
+    z-index: auto;
+}
