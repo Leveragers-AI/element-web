@@ -379,6 +379,13 @@ describe("MessagePanel", function () {
             expect(dots()?.querySelector(".mx_StepLineTile_avatar")).not.toBeNull();
         });
 
+        it("draws the sentence last, right after the typing tile, which it hides", () => {
+            trackSpy(vi.spyOn(stepLinesOf(room), "getText")).mockReturnValue("Je relis le devis");
+            const { container } = render(getComponent(), clientAndSDKContextRenderOptions(client, sdkContext));
+            expect(within(container).getByRole("status")).toHaveTextContent("Je relis le devis");
+            expect(container.querySelector(".mx_WhoIsTypingTile + .mx_StepLineTile:last-child")).not.toBeNull();
+        });
+
         it("brings the dots of the agent back when it goes on after a message, not when it is done", () => {
             trackSpy(vi.spyOn(stepLinesOf(room), "getAgent")).mockReturnValue(bobMember.userId);
             const work = agentAtWorkIn(room);
@@ -397,13 +404,6 @@ describe("MessagePanel", function () {
             mayBeDone.mockReturnValue(false);
             act(() => changed());
             expect(dots()).not.toBeNull();
-        });
-
-        it("draws the sentence last, right after the typing tile, which it hides", () => {
-            trackSpy(vi.spyOn(stepLinesOf(room), "getText")).mockReturnValue("Je relis le devis");
-            const { container } = render(getComponent(), clientAndSDKContextRenderOptions(client, sdkContext));
-            expect(within(container).getByRole("status")).toHaveTextContent("Je relis le devis");
-            expect(container.querySelector(".mx_WhoIsTypingTile + .mx_StepLineTile:last-child")).not.toBeNull();
         });
     });
 
