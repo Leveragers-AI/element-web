@@ -22,13 +22,10 @@ import { _t } from "../../languageHandler";
 import { agentAtWorkIn } from "./AgentAtWork";
 import { stepLinesOf } from "./StepLines";
 
-const DOTS: Line = { text: "", since: 0 };
-
 /** How long a sentence stays before the next one takes its place: the time to read it. */
 const readingTime = (text: string): number => Math.max(2200, 900 + 45 * text.length);
 
 interface Line {
-    /** Empty: the three dots, which the first sentence replaces. */
     text: string;
     /** When it came on screen. */
     since: number;
@@ -39,13 +36,13 @@ interface Line {
  * and only the latest waits; no sentence at all takes effect at once.
  */
 function useReadableLines(text: string | undefined): Line[] {
-    // A room that is opened again shows the sentence it had at once, not the dots first.
+    // A room that is opened again shows the sentence it had at once, not the dots alone first.
     const [lines, setLines] = useState<Line[]>(() => (text ? [{ text, since: Date.now() }] : []));
     const current = lines.at(-1);
 
     useEffect(() => {
         if (text === current?.text) return;
-        const show = (): void => setLines(text ? [current ?? DOTS, { text, since: Date.now() }] : []);
+        const show = (): void => setLines(text ? [...(current ? [current] : []), { text, since: Date.now() }] : []);
         const wait = text && current ? current.since + readingTime(current.text) - Date.now() : 0;
         if (wait <= 0) return show();
         const timer = setTimeout(show, wait);
@@ -96,7 +93,7 @@ function AgentTile({
     className,
     children,
 }: PropsWithChildren<AgentProps & { className?: string }>): JSX.Element {
-    // The dots and the first sentence are two tiles: on the clock of the page, the avatar and the dots do not start over
+    // The dots alone and the dots with a sentence are two tiles: on the clock of the page, the wave does not start over
     // from one to the other.
     const [clock] = useState(
         () => ({ "--mx-step-line-clock": `${-Math.round(performance.now())}ms` }) as CSSProperties,
@@ -143,7 +140,7 @@ interface Props {
     onHidden: () => void;
 }
 
-/** Leveragers: while the agent of the room works, one sentence about what it is doing, in place of the typing dots. */
+/** Leveragers: while the agent of the room works, the dots and one sentence about what it is doing. */
 export function StepLineTile({ room, agentContinues, onShown, onHidden }: Props): JSX.Element | null {
     const steps = stepLinesOf(room);
     const lines = useReadableLines(useSyncExternalStore(steps.watch, steps.getText));
@@ -169,6 +166,7 @@ export function StepLineTile({ room, agentContinues, onShown, onHidden }: Props)
     return (
         <AgentTile room={room} agent={steps.getAgent()} continues={agentContinues()}>
             <div className="mx_StepLineTile_line" ref={line}>
+                <Dots />
                 <div className="mx_StepLineTile_sentences" role="status">
                     {lines.map(({ text, since }) => (
                         <span
@@ -179,7 +177,7 @@ export function StepLineTile({ room, agentContinues, onShown, onHidden }: Props)
                             })}
                             aria-hidden={since !== current.since || undefined}
                         >
-                            {text || <Dots />}
+                            {text}
                         </span>
                     ))}
                 </div>

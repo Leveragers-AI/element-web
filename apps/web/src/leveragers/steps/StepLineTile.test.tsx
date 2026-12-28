@@ -71,11 +71,20 @@ describe("<StepLineTile />", () => {
         expect(shown()).toBe(SHORT);
     });
 
-    it("lets the dots leave when the first sentence comes, without reading them aloud", () => {
+    it("keeps the same dots in front of the sentences, without reading them aloud", () => {
+        const dots = (): Element | null => document.querySelector(".mx_StepLineTile_dots + [role='status']");
+        const wave = (): Element | null => document.querySelector(".mx_StepLineTile_dots");
         say(SHORT);
-        expect(leaving()?.querySelector(".mx_StepLineTile_dots")).not.toBeNull();
-        expect(leaving()).toHaveAttribute("aria-hidden", "true");
-        expect(screen.getByRole("status").textContent).toBe(SHORT);
+        const before = wave();
+        expect(dots()).not.toBeNull();
+        expect(before).toHaveAttribute("aria-hidden", "true");
+        // Nothing to replace: the first sentence comes at once, beside them.
+        expect(leaving()).toBeNull();
+        say(LONG);
+        wait(10_000);
+        expect(shown()).toBe(LONG);
+        // Not drawn again: their wave goes on.
+        expect(wave()).toBe(before);
     });
 
     it("shows the sentence of the moment from the first drawing of a room that is opened again", () => {
