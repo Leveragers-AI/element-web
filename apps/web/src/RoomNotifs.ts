@@ -23,6 +23,7 @@ import { doesRoomHaveUnreadMessages, doesRoomOrThreadHaveUnreadMessages } from "
 import { EffectiveMembership, getEffectiveMembership, isKnockDenied } from "./utils/membership";
 import SettingsStore from "./settings/SettingsStore";
 import { getMarkedUnreadState } from "./utils/notifications";
+import { countUnreadFrom } from "./utils/leveragers/unreadFrom";
 
 /**
  * Gets all pending events in a room that have a status of `EventStatus.NOT_SENT`
@@ -299,7 +300,8 @@ export function determineUnreadState(
     );
     const greyNotifs = getUnreadNotificationCount(room, NotificationCountType.Total, includeThreads ?? false, threadId);
 
-    const trueCount = greyNotifs || redNotifs;
+    // Leveragers: a room marked unread from a message counts the messages from there
+    const trueCount = Math.max(greyNotifs || redNotifs, threadId ? 0 : countUnreadFrom(room));
     if (redNotifs > 0) {
         return { symbol: null, count: trueCount, level: NotificationLevel.Highlight, invited: false };
     }
