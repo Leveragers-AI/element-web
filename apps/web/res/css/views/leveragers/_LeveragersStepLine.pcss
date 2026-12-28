@@ -101,7 +101,22 @@ Please see LICENSE files in the repository root for full details.
 }
 
 /* The dots only leave if they were there. */
-.mx_StepLineTile_sentence_leaving > /* The wave of the typing dots in the theme of config.json (lv-frappe): each dot rises, grows and darkens after the one
+.mx_StepLineTile_sentence_leaving > .mx_StepLineTile_dots {
+    visibility: hidden;
+}
+
+.mx_StepLineTile_waiting + .mx_StepLineTile .mx_StepLineTile_dots {
+    visibility: visible;
+}
+
+.mx_StepLineTile_elapsed {
+    flex: none;
+    font-size: $font-13px;
+    font-variant-numeric: tabular-nums;
+    color: var(--mx-step-line-color);
+}
+
+/* The wave of the typing dots in the theme of config.json (lv-frappe): each dot rises, grows and darkens after the one
    before, without a pause. */
 .mx_StepLineTile_dots {
     display: inline-flex;
