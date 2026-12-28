@@ -148,6 +148,7 @@ const useSearchInput = (
 
     const onUpdateSearchInput = (e: React.KeyboardEvent<HTMLInputElement>): void => {
         if (searchInputRef.current && e.key === Key.ESCAPE) {
+            e.stopPropagation(); // Leveragers: the conversation would go back to its latest message
             searchInputRef.current.value = "";
             onSearchCancel?.();
         }

@@ -53,6 +53,7 @@ import { type IOOBData } from "../../../../stores/ThreepidInviteStore.ts";
 import { MainSplitContentType } from "../../../../contexts/RoomContext.ts";
 import defaultDispatcher from "../../../../dispatcher/dispatcher.ts";
 import { Action } from "../../../../dispatcher/actions.ts";
+import { endRoomSearch } from "../../../../utils/leveragers/roomSearch.ts";
 import { RoomSettingsTab } from "../../dialogs/RoomSettingsDialog-tab";
 import { useScopedRoomContext } from "../../../../contexts/ScopedRoomContext.tsx";
 import { ToggleableIcon } from "./toggle/ToggleableIcon.tsx";
@@ -361,6 +362,7 @@ function RoomHeaderButtons({ room, extraButtons }: { room: Room; extraButtons?: 
                 <IconButton
                     onClick={(evt) => {
                         evt.stopPropagation();
+                        if (!sdkContext.rightPanelStore.isOpenForRoom(room.roomId)) endRoomSearch(room.roomId);
                         sdkContext.rightPanelStore.showOrHidePhase(RightPanelPhases.RoomSummary);
                     }}
                     aria-label={_t("right_panel|room_summary_card|title")}
@@ -475,7 +477,11 @@ export default function RoomHeader({
                     onClick={
                         room instanceof LocalRoom
                             ? undefined
-                            : () => sdkContext.rightPanelStore.showOrHidePhase(RightPanelPhases.RoomSummary)
+                            : () => {
+                                  if (!sdkContext.rightPanelStore.isOpenForRoom(room.roomId))
+                                      endRoomSearch(room.roomId);
+                                  sdkContext.rightPanelStore.showOrHidePhase(RightPanelPhases.RoomSummary);
+                              }
                     }
                     className="mx_RoomHeader_infoWrapper"
                     type="button"

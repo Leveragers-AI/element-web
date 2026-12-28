@@ -113,7 +113,8 @@ export default class RightPanelStore extends ReadyWatchingStore {
             }
 
             case Action.FocusMessageSearch: {
-                if (this.currentCard.phase !== RightPanelPhases.RoomSummary) {
+                // Leveragers: a closed panel has no field to focus yet, and what is typed next would go to the conversation.
+                if (!this.isOpen || this.currentCard.phase !== RightPanelPhases.RoomSummary) {
                     this.setCard({ phase: RightPanelPhases.RoomSummary, state: { focusRoomSearch: true } });
                 }
                 this.show(null);

@@ -207,6 +207,7 @@ const RoomSummaryCardView: React.FC<IProps> = ({
             <Search
                 placeholder={_t("room|search|placeholder")}
                 name="room_message_search"
+                autoComplete="off"
                 onChange={(e) => onSearchChange(e.currentTarget.value)}
                 value={searchState.term}
                 className="mx_no_textinput"

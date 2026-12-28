@@ -15,6 +15,7 @@ import {
     MsgType,
     RelationType,
     type Room,
+    RoomEvent,
 } from "matrix-js-sdk/src/matrix";
 
 import { stripPlainReply } from "../Reply";
@@ -39,6 +40,8 @@ const SLICE = 500;
 /** While typing, the server is only asked once the word has settled. */
 const SETTLE_MS = 300;
 const REQUEST_TIMEOUT_MS = 30_000;
+/** However long the server asks to wait, a search goes on or says it is cut. */
+const MAX_RETRY_MS = 30_000;
 /** On a new computer the keys arrive after the messages: wait while they keep coming. */
 const KEYS_QUIET_MS = 3000;
 const KEYS_MAX_MS = 20_000;
@@ -77,14 +80,17 @@ export interface RoomSearchState {
 interface Card extends FoundMessage {
     /** Order in the conversation: the higher, the more recent. */
     position: number;
-    /** The search that compared it last. */
-    comparedBy?: number;
+    /** The words it was compared with last. */
+    comparedWith?: string[];
     pending?: boolean;
 }
 
 const IDLE: RoomSearchState = { term: "", status: "idle", results: [], unreadable: 0 };
 
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** The message a deletion is about; where it says it depends on the version of the room. */
+const redactedId = (ev: MatrixEvent): string => (ev.event as any).redacts ?? ev.getContent().redacts ?? "";
 
 const LIGATURES: Record<string, string> = { "œ": "oe", "æ": "ae", "’": "'" };
 
@@ -165,6 +171,8 @@ export class RoomSearch {
     private readonly cards: Card[] = [];
     private readonly byId = new Map<string, Card>();
     private readonly unread = new Map<MatrixEvent, () => void>();
+    /** The latest edit of a message, by the message: going back, our server gives it on its own, before the message. */
+    private readonly edits = new Map<string, MatrixEvent>();
     private results: Card[] = [];
     private run = 0;
     private term = "";
@@ -188,7 +196,17 @@ export class RoomSearch {
     public constructor(
         public readonly client: MatrixClient,
         public readonly room: Room,
-    ) {}
+    ) {
+        room.on(RoomEvent.Redaction, this.onRedaction);
+    }
+
+    /** A message deleted while the results are shown leaves them at once. */
+    private readonly onRedaction = (ev: MatrixEvent): void => {
+        const card = this.byId.get(redactedId(ev));
+        if (!card) return;
+        this.fill(card, {});
+        if (this.state.status !== "idle") this.emit(this.state.status);
+    };
 
     public readonly getState = (): RoomSearchState => this.state;
 
@@ -236,6 +254,7 @@ export class RoomSearch {
 
     public dispose(): void {
         this.run++;
+        this.room.off(RoomEvent.Redaction, this.onRedaction);
         clearSearchHighlight();
         this.listeners.clear();
         this.unread.forEach((stop) => stop());
@@ -300,7 +319,7 @@ export class RoomSearch {
     }
 
     private compare(card: Card): void {
-        card.comparedBy = this.run;
+        card.comparedWith = this.words;
         const at = this.results.indexOf(card);
         const text = card.pending ? "" : fold(`${card.file ?? ""} ${card.text}`);
         const matches = this.words.length > 0 && this.words.every((word) => text.includes(word));
@@ -332,7 +351,7 @@ export class RoomSearch {
             } catch (e) {
                 const busy = e instanceof HTTPError && e.isRateLimitError();
                 if (attempt >= (busy ? 10 : 1)) throw e;
-                await wait((busy && (e as HTTPError).getRetryAfterMs()) || 1000);
+                await wait(Math.min((busy && e.getRetryAfterMs()) || 1000, MAX_RETRY_MS));
             }
         }
     }
@@ -353,6 +372,7 @@ export class RoomSearch {
                 this.headId ??= events[0]?.getId();
                 let position = this.cards[this.cards.length - 1]?.position ?? 0;
                 for (const ev of events) {
+                    this.keepEdit(ev, false);
                     const card = this.toCard(ev, --position);
                     if (card) this.cards.push(card);
                     this.oldest = ev.getTs();
@@ -385,14 +405,20 @@ export class RoomSearch {
         if (!events.length) return;
         this.headId = events[0].getId();
 
+        for (const ev of [...events].reverse()) this.keepEdit(ev, true);
         const changed = new Set<string>();
         for (const ev of events) {
             const target = this.byId.get(ev.getRelation()?.event_id ?? "");
-            if (ev.isRelation(RelationType.Replace) && target && target.sender === ev.getSender()) {
+            if (
+                ev.isRelation(RelationType.Replace) &&
+                target &&
+                target.sender === ev.getSender() &&
+                !ev.isDecryptionFailure()
+            ) {
                 if (!changed.has(target.id)) this.fill(target, ev.getContent()["m.new_content"] ?? {});
                 changed.add(target.id);
             }
-            const deleted = this.byId.get((ev.event as any).redacts ?? ev.getContent().redacts ?? "");
+            const deleted = this.byId.get(redactedId(ev));
             if (ev.getType() === EventType.RoomRedaction && deleted) this.fill(deleted, {});
         }
         let position = this.cards[0]?.position ?? 0;
@@ -402,16 +428,31 @@ export class RoomSearch {
         cards.forEach((card) => this.compare(card));
     }
 
+    private keepEdit(ev: MatrixEvent, newer: boolean): void {
+        const id = ev.isRelation(RelationType.Replace) ? ev.getRelation()?.event_id : undefined;
+        if (id && (newer || !this.edits.has(id))) this.edits.set(id, ev);
+    }
+
+    /** The latest version of a message: the one that came with it, else the one read on its own. */
+    private editOf(ev: MatrixEvent): MatrixEvent | undefined {
+        const edit = ev.replacingEvent() ?? this.edits.get(ev.getId() ?? "");
+        return edit?.getSender() === ev.getSender() ? edit : undefined;
+    }
+
+    private contentOf(ev: MatrixEvent): Record<string, any> {
+        return this.editOf(ev)?.getContent()["m.new_content"] ?? ev.getContent();
+    }
+
     private toCard(ev: MatrixEvent, position: number): Card | undefined {
         const id = ev.getId();
         const sender = ev.getSender();
         if (!id || !sender || this.byId.has(id) || ev.isRedacted() || ev.isRelation(RelationType.Replace)) return;
-        const pending = ev.isDecryptionFailure() || !!ev.replacingEvent()?.isDecryptionFailure();
+        const pending = ev.isDecryptionFailure() || !!this.editOf(ev)?.isDecryptionFailure();
         if (!pending && ev.getType() !== EventType.RoomMessage) return;
         const card: Card = { id, sender, ts: ev.getTs(), text: "", position, pending };
         if (pending) this.waitFor(ev, card);
         else {
-            const content = readContent(ev.getContent());
+            const content = readContent(this.contentOf(ev));
             if (!content) return;
             Object.assign(card, content);
         }
@@ -424,19 +465,19 @@ export class RoomSearch {
         card.text = read?.text ?? "";
         card.file = read?.file;
         card.pending = false;
-        if (card.comparedBy === this.run) this.compare(card);
+        if (card.comparedWith === this.words) this.compare(card);
     }
 
     /** The key may still come: the crypto keeps trying, and tells when it could read the message. */
     private waitFor(ev: MatrixEvent, card: Card): void {
-        const parts = [ev, ev.replacingEvent()].filter((part) => !!part);
+        const parts = [ev, this.editOf(ev)].filter((part) => !!part);
         const onDecrypted = (): void => {
             if (parts.some((part) => part.isDecryptionFailure())) return;
             stop();
             this.unread.delete(ev);
             this.lastKeyAt = Date.now();
             const isMessage = ev.getType() === EventType.RoomMessage && !ev.isRelation(RelationType.Replace);
-            this.fill(card, isMessage ? ev.getContent() : {});
+            this.fill(card, isMessage ? this.contentOf(ev) : {});
             if (this.state.status !== "reading" && this.state.status !== "idle") this.emit(this.state.status);
         };
         const stop = (): void => parts.forEach((part) => part.off(MatrixEventEvent.Decrypted, onDecrypted));
@@ -474,6 +515,11 @@ export function getRoomSearch(client: MatrixClient, room: Room): RoomSearch {
         current = new RoomSearch(client, room);
     }
     return current;
+}
+
+/** Room info shows the room again, not the results of a search whose panel was closed. */
+export function endRoomSearch(roomId: string): void {
+    if (current?.room.roomId === roomId) current.search("");
 }
 
 /** Forgets what was read in this room, when it leaves the screen. */

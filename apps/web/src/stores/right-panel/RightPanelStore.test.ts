@@ -349,6 +349,18 @@ describe("RightPanelStore", () => {
         });
     });
 
+    it("focuses the room search from a closed panel whose last card is the room's (Leveragers)", async () => {
+        await viewRoom("!1:example.org");
+        store.setCard({ phase: RightPanelPhases.RoomSummary }, true);
+        store.togglePanel(null);
+        defaultDispatcher.dispatch({ action: Action.FocusMessageSearch }, true);
+        expect(store.isOpen).toBe(true);
+        expect(store.currentCard).toMatchObject({
+            phase: RightPanelPhases.RoomSummary,
+            state: { focusRoomSearch: true },
+        });
+    });
+
     it("doesn't restore member info cards when switching back to a room", async () => {
         await viewRoom("!1:example.org");
         store.setCards(

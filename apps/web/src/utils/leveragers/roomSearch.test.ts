@@ -8,7 +8,14 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MatrixError, type MatrixClient, MatrixEvent, type Room } from "matrix-js-sdk/src/matrix";
+import {
+    MatrixError,
+    type MatrixClient,
+    MatrixEvent,
+    type Room,
+    RoomEvent,
+    TypedEventEmitter,
+} from "matrix-js-sdk/src/matrix";
 
 import { findWords, fold, READ_BEFORE_PAUSE, readContent, RESULTS_BEFORE_PAUSE, RoomSearch } from "./roomSearch";
 
@@ -75,6 +82,7 @@ describe("the search of a room", () => {
     let live: MatrixEvent[];
     const createMessagesRequest = vi.fn();
     let search: RoomSearch;
+    let room: Room;
     const message = (id: string, body: string, day: number, more: object = {}): MatrixEvent =>
         new MatrixEvent({
             event_id: id,
@@ -123,7 +131,10 @@ describe("the search of a room", () => {
             getEventMapper: () => (ev: MatrixEvent) => ev,
             decryptEventIfNeeded: async () => {},
         } as unknown as MatrixClient;
-        const room = { roomId: "!r", getLiveTimeline: () => ({ getEvents: () => live }) } as unknown as Room;
+        room = Object.assign(new TypedEventEmitter(), {
+            roomId: "!r",
+            getLiveTimeline: () => ({ getEvents: () => live }),
+        }) as unknown as Room;
         search = new RoomSearch(client, room);
     });
     afterEach(() => {
@@ -268,6 +279,59 @@ describe("the search of a room", () => {
         search.search("rien");
         await settle(1000);
         expect(search.getState().status).toBe("done");
+    });
+
+    /** An edit as our server gives it: an event of its own, after the message. */
+    const edit = (id: string, of: string, body: string, day: number, sender = "@kimi:s"): MatrixEvent =>
+        message(id, `* ${body}`, day, {
+            sender,
+            content: {
+                "msgtype": "m.text",
+                "body": `* ${body}`,
+                "m.new_content": { msgtype: "m.text", body },
+                "m.relates_to": { rel_type: "m.replace", event_id: of },
+            },
+        });
+
+    it("searches the latest text of an edited message, never the text it replaced", async () => {
+        history.push(
+            edit("$4", "$1", "Rendez-vous annulé", 3),
+            edit("$5", "$2", "Lenoir, un brouillon", 4),
+            edit("$6", "$2", "Lenoir a signé", 5),
+            edit("$7", "$3", "Rien", 6, "@other:s"),
+        );
+        search.search("lenoir");
+        await settle();
+        expect(search.getState().results.map(({ id, text }) => [id, text])).toEqual([
+            ["$3", "Le devis LENOIR est signé"],
+            ["$2", "Lenoir a signé"],
+        ]);
+        search.search("brouillon");
+        await settle();
+        expect(ids()).toEqual([]);
+    });
+
+    it("takes out a message deleted while the results are shown", async () => {
+        search.search("lenoir");
+        await settle();
+        room.emit(RoomEvent.Redaction, message("$4", "", 3, { type: "m.room.redaction", redacts: "$3" }), room);
+        expect(ids()).toEqual(["$1"]);
+    });
+
+    it("still adds a message whose key comes after the search went further", async () => {
+        const late = locked("$late", 19_000);
+        history = [
+            ...Array.from({ length: 2 * READ_BEFORE_PAUSE }, (_, i) => message(`$${i}`, "autre", i)),
+            message("$near", "Lenoir", 18_999),
+            late,
+        ];
+        search.search("lenoir");
+        await settle(30_000);
+        expect(search.getState().status).toBe("paused");
+        search.more();
+        await settle(30_000);
+        late.open("Lenoir encore");
+        expect(ids()).toEqual(["$late", "$near"]);
     });
 
     it("skips voice messages and older versions of an edited message", async () => {
