@@ -344,6 +344,18 @@ describe("RoomListViewModel", () => {
             expect(viewModel.getSnapshot().roomListState.activeRoomIndex).toBe(1);
         });
 
+        it("marks the room already open when the list is created again (Leveragers)", async () => {
+            vi.spyOn(sdkContext.roomViewStore, "getRoomId").mockReturnValue("!room2:server");
+            viewModel = new RoomListViewModel({
+                client: matrixClient,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
+            });
+            await flushPromises();
+            expect(viewModel.getSnapshot().roomListState.activeRoomIndex).toBe(1);
+        });
+
         it("should return undefined active room index when no room is selected", async () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,

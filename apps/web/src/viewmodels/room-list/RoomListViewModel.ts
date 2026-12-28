@@ -345,6 +345,9 @@ export class RoomListViewModel
 
         // A room may already be open when the list is created
         this.onRoomViewStoreUpdate();
+        // Leveragers: the list is created again when it moves between its column and the drawer of a narrow window
+        // (RoomListDrawer.tsx). Element only marks the open room when it changes.
+        if (props.roomViewStore.getRoomId()) void this.updateRoomListData();
     }
 
     private readonly onRoomViewStoreUpdate = (): void => {

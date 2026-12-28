@@ -147,7 +147,10 @@ export const SpaceButton = <T extends keyof HTMLElementTagNameMap>({
     const activateSpace = (): void => {
         if (spaceKey) sdkContext.spaceStore.setActiveSpace(spaceKey);
     };
-    const onClick = props.onClick ?? withRoomList(selected, selected && space ? viewSpaceHome : activateSpace);
+    // Leveragers: an invitation is answered in the conversation's place, the list must not cover it
+    const isInvite = space?.getMyMembership() === KnownMembership.Invite;
+    const activate = selected && space ? viewSpaceHome : activateSpace;
+    const onClick = props.onClick ?? (isInvite ? activate : withRoomList(selected, activate));
 
     return (
         <AccessibleButton

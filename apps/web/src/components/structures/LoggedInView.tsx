@@ -22,7 +22,7 @@ import {
 } from "matrix-js-sdk/src/matrix";
 import { type MatrixCall } from "matrix-js-sdk/src/webrtc/call";
 import classNames from "classnames";
-import { GroupView, SeparatorView, Panel, LeftResizablePanelView } from "@element-hq/web-shared-components";
+import { GroupView, SeparatorView, LeftResizablePanelView } from "@element-hq/web-shared-components";
 
 import { isOnlyCtrlOrCmdKeyEvent, Key } from "../../Keyboard";
 import PageTypes from "../../PageTypes";
@@ -64,7 +64,7 @@ import { Landmark, LandmarkNavigation } from "../../accessibility/LandmarkNaviga
 import { ModuleApi } from "../../modules/Api.ts";
 import { SDKContext } from "../../contexts/SDKContext.ts";
 import { ResizerViewModel } from "../../viewmodels/structures/ResizerViewModel.ts";
-import { RoomListColumn, RoomListDrawer } from "../views/leveragers/RoomListDrawer";
+import { RoomListColumn, RoomListDrawer, RoomPanel } from "../views/leveragers/RoomListDrawer";
 
 // We need to fetch each pinned message individually (if we don't already have it)
 // so each pinned message may trigger a request. Limit the number per room for sanity.
@@ -709,9 +709,9 @@ class LoggedInView extends React.Component<IProps, IState> {
                         <RoomListColumn>{leftPanel}</RoomListColumn>
                     </LeftResizablePanelView>
                     <SeparatorView className="mx_Separator" vm={resizerViewModel} />
-                    <Panel className="mx_LeftPanel_panel">
+                    <RoomPanel>
                         <RoomListDrawer roomList={leftPanel}>{pageElement}</RoomListDrawer>
-                    </Panel>
+                    </RoomPanel>
                 </GroupView>
             );
         } else {

@@ -7,6 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 import React, { type JSX, type PropsWithChildren, type ReactNode, useEffect, useRef } from "react";
 import SidebarIcon from "@vector-im/compound-design-tokens/assets/web/icons/sidebar";
+import { Panel } from "@element-hq/web-shared-components";
 
 import { _t } from "../../../languageHandler";
 import defaultDispatcher from "../../../dispatcher/dispatcher";
@@ -22,6 +23,15 @@ import {
 /** The room list in its usual column; nothing there on a narrow window, where RoomListDrawer has it. */
 export function RoomListColumn({ children }: PropsWithChildren): JSX.Element | null {
     return useNarrowWindow() ? null : <>{children}</>;
+}
+
+/** The conversation's column. On a narrow window its edge cannot be dragged: the list beside it is hidden. */
+export function RoomPanel({ children }: PropsWithChildren): JSX.Element {
+    return (
+        <Panel className="mx_LeftPanel_panel" disabled={useNarrowWindow()}>
+            {children}
+        </Panel>
+    );
 }
 
 /**
@@ -56,8 +66,13 @@ export function RoomListDrawer({ roomList, children }: PropsWithChildren<{ roomL
         if (!open) return;
         const onKeyDown = (ev: KeyboardEvent): void => {
             // A menu or a dialog opened from the list closes first: its focus is outside the drawer.
-            const target = ev.target as Node;
-            const ours = target === document.body || target === button.current || drawer.current?.contains(target);
+            // The space bar stays beside the drawer and opens it.
+            const target = ev.target as Element;
+            const ours =
+                target === document.body ||
+                target === button.current ||
+                drawer.current?.contains(target) ||
+                target.closest(".mx_SpacePanel");
             if (ev.key !== "Escape" || ev.defaultPrevented || !ours) return;
             ev.preventDefault();
             closeRoomList();
@@ -94,6 +109,8 @@ export function RoomListDrawer({ roomList, children }: PropsWithChildren<{ roomL
                     >
                         {roomList}
                     </div>
+                    {/* From the keyboard, Escape and the button above close the list */}
+                    {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events */}
                     <div className="mx_LeveragersRoomListDrawer_veil" data-open={open} onClick={dismiss} />
                 </>
             )}

@@ -73,10 +73,11 @@ export class LandmarkNavigation {
 const landmarkToDomElementMap: Record<Landmark, () => HTMLElement | null | undefined> = {
     [Landmark.ACTIVE_SPACE_BUTTON]: () => document.querySelector<HTMLElement>(".mx_SpaceButton_active"),
 
-    [Landmark.ROOM_SEARCH]: () => document.querySelector<HTMLElement>("#room-list-search-button"),
+    [Landmark.ROOM_SEARCH]: () => document.querySelector<HTMLElement>("#room-list-search-button:not([inert] *)"),
     [Landmark.ROOM_LIST]: () =>
-        document.querySelector<HTMLElement>(".mx_RoomListItemView_selected") ||
-        document.querySelector<HTMLElement>(".mx_RoomListItemView"),
+        // Leveragers: not in the closed drawer of a narrow window, which cannot take the focus
+        document.querySelector<HTMLElement>(".mx_RoomListItemView_selected:not([inert] *)") ||
+        document.querySelector<HTMLElement>(".mx_RoomListItemView:not([inert] *)"),
 
     [Landmark.MESSAGE_COMPOSER_OR_HOME]: () => {
         const isComposerOpen = !!document.querySelector(".mx_MessageComposer");

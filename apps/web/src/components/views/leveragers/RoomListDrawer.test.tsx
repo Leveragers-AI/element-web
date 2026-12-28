@@ -110,6 +110,17 @@ describe("RoomListDrawer", () => {
         expect(show()).toHaveFocus();
     });
 
+    it("closes with Escape from the space bar, which opened it", () => {
+        const bar = document.body.appendChild(document.createElement("div"));
+        bar.className = "mx_SpacePanel";
+        const space = bar.appendChild(document.createElement("button"));
+        renderBoth();
+        fireEvent.click(show());
+        fireEvent.keyDown(space, { key: "Escape" });
+        expect(isOpen()).toBe(false);
+        bar.remove();
+    });
+
     it("stays open when Escape closes something opened from the list", () => {
         renderBoth();
         const menu = document.body.appendChild(document.createElement("button"));
