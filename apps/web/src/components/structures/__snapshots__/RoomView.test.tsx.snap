@@ -1235,8 +1235,34 @@ exports[`RoomView > should hide the composer when hideComposer=true 1`] = `
             </div>
           </button>
           <button
-            aria-label="Room info"
+            aria-label="Search this conversation"
             aria-labelledby="react-use-id-4"
+            class="_icon-button"
+            data-kind="primary"
+            role="button"
+            style="--cpd-icon-button-size: 32px;"
+            tabindex="0"
+          >
+            <div
+              class="_indicator-icon"
+              style="--cpd-icon-button-size: 100%;"
+            >
+              <svg
+                fill="currentColor"
+                height="1em"
+                viewBox="0 0 24 24"
+                width="1em"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M15.05 16.463a7.5 7.5 0 1 1 1.414-1.414l3.243 3.244a1 1 0 0 1-1.414 1.414zM16 10.5a5.5 5.5 0 1 0-11 0 5.5 5.5 0 0 0 11 0"
+                />
+              </svg>
+            </div>
+          </button>
+          <button
+            aria-label="Room info"
+            aria-labelledby="react-use-id-5"
             class="_icon-button"
             data-kind="primary"
             role="button"
@@ -1266,7 +1292,7 @@ exports[`RoomView > should hide the composer when hideComposer=true 1`] = `
           >
             <div
               aria-label="0 members"
-              aria-labelledby="react-use-id-5"
+              aria-labelledby="react-use-id-6"
               class="mx_AccessibleButton mx_FacePile"
               role="button"
               tabindex="0"
