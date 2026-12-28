@@ -9,7 +9,14 @@ Please see LICENSE files in the repository root for full details.
 
 import { describe, expect, it, vi } from "vitest";
 
-import { fitScale, piesBelowTitle, startPptxUsercontent, tidySlide, withFallbackFont } from "./pptxUsercontent";
+import {
+    fitScale,
+    piesBelowTitle,
+    startPptxUsercontent,
+    StillCharts,
+    tidySlide,
+    withFallbackFont,
+} from "./pptxUsercontent";
 
 vi.mock("@aiden0z/pptx-renderer", () => ({ RECOMMENDED_ZIP_LIMITS: {} }));
 
@@ -48,6 +55,14 @@ describe("tidySlide", () => {
 
         expect(tidySlide(element)).toBe(false);
         expect(element.textContent).toBe("À compléterImage not found");
+    });
+});
+
+describe("StillCharts", () => {
+    it("shows no tooltip: the library writes the text of the deck into them as HTML", () => {
+        const setOption = vi.fn();
+        new StillCharts().add({ setOption, getOption: () => ({}), getHeight: () => 100 } as any);
+        expect(setOption).toHaveBeenCalledWith(expect.objectContaining({ tooltip: { show: false } }));
     });
 });
 

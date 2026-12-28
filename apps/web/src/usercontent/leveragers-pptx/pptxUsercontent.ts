@@ -113,7 +113,7 @@ interface Chart {
         title?: { text?: string; top?: unknown; textStyle?: { fontSize?: number } }[];
         series?: PieSeries[];
     };
-    setOption(option: { animation?: boolean; series?: PieSeries[] }): void;
+    setOption(option: { animation?: boolean; tooltip?: { show: boolean }; series?: PieSeries[] }): void;
 }
 
 /** A length of ECharts in pixels: a number, or a percentage of `whole`. */
@@ -151,9 +151,10 @@ export function piesBelowTitle(chart: Pick<Chart, "getWidth" | "getHeight" | "ge
 }
 
 /** The charts of a slide, in their final state at once: a slide is drawn again each time it scrolls into view. */
-class StillCharts extends Set<Chart> {
+export class StillCharts extends Set<Chart> {
     public add(chart: Chart): this {
-        chart.setOption({ animation: false });
+        // The library writes the name of a series into its tooltips as HTML: a deck could send the frame to another site.
+        chart.setOption({ animation: false, tooltip: { show: false } });
         const series = piesBelowTitle(chart);
         if (series) chart.setOption({ series });
         return super.add(chart);
