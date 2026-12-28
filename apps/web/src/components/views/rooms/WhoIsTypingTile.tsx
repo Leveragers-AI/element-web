@@ -13,6 +13,8 @@ import * as WhoIsTyping from "../../../WhoIsTyping";
 import Timer from "../../../utils/Timer";
 import { MatrixClientPeg } from "../../../MatrixClientPeg";
 import MemberAvatar from "../avatars/MemberAvatar";
+import { stepLinesOf } from "../../../leveragers/steps/StepLines";
+import { StepLineWaitingTile } from "../../../leveragers/steps/StepLineTile";
 
 interface IProps {
     // the room this statusbar is representing.
@@ -22,6 +24,8 @@ interface IProps {
     // Number of names to display in typing indication. E.g. set to 3, will
     // result in "X, Y, Z and 100 others are typing."
     whoIsTypingLimit: number;
+    /** Leveragers: whether the agent of the room has just written the last message. */
+    agentContinues?: () => boolean;
 }
 
 interface IState {
@@ -204,6 +208,19 @@ export default class WhoIsTypingTile extends React.Component<IProps, IState> {
         const typingString = WhoIsTyping.whoIsTypingString(usersTyping, this.props.whoIsTypingLimit);
         if (!typingString) {
             return null;
+        }
+
+        // Leveragers: alone with an agent that says what it is doing, its dots are already in the place of that sentence
+        const agent = this.props.room.getInvitedAndJoinedMemberCount() <= 2 && stepLinesOf(this.props.room).getAgent();
+        if (agent && usersTyping.length === 1 && usersTyping[0].userId === agent) {
+            return (
+                <StepLineWaitingTile
+                    room={this.props.room}
+                    agent={agent}
+                    continues={!!this.props.agentContinues?.()}
+                    label={typingString}
+                />
+            );
         }
 
         return (
