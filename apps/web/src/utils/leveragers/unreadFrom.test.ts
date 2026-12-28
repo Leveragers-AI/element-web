@@ -14,7 +14,6 @@ import { stubClient } from "test-utils";
 import { determineUnreadState } from "../../RoomNotifs";
 import { NotificationLevel } from "../../stores/notifications/NotificationLevel";
 import {
-    countUnreadFrom,
     endVisit,
     getUnreadFrom,
     getVisitUnreadFrom,
@@ -22,6 +21,7 @@ import {
     startVisit,
     unreadLineEventId,
 } from "./unreadFrom";
+import { countUnreadFrom } from "./unreadFromCount";
 
 const AGENT = "@kimi:example.org";
 let client: MatrixClient;
@@ -88,6 +88,21 @@ describe("unreadFrom", () => {
         setFlag({ "unread": true, "com.leveragers.from": "$2" });
         expect(countUnreadFrom(room)).toBe(3);
         expect(determineUnreadState(room)).toMatchObject({ count: 3, level: NotificationLevel.Notification });
+    });
+
+    it("does not count room changes as messages", async () => {
+        const rename = new MatrixEvent({
+            type: "m.room.name",
+            state_key: "",
+            room_id: room.roomId,
+            event_id: "$name",
+            sender: AGENT,
+            origin_server_ts: 2,
+            content: { name: "New name" },
+        });
+        await room.addLiveEvents([rename], { addToState: true });
+        setFlag({ "unread": true, "com.leveragers.from": "$2" });
+        expect(countUnreadFrom(room)).toBe(3);
     });
 
     it("shows the room as unread without a number when the message is not loaded", () => {

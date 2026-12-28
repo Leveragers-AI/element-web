@@ -23,7 +23,7 @@ import { doesRoomHaveUnreadMessages, doesRoomOrThreadHaveUnreadMessages } from "
 import { EffectiveMembership, getEffectiveMembership, isKnockDenied } from "./utils/membership";
 import SettingsStore from "./settings/SettingsStore";
 import { getMarkedUnreadState } from "./utils/notifications";
-import { countUnreadFrom } from "./utils/leveragers/unreadFrom";
+import { countUnreadFrom } from "./utils/leveragers/unreadFromCount";
 
 /**
  * Gets all pending events in a room that have a status of `EventStatus.NOT_SENT`

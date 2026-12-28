@@ -5,10 +5,16 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import { type IMarkedUnreadEvent, type MatrixClient, type MatrixEvent, type Room } from "matrix-js-sdk/src/matrix";
+import {
+    EventType,
+    type IMarkedUnreadEvent,
+    type MatrixClient,
+    type MatrixEvent,
+    type Room,
+} from "matrix-js-sdk/src/matrix";
 
-import { eventTriggersUnreadCount } from "../../Unread";
-import { getMarkedUnreadState, MARKED_UNREAD_TYPE_STABLE } from "../notifications";
+// `utils/notifications` is not imported here: it brings in every kind of message, and the menu of a message, which one
+// of them loads, uses this file.
 
 /**
  * "Mark as unread from here". The server ignores a read receipt that goes backwards, so the chosen message
@@ -20,29 +26,14 @@ type MarkedUnreadFrom = IMarkedUnreadEvent & { [FROM_FIELD]?: unknown };
 
 /** The message the room was marked unread from, if any. */
 export function getUnreadFrom(room: Room | null | undefined): string | null {
-    if (!room || !getMarkedUnreadState(room)) return null;
-    const from = room.getAccountData(MARKED_UNREAD_TYPE_STABLE)?.getContent<MarkedUnreadFrom>()[FROM_FIELD];
+    const mark = room?.getAccountData(EventType.MarkedUnread)?.getContent<MarkedUnreadFrom>();
+    const from = mark?.unread ? mark[FROM_FIELD] : undefined;
     return typeof from === "string" && from.startsWith("$") ? from : null;
 }
 
 export async function markUnreadFrom(client: MatrixClient, roomId: string, eventId: string): Promise<void> {
     const content: MarkedUnreadFrom = { unread: true, [FROM_FIELD]: eventId };
-    await client.setRoomAccountData(roomId, MARKED_UNREAD_TYPE_STABLE, content);
-}
-
-/**
- * How many messages from other people there are from the chosen message to the end. 0 when the room is not marked, or
- * when that message is not loaded: the room then shows as unread without a number.
- */
-export function countUnreadFrom(room: Room): number {
-    const from = getUnreadFrom(room);
-    if (!from) return 0;
-    const events = room.getLiveTimeline().getEvents();
-    const start = events.findIndex((ev) => ev.getId() === from);
-    if (start < 0) return 0;
-    return events
-        .slice(start)
-        .filter((ev) => (!ev.threadRootId || ev.isThreadRoot) && eventTriggersUnreadCount(room.client, ev)).length;
+    await client.setRoomAccountData(roomId, EventType.MarkedUnread, content);
 }
 
 // Opening a room clears its flag, so the message is kept here for as long as the room stays open.
