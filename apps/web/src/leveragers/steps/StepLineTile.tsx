@@ -67,7 +67,7 @@ function Elapsed({ since }: { since: number }): JSX.Element | null {
     }, [since, minutes]);
 
     if (minutes < 1) return null;
-    return <span className="mx_StepLineTile_elapsed">{_t("leveragers_steps|minutes", { minutes })}</span>;
+    return <span className="mx_StepLineTile_elapsed">{_t("leveragers_agent_steps|minutes", { minutes })}</span>;
 }
 
 interface AgentProps {
