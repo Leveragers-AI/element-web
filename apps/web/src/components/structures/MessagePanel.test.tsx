@@ -41,6 +41,7 @@ import { ScopedRoomContextProvider } from "../../contexts/ScopedRoomContext.tsx"
 import { ModuleApi } from "../../modules/Api.ts";
 import { CustomComponentsApi } from "../../modules/customComponentApi.ts";
 import { getEventDisplayInfo } from "../../utils/EventRenderingUtils";
+import { stepLinesOf } from "../../leveragers/steps/StepLines";
 
 vi.mock("../../utils/beacon", () => ({
     useBeacon: vi.fn(),
@@ -337,6 +338,52 @@ describe("MessagePanel", function () {
     function isReadMarkerVisible(rmContainer?: Element) {
         return !!rmContainer?.children.length;
     }
+
+    describe("Leveragers: what the agent is doing", () => {
+        beforeEach(() => {
+            vi.spyOn(SettingsStore, "getValue").mockImplementation((arg) => arg === "showTypingNotifications");
+            bobMember.typing = true;
+            room.currentState.members = { [bobMember.userId]: bobMember };
+            client.getRooms = vi.fn().mockReturnValue([]);
+        });
+
+        afterEach(() => {
+            bobMember.typing = false;
+            room.currentState.members = {};
+        });
+
+        it("keeps the typing tile when there is no sentence", () => {
+            const { container } = render(getComponent(), clientAndSDKContextRenderOptions(client, sdkContext));
+            expect(container.querySelectorAll(".mx_WhoIsTypingTile")).toHaveLength(1);
+            expect(within(container).queryByRole("status")).toBeNull();
+        });
+
+        it("puts the dots of the agent that says its steps in the place of its next message", () => {
+            trackSpy(vi.spyOn(stepLinesOf(room), "getAgent")).mockReturnValue(bobMember.userId);
+            const by = (user: string, ts: number): MatrixEvent =>
+                TestUtilsMatrix.mkMessage({ event: true, room: room.roomId, user, msg: "Voilà", ts });
+            const { container, rerender } = render(
+                getComponent({ events: [by(bobMember.userId, Date.now() - 1000), by("@me:here", Date.now())] }),
+                clientAndSDKContextRenderOptions(client, sdkContext),
+            );
+            const dots = (): Element | null => container.querySelector("li:last-child.mx_StepLineTile_waiting");
+            expect(dots()?.querySelector(".mx_StepLineTile_avatar")).not.toBeNull();
+            expect(container.querySelector(".mx_WhoIsTypingTile")).toBeNull();
+            // Its last message is just above, and recent: the next one will join it.
+            rerender(getComponent({ events: [by(bobMember.userId, Date.now() - 1000)] }));
+            expect(dots()).not.toBeNull();
+            expect(dots()?.querySelector(".mx_StepLineTile_avatar")).toBeNull();
+            rerender(getComponent({ events: [by(bobMember.userId, Date.now() - 6 * 60_000)] }));
+            expect(dots()?.querySelector(".mx_StepLineTile_avatar")).not.toBeNull();
+        });
+
+        it("draws the sentence last, right after the typing tile, which it hides", () => {
+            trackSpy(vi.spyOn(stepLinesOf(room), "getText")).mockReturnValue("Je relis le devis");
+            const { container } = render(getComponent(), clientAndSDKContextRenderOptions(client, sdkContext));
+            expect(within(container).getByRole("status")).toHaveTextContent("Je relis le devis");
+            expect(container.querySelector(".mx_WhoIsTypingTile + .mx_StepLineTile:last-child")).not.toBeNull();
+        });
+    });
 
     it("should show the events", function () {
         const { container } = render(getComponent({ events }), clientAndSDKContextRenderOptions(client, sdkContext));
