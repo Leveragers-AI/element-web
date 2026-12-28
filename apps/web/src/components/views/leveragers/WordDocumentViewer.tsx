@@ -25,6 +25,9 @@ import {
 } from "../../../utils/leveragers/wordPreview";
 import { HTML_PREVIEW_SANDBOX, ViewToggle } from "./TextDocumentViewer";
 
+/** Its links only lead to a site, a mail or a phone number, as in a PDF: the page they open is an ordinary one. */
+const WORD_PREVIEW_SANDBOX = `${HTML_PREVIEW_SANDBOX} allow-popups-to-escape-sandbox`;
+
 const loggerWord = logger.getChild("WordDocumentViewer");
 
 function problemMessage(problem: WordProblem): string {
@@ -127,7 +130,7 @@ export function WordDocumentViewer({ media }: { media: DocumentMedia }): JSX.Ele
                     <iframe
                         className="mx_LeveragersTextViewer_html"
                         title={media.name ?? ""}
-                        sandbox={HTML_PREVIEW_SANDBOX}
+                        sandbox={WORD_PREVIEW_SANDBOX}
                         referrerPolicy="no-referrer"
                         srcDoc={preview.srcdoc}
                         style={

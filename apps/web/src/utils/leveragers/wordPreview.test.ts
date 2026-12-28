@@ -68,6 +68,22 @@ describe("wordPreview", () => {
         expect(width).toBe(842);
     });
 
+    it("keeps a picture inside its paragraph, with the text around it", async () => {
+        const drawing =
+            '<w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><wp:extent cx="952500" cy="952500"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:blipFill><a:blip/></pic:blipFill><pic:spPr/></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>';
+        const run = (inside: string): string => `<w:r>${inside}</w:r>`;
+        const { pages } = await shown(
+            await docx(
+                `<w:p><w:pPr><w:jc w:val="center"/></w:pPr>${run("<w:t>Avant</w:t>")}${run(drawing)}${run("<w:t>Après</w:t>")}</w:p>`,
+            ),
+        );
+        const paragraphs = pages[0].querySelectorAll("p");
+        expect(paragraphs).toHaveLength(1);
+        expect(paragraphs[0].textContent).toBe("AvantAprès");
+        expect(paragraphs[0].style.textAlign).toBe("center");
+        expect(paragraphs[0].querySelector<HTMLElement>("span > span")!.style.width).not.toBe("");
+    });
+
     it("leaves the app's own page alone", async () => {
         const before = document.documentElement.outerHTML;
         await wordPreview(await docx(paragraph("Texte")));

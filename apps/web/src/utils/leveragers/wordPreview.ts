@@ -79,7 +79,9 @@ function elementFactory(doc: Document): Options["h"] {
             return fragment;
         }
 
-        const element = (ns ? doc.createElementNS(ns, tagName) : doc.createElement(tagName)) as HTMLElement;
+        // Drawings are <div>s inside paragraphs: read back from the written page, a <div> would end its paragraph.
+        const name = tagName === "div" && className !== "docx-wrapper" ? "span" : tagName;
+        const element = (ns ? doc.createElementNS(ns, name) : doc.createElement(name)) as HTMLElement;
         if (className) element.setAttribute("class", className);
         if (typeof style === "string") element.setAttribute("style", style);
         else if (style) Object.assign(element.style, style);
@@ -218,7 +220,7 @@ function markPageNumbers(container: WordElement): void {
             markPageNumbers(run);
             continue;
         }
-        for (const child of [...(run.children ?? [])]) {
+        for (const child of run.children ?? []) {
             if (child.type === "complexField" && child.charType === "begin") {
                 field = { instruction: "", shown: false };
             } else if (field && child.type === "instruction") {

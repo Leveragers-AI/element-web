@@ -37,7 +37,8 @@ describe("WordDocumentViewer", () => {
         render(<WordDocumentViewer media={media()} />);
 
         const frame = await screen.findByTitle("compte-rendu.docx");
-        expect(frame).toHaveAttribute("sandbox", "allow-popups");
+        // No script, no access to the app; the page a link opens is an ordinary one.
+        expect(frame).toHaveAttribute("sandbox", "allow-popups allow-popups-to-escape-sandbox");
         expect(frame).toHaveAttribute("referrerpolicy", "no-referrer");
         expect(frame).toHaveAttribute("srcdoc", "<p>Bonjour</p>");
     });
