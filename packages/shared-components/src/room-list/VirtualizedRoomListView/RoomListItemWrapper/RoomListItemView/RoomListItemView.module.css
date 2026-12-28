@@ -105,6 +105,48 @@
     color: var(--cpd-color-text-primary);
 }
 
+.typingDots {
+    display: inline-flex;
+    gap: 3px;
+    margin-inline-start: var(--cpd-space-1-5x);
+    vertical-align: middle;
+}
+
+.typingDots > span {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: typingDot 1.2s ease-in-out infinite both;
+}
+
+.typingDots > span:nth-child(2) {
+    animation-delay: 0.16s;
+}
+
+.typingDots > span:nth-child(3) {
+    animation-delay: 0.32s;
+}
+
+@keyframes typingDot {
+    0%,
+    60%,
+    100% {
+        opacity: 0.4;
+    }
+
+    30% {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .typingDots > span {
+        opacity: 0.7;
+        animation: none;
+    }
+}
+
 .userStatusEmoji {
     padding-left: var(--cpd-space-1-5x);
 }

@@ -7,12 +7,20 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import React, { type JSX } from "react";
-import { type Room, RoomEvent, type RoomMember, RoomMemberEvent, type MatrixEvent } from "matrix-js-sdk/src/matrix";
+import {
+    type IRoomTimelineData,
+    type Room,
+    RoomEvent,
+    type RoomMember,
+    RoomMemberEvent,
+    type MatrixEvent,
+} from "matrix-js-sdk/src/matrix";
 
 import * as WhoIsTyping from "../../../WhoIsTyping";
 import Timer from "../../../utils/Timer";
 import { MatrixClientPeg } from "../../../MatrixClientPeg";
 import MemberAvatar from "../avatars/MemberAvatar";
+import { agentAtWorkIn } from "../../../leveragers/steps/AgentAtWork";
 import { stepLinesOf } from "../../../leveragers/steps/StepLines";
 import { StepLineWaitingTile } from "../../../leveragers/steps/StepLineTile";
 
@@ -48,7 +56,11 @@ export default class WhoIsTypingTile extends React.Component<IProps, IState> {
         delayedStopTypingTimers: {},
     };
 
+    /** Leveragers: its dots come back when it goes on working after a message. */
+    private stopWatchingAgent?: () => void;
+
     public componentDidMount(): void {
+        this.stopWatchingAgent = agentAtWorkIn(this.props.room).watch(this.onRoomMemberTyping);
         MatrixClientPeg.safeGet().on(RoomMemberEvent.Typing, this.onRoomMemberTyping);
         MatrixClientPeg.safeGet().on(RoomEvent.Timeline, this.onRoomTimeline);
     }
@@ -64,6 +76,7 @@ export default class WhoIsTypingTile extends React.Component<IProps, IState> {
     }
 
     public componentWillUnmount(): void {
+        this.stopWatchingAgent?.();
         // we may have entirely lost our client as we're logging out before clicking login on the guest bar...
         const client = MatrixClientPeg.get();
         if (client) {
@@ -81,8 +94,15 @@ export default class WhoIsTypingTile extends React.Component<IProps, IState> {
         return WhoIsTypingTile.isVisible(this.state);
     };
 
-    private onRoomTimeline = (event: MatrixEvent, room?: Room): void => {
+    private onRoomTimeline = (
+        event: MatrixEvent,
+        room?: Room,
+        _toStartOfTimeline?: boolean,
+        _removed?: boolean,
+        data?: IRoomTimelineData,
+    ): void => {
         if (room?.roomId === this.props.room.roomId) {
+            if (agentAtWorkIn(this.props.room).isSilent(event, data)) return;
             const userId = event.getSender()!;
             // remove user from usersTyping
             const usersTyping = this.state.usersTyping.filter((m) => m.userId !== userId);
@@ -95,7 +115,9 @@ export default class WhoIsTypingTile extends React.Component<IProps, IState> {
     };
 
     private onRoomMemberTyping = (): void => {
-        const usersTyping = WhoIsTyping.usersTypingApartFromMeAndIgnored(this.props.room);
+        const usersTyping = WhoIsTyping.usersTypingApartFromMeAndIgnored(this.props.room).filter(
+            (m) => !agentAtWorkIn(this.props.room).mayBeDone(m.userId),
+        );
         this.setState({
             delayedStopTypingTimers: this.updateDelayedStopTypingTimers(usersTyping),
             usersTyping,
@@ -104,7 +126,9 @@ export default class WhoIsTypingTile extends React.Component<IProps, IState> {
 
     private updateDelayedStopTypingTimers(usersTyping: RoomMember[]): Record<string, Timer> {
         const usersThatStoppedTyping = this.state.usersTyping.filter((a) => {
-            return !usersTyping.some((b) => a.userId === b.userId);
+            return (
+                !usersTyping.some((b) => a.userId === b.userId) && !agentAtWorkIn(this.props.room).mayBeDone(a.userId)
+            );
         });
         const usersThatStartedTyping = usersTyping.filter((a) => {
             return !this.state.usersTyping.some((b) => a.userId === b.userId);

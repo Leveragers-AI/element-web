@@ -14,6 +14,7 @@ import { act, cleanup, render, screen } from "test-utils-rtl";
 import { createTestClient, mkStubRoom } from "test-utils";
 
 import { StepLineTile, StepLineWaitingTile } from "./StepLineTile";
+import { agentAtWorkIn } from "./AgentAtWork";
 import { stepLinesOf } from "./StepLines";
 
 const SHORT = "Je relis le devis";
@@ -98,15 +99,20 @@ describe("<StepLineTile />", () => {
         expect(screen.getByRole("status").textContent).not.toContain("J'ouvre");
     });
 
-    it("ends the sentence with the dots, which never leave the last word", () => {
+    it("says how long the job has lasted, after a minute", () => {
+        vi.spyOn(agentAtWorkIn(room), "getSince").mockReturnValue(Date.now());
+        const elapsed = (): string | undefined => document.querySelector(".mx_StepLineTile_elapsed")?.textContent;
+        say(SHORT);
+        wait(59_999);
+        expect(elapsed()).toBeUndefined();
+        wait(1);
+        expect(elapsed()).toBe("1 min");
         say(LONG);
-        const end = document.querySelector(".mx_StepLineTile_end");
-        expect(end?.textContent).toBe("dernier");
-        expect(end?.lastElementChild).toHaveClass("mx_StepLineTile_dots");
-        say(undefined);
-        say("Réflexion");
-        expect(shown()).toBe("Réflexion");
-        expect(document.querySelector(".mx_StepLineTile_end")?.textContent).toBe("Réflexion");
+        wait(60_000);
+        expect(elapsed()).toBe("2 min");
+        // Not read aloud each minute.
+        expect(screen.getByRole("status")).toHaveTextContent(LONG);
+        expect(screen.getByRole("status")).not.toHaveTextContent("min");
     });
 
     it("stands where the next message of the agent will come: without the avatar below its last one", () => {

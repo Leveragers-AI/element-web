@@ -69,10 +69,21 @@ export const RoomListItemContent = memo(function RoomListItemContent({
                         )}
                     </div>
 
-                    {item.messagePreview && (
-                        <Text as="div" size="sm" className={styles.ellipsis} title={item.messagePreview}>
-                            {item.messagePreview}
+                    {item.typingPreview ? (
+                        <Text as="div" size="sm" className={styles.ellipsis} title={item.typingPreview.label}>
+                            {item.typingPreview.prefix}
+                            <span className={styles.typingDots} role="img" aria-label={item.typingPreview.label}>
+                                <span />
+                                <span />
+                                <span />
+                            </span>
                         </Text>
+                    ) : (
+                        item.messagePreview && (
+                            <Text as="div" size="sm" className={styles.ellipsis} title={item.messagePreview}>
+                                {item.messagePreview}
+                            </Text>
+                        )
                     )}
                 </div>
                 {!isDragging && showHoverMenu && (item.showMoreOptionsMenu || item.showNotificationMenu) && (

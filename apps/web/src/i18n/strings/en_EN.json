@@ -1930,6 +1930,9 @@
         "paused_description": "This window is paused. You can close it, or resume here.",
         "paused_title": "Agents opened in another window"
     },
+    "leveragers_steps": {
+        "minutes": "%(minutes)s min"
+    },
     "leveragers_upload": {
         "add_files": "Add files",
         "drop_hint": "Drop to add the files",

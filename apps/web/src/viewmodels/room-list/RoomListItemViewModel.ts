@@ -46,6 +46,7 @@ import type RoomListStoreV3 from "../../stores/room-list-v3/RoomListStoreV3";
 import { getCustomSectionData, isDefaultSectionTag } from "../../stores/room-list-v3/section";
 import { _t } from "../../languageHandler";
 import { fetchUserStatus } from "../../utils/userStatus";
+import { agentAtWorkIn } from "../../leveragers/steps/AgentAtWork";
 
 /**
  * View section type without `isSelected` field
@@ -118,6 +119,10 @@ export class RoomListItemViewModel
             MessagePreviewStore.getPreviewChangedEventName(props.room),
             this.onMessagePreviewChanged,
         );
+
+        // Leveragers: dots in place of the preview while the agent of this room works
+        this.disposables.track(agentAtWorkIn(props.room).watch(this.updateTypingPreview));
+        this.updateTypingPreview();
 
         // Subscribe to settings changes for message preview toggle
         const settingsWatchRef = SettingsStore.watchSetting(
@@ -192,7 +197,22 @@ export class RoomListItemViewModel
     };
 
     private onMessagePreviewSettingChanged = (): void => {
+        this.updateTypingPreview();
         void this.loadAndSetMessagePreview();
+    };
+
+    private updateTypingPreview = (): void => {
+        const name = SettingsStore.getValue("RoomList.showMessagePreview")
+            ? agentAtWorkIn(this.props.room).getShown()?.name
+            : undefined;
+        this.snapshot.merge({
+            typingPreview: name
+                ? {
+                      prefix: _t("event_preview|m.text", { senderName: name, message: "" }).trim(),
+                      label: _t("timeline|typing_indicator|one_user", { displayName: name }),
+                  }
+                : undefined,
+        });
     };
 
     private readonly onShowSectionsChange = (): void => {
