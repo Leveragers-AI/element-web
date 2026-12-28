@@ -48,6 +48,7 @@ import SpaceContextMenu from "../context_menus/SpaceContextMenu";
 import { useRovingTabIndex } from "../../../accessibility/RovingTabIndex";
 import { KeyBindingAction } from "../../../accessibility/KeyboardShortcuts";
 import { SDKContext } from "../../../contexts/SDKContext.ts";
+import { useNarrowWindow, withRoomList } from "../../../utils/leveragers/roomListDrawer";
 
 type ButtonProps<T extends keyof HTMLElementTagNameMap> = Omit<
     AccessibleButtonProps<T>,
@@ -100,6 +101,7 @@ export const SpaceButton = <T extends keyof HTMLElementTagNameMap>({
         avatar = <RoomAvatar size={size} room={space} type="square" />;
     }
 
+    const roomListOverlaid = useNarrowWindow();
     let notifBadge;
     if (spaceKey && notificationState) {
         let ariaLabel = _t("a11y_jump_first_unread_room");
@@ -116,7 +118,8 @@ export const SpaceButton = <T extends keyof HTMLElementTagNameMap>({
         notifBadge = (
             <div className="mx_SpacePanel_badgeContainer">
                 <NotificationBadge
-                    onClick={jumpToNotification}
+                    // Leveragers: the badge covers a good part of the square, where a finger means "show the list".
+                    onClick={roomListOverlaid ? undefined : jumpToNotification}
                     notification={notificationState}
                     className="mx_SpacePanel_notificationBadge"
                     ariaLabel={ariaLabel}
@@ -144,7 +147,7 @@ export const SpaceButton = <T extends keyof HTMLElementTagNameMap>({
     const activateSpace = (): void => {
         if (spaceKey) sdkContext.spaceStore.setActiveSpace(spaceKey);
     };
-    const onClick = props.onClick ?? (selected && space ? viewSpaceHome : activateSpace);
+    const onClick = props.onClick ?? withRoomList(selected, selected && space ? viewSpaceHome : activateSpace);
 
     return (
         <AccessibleButton

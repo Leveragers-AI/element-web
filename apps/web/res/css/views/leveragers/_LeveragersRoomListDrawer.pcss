@@ -1,0 +1,148 @@
+/*
+Copyright 2026 Leveragers.
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/*
+ * Narrow window (an iPad in portrait, a small window): the conversation takes the whole width and the room list
+ * opens over it. Same width as in roomListDrawer.ts. Element's column and its separator are only hidden, so a wider
+ * window gets them back with the width the person chose.
+ */
+@media (max-width: 899.98px) {
+    [data-group]:has(.mx_LeveragersRoomListDrawer) {
+        > #left-panel,
+        > .mx_Separator {
+            display: none !important;
+        }
+
+        /* Element's panels share the width by fractions: alone, this one would leave part of the window empty. */
+        > [data-panel]:not(#left-panel) {
+            flex-grow: 1 !important;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* The floating buttons of the timeline have large z-indexes: they stay under the open list. */
+        .mx_RoomView_wrapper {
+            isolation: isolate;
+        }
+
+        /* Room for the button, which sits on the header. */
+        .mx_RoomHeader {
+            padding-inline-start: 56px;
+        }
+    }
+
+    .mx_LeveragersRoomListDrawer {
+        position: absolute;
+        z-index: 2;
+        inset-block: 0;
+        inset-inline-start: 0;
+        width: min(360px, calc(100% - 48px));
+        background: var(--cpd-color-bg-canvas-default);
+        box-shadow: 8px 0 32px -8px rgb(15 22 39 / 28%);
+        transform: translateX(-110%);
+        visibility: hidden;
+        transition:
+            transform 220ms ease-out,
+            visibility 0s 220ms;
+
+        &[data-open="true"] {
+            transform: none;
+            visibility: visible;
+            transition: transform 220ms ease-out;
+        }
+
+        /* The search bar leaves the button its place, on the same line as in the room header. */
+        [role="search"] {
+            min-height: 52px !important;
+            padding-inline-start: 56px;
+        }
+    }
+
+    .mx_LeveragersRoomListDrawer_veil {
+        position: absolute;
+        z-index: 1;
+        inset: 0;
+        background: rgb(15 22 39 / 22%);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 220ms ease-out;
+
+        &[data-open="true"] {
+            opacity: 1;
+            pointer-events: auto;
+        }
+    }
+
+    .mx_LeveragersRoomListDrawer_button {
+        position: absolute;
+        z-index: 3;
+        top: 4px;
+        inset-inline-start: 6px;
+        width: 44px;
+        height: 44px;
+        display: grid;
+        place-items: center;
+        padding: 0;
+        border: 0;
+        border-radius: 10px;
+        background: transparent;
+        color: var(--cpd-color-icon-primary);
+        cursor: pointer;
+
+        svg {
+            width: 22px;
+            height: 22px;
+        }
+
+        @media (hover: hover) {
+            &:hover {
+                background: var(--cpd-color-bg-action-tertiary-hovered);
+            }
+        }
+
+        &:active {
+            background: var(--cpd-color-bg-action-tertiary-hovered);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--cpd-color-border-focused);
+            outline-offset: -4px;
+        }
+    }
+
+    /*
+     * Tapping a space leaves it "hovered" on a touch screen, which shows the 18px button that widens the bar right
+     * against ours. The names it reveals are in the list.
+     */
+    @media (hover: none) {
+        .mx_SpacePanel_toggleCollapse:not(.expanded) {
+            display: none;
+        }
+    }
+
+    /*
+     * With a document open, the conversation is a narrow column whose header has no room for the button, and the list
+     * stays away as it does on a wide window. The square of the space still opens it.
+     */
+    .mx_MatrixChat:has(.mx_LeveragersDocumentViewer) {
+        .mx_LeveragersRoomListDrawer_button[aria-expanded="false"] {
+            display: none;
+        }
+
+        .mx_RoomHeader {
+            padding-inline-start: 18px;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .mx_LeveragersRoomListDrawer,
+        .mx_LeveragersRoomListDrawer_veil {
+            transition-duration: 1ms !important;
+            transition-delay: 0s !important;
+        }
+    }
+}
