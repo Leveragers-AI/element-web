@@ -211,7 +211,8 @@ export default class WhoIsTypingTile extends React.Component<IProps, IState> {
         }
 
         // Leveragers: alone with an agent that says what it is doing, its dots are already in the place of that sentence
-        const agent = this.props.room.getInvitedAndJoinedMemberCount() <= 2 && stepLinesOf(this.props.room).getAgent();
+        const steps = stepLinesOf(this.props.room);
+        const agent = steps.isAlone() && steps.getAgent();
         if (agent && usersTyping.length === 1 && usersTyping[0].userId === agent) {
             return (
                 <StepLineWaitingTile

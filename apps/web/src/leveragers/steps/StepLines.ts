@@ -21,7 +21,7 @@ import {
 } from "matrix-js-sdk/src/matrix";
 import { logger } from "matrix-js-sdk/src/logger";
 
-import { areAgentsOfOnePerson, FEATURES_EVENT, switchedOnBy } from "../../utils/leveragers/features";
+import { areAgentsOfOnePerson, FEATURES_EVENT, holdsOldMessages, switchedOnBy } from "../../utils/leveragers/features";
 import {
     STEP_LINE_EVENT,
     STEP_LINE_TIMING,
@@ -67,6 +67,12 @@ export class StepLines {
 
     /** The agent the sentence is about, or will be: it is known before the first one. */
     public getAgent = (): string | undefined => this.agent ?? this.findAgent();
+
+    /** Nobody else than the person and the agent is there. */
+    public isAlone(): boolean {
+        const silent = this.room.getJoinedMembers().filter(({ userId }) => holdsOldMessages(userId));
+        return this.room.getInvitedAndJoinedMemberCount() - silent.length <= 2;
+    }
 
     /** The room is on screen until the returned function is called; `listener` hears each change of the sentence. */
     public watch = (listener: () => void): (() => void) => {
@@ -124,7 +130,7 @@ export class StepLines {
         const me = this.client.getSafeUserId();
         const agents = this.room
             .getJoinedMembers()
-            .filter(({ userId }) => userId !== me && areAgentsOfOnePerson(userId, main));
+            .filter(({ userId }) => userId !== me && !holdsOldMessages(userId) && areAgentsOfOnePerson(userId, main));
         return agents.length === 1 ? agents[0].userId : undefined;
     }
 
