@@ -714,6 +714,7 @@ export function mkStubRoom(
         getCanonicalAlias: vi.fn(),
         getDMInviter: vi.fn(),
         getEventReadUpTo: vi.fn(() => null),
+        hasUserReadEvent: vi.fn().mockReturnValue(false),
         getInvitedAndJoinedMemberCount: vi.fn().mockReturnValue(1),
         getJoinRule: vi.fn().mockReturnValue("invite"),
         getJoinedMemberCount: vi.fn().mockReturnValue(1),
