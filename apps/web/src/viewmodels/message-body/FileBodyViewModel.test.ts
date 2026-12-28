@@ -349,8 +349,18 @@ describe("FileBodyViewModel", () => {
             });
         });
 
+        it("offers the viewer for a text file (Leveragers)", () => {
+            const vm = createVm({
+                mxEvent: mkMediaEvent({ info: { mimetype: "text/plain" } }),
+                showFileInfo: true,
+                timelineRenderingType: TimelineRenderingType.Room,
+            });
+
+            expect(vm.getSnapshot().showOpen).toBe(true);
+        });
+
         it.each([
-            ["a non-PDF mimetype", { info: { mimetype: "text/plain" } }],
+            ["a file no viewer reads", { info: { mimetype: "application/zip" } }],
             ["no mimetype at all", {}],
         ])("does not offer the viewer for %s", (_label, content) => {
             const vm = createVm({

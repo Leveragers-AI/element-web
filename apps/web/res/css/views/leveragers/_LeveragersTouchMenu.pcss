@@ -1,0 +1,14 @@
+/*
+Copyright 2026 Leveragers.
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/* Leveragers: in a Safari tab on an iPad, menus are sheets coming from the bottom (Compound's Menu, drawn by vaul).
+   While one is open, vaul pins the page with an inline `position: fixed !important; height: auto`. Everything in our
+   page is sized from the body's height, so the app shrank to a strip and the rest of the screen went blank.
+   Keep the full height: a pinned page with nothing to scroll then looks exactly like the page before the menu. */
+body[style*="position: fixed"] {
+    height: 100% !important;
+}

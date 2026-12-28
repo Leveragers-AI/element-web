@@ -52,6 +52,7 @@ import { type ActionPayload } from "../dispatcher/payloads";
 import { type CancelAskToJoinPayload } from "../dispatcher/payloads/CancelAskToJoinPayload";
 import { type SubmitAskToJoinPayload } from "../dispatcher/payloads/SubmitAskToJoinPayload";
 import { setMarkedUnreadState } from "../utils/notifications";
+import { startVisit } from "../utils/leveragers/unreadFrom";
 import { ConnectionState, ElementCall } from "../models/Call";
 import { isVideoRoom } from "../utils/video-rooms";
 import { ModuleApi } from "../modules/Api";
@@ -458,9 +459,14 @@ export class RoomViewStore extends EventEmitter {
                 viewingCall,
             };
 
+            // Leveragers: a room marked unread from a message opens there
+            const unreadFrom = isRoomSwitch ? startVisit(room) : null;
+
             // When switching to a room without an event, go back to where the user was when they last left it.
             // Viewing the current room again without an event jumps to the live timeline instead.
-            if (!payload.event_id && isRoomSwitch) {
+            if (!payload.event_id && unreadFrom) {
+                newState.initialEventId = unreadFrom;
+            } else if (!payload.event_id && isRoomSwitch) {
                 const scrollState = this.stores.roomScrollStateStore.getScrollState(payload.room_id);
                 if (scrollState) {
                     newState.initialEventId = scrollState.focussedEvent;

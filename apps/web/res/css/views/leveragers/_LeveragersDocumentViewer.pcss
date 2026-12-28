@@ -13,7 +13,7 @@ Please see LICENSE files in the repository root for full details.
  */
 .mx_MatrixChat:has(.mx_LeveragersDocumentViewer) {
     /* The room list's resizable panel (its inline flex keeps the width otherwise) and its separator. */
-    [data-panel]:has(.mx_LeftPanel_outerWrapper),
+    #left-panel,
     .mx_Separator {
         display: none !important;
     }
@@ -21,7 +21,7 @@ Please see LICENSE files in the repository root for full details.
     /* The room panel takes the whole width the room list leaves. Since Element 1.12.38 (react-resizable-panels 4.27)
        the panels share the width by fractions (inline `flex: 0.73 1 0px`, 73.08 until 4.21): alone, a panel growing by
        less than 1 only takes that fraction of the free space and leaves the rest of the screen empty. */
-    [data-group] > [data-panel]:not(:has(.mx_LeftPanel_outerWrapper)) {
+    [data-group] > [data-panel]:not(#left-panel) {
         flex-grow: 1 !important;
     }
 
@@ -38,11 +38,14 @@ Please see LICENSE files in the repository root for full details.
             padding-inline-end: 56px;
 
             /* A message's action bar hangs off the right of its bubble, under those buttons: in this
-               column, it ends inside the bubble instead. The slot's class comes from a CSS module
-               (shared-components), hence the attribute match. */
-            [class*="_slotActionBar_"] {
-                inset-inline-start: auto;
-                inset-inline-end: var(--event-tile-action-bar-offset, 8px);
+               column, it ends inside the bubble instead. A column made wide has the bar beside the
+               bubble, as elsewhere (_LeveragersMessages.pcss, same width). The slot's class comes from a
+               CSS module (shared-components), hence the attribute match. */
+            @container roomview (width < 840px) {
+                [class*="_slotActionBar_"] {
+                    inset-inline-start: auto;
+                    inset-inline-end: var(--event-tile-action-bar-offset, 8px);
+                }
             }
         }
 
@@ -586,6 +589,16 @@ Please see LICENSE files in the repository root for full details.
 }
 
 /* The document cannot show properly here: a message in its place, and the file. */
+.mx_LeveragersPowerPointViewer_iframe {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+
+    &[hidden] {
+        display: none;
+    }
+}
+
 .mx_LeveragersTextViewer_blocked {
     display: flex;
     flex-direction: column;

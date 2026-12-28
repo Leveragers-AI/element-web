@@ -295,7 +295,6 @@ describe("EventTileActionBarViewModel", () => {
         });
 
         expect(vm.getSnapshot().actions).not.toContain(ActionBarAction.Download);
-        expect(vm.getSnapshot().actions).toContain(ActionBarAction.Hide);
 
         await waitFor(() => expect(vm.getSnapshot().actions).toContain(ActionBarAction.Download));
 
@@ -655,6 +654,25 @@ describe("EventTileActionBarViewModel", () => {
             unexpectedActions.forEach((action) => expect(vm.getSnapshot().actions).not.toContain(action));
         });
 
+        it("has no pin button, even on a message which can be pinned or unpinned", () => {
+            // Leveragers: the bar keeps the key actions only
+            vi.mocked(PinningUtils.canPin).mockReturnValue(true);
+            vi.mocked(PinningUtils.canUnpin).mockReturnValue(true);
+
+            expect(createVm().getSnapshot().actions).not.toContain(ActionBarAction.Pin);
+        });
+
+        it.each([
+            { msgtype: MsgType.Image, expected: true },
+            { msgtype: MsgType.File, expected: false },
+        ])("offers a download for $msgtype: $expected", ({ msgtype, expected }) => {
+            // Leveragers: a file's card has its own download button
+            vi.spyOn(MediaEventHelper, "isEligible").mockReturnValue(true);
+            const mxEvent = createMessageEvent({ content: { msgtype, body: "a", url: "mxc://example.org/a" } });
+
+            expect(createVm({ mxEvent }).getSnapshot().actions.includes(ActionBarAction.Download)).toBe(expected);
+        });
+
         it.each([
             {
                 // Leveragers: the "Expand quotes" button is removed, even when the quote can expand
@@ -771,7 +789,8 @@ describe("EventTileActionBarViewModel", () => {
             expect(vm.getSnapshot()).toMatchObject({
                 isDownloadEncrypted: true,
             });
-            expect(vm.getSnapshot().actions).toContain(ActionBarAction.Hide);
+            // Leveragers: no Hide button
+            expect(vm.getSnapshot().actions).not.toContain(ActionBarAction.Hide);
             expect(vm.getSnapshot().actions).not.toContain(ActionBarAction.Download);
 
             await waitFor(() => expect(vm.getSnapshot().actions).not.toContain(ActionBarAction.Download));

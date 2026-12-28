@@ -27,6 +27,7 @@ import {
     ErrorSolidIcon,
     InlineCodeIcon,
     LinkIcon,
+    MarkAsUnreadIcon,
     PinIcon,
     QuoteIcon,
     ReactionAddIcon,
@@ -58,6 +59,7 @@ import { type RoomPermalinkCreator } from "../../../utils/permalinks/Permalinks"
 import { type ButtonEvent } from "../elements/AccessibleButton";
 import { getSelectedText } from "../../../utils/strings";
 import { copyRichText, selectionToCopy } from "../../../utils/leveragers/messageCopy";
+import { markUnreadFrom } from "../../../utils/leveragers/unreadFrom";
 import ContextMenu, { toRightOf, type MenuProps } from "../../structures/ContextMenu";
 import ReactionPicker from "../emojipicker/ReactionPicker";
 import ViewSource from "../../structures/ViewSource";
@@ -275,6 +277,12 @@ export default class MessageContextMenu extends React.Component<IProps, IState> 
             event: forwardableEvent,
             permalinkCreator: this.props.permalinkCreator ?? null,
         });
+        this.closeMenu();
+    };
+
+    private onMarkUnreadFromClick = (): void => {
+        const { mxEvent } = this.props;
+        void markUnreadFrom(MatrixClientPeg.safeGet(), mxEvent.getRoomId()!, mxEvent.getId()!);
         this.closeMenu();
     };
 
@@ -501,6 +509,17 @@ export default class MessageContextMenu extends React.Component<IProps, IState> 
             );
         }
 
+        let markUnreadFromButton: JSX.Element | undefined;
+        if (timelineRenderingType === TimelineRenderingType.Room && mxEvent.getId()?.startsWith("$")) {
+            markUnreadFromButton = (
+                <IconizedContextMenuOption
+                    icon={<MarkAsUnreadIcon />}
+                    label={_t("leveragers_unread|mark_from_here")}
+                    onClick={this.onMarkUnreadFromClick}
+                />
+            );
+        }
+
         let permalinkButton: JSX.Element | undefined;
         if (permalink) {
             permalinkButton = (
@@ -678,8 +697,9 @@ export default class MessageContextMenu extends React.Component<IProps, IState> 
         }
 
         let pinButton: JSX.Element | undefined;
-        if (rightClick && this.state.canPin) {
-            const isPinned = PinningUtils.isPinned(MatrixClientPeg.safeGet(), this.props.mxEvent);
+        const isPinned = PinningUtils.isPinned(MatrixClientPeg.safeGet(), this.props.mxEvent);
+        // Leveragers: messages are no longer pinned here, only unpinned (Arnaud, 2026-12-27)
+        if (rightClick && this.state.canPin && isPinned) {
             pinButton = (
                 <IconizedContextMenuOption
                     icon={isPinned ? <UnpinIcon /> : <PinIcon />}
@@ -727,6 +747,7 @@ export default class MessageContextMenu extends React.Component<IProps, IState> 
         const commonItemsList = (
             <IconizedContextMenuOptionList>
                 {viewInRoomButton}
+                {markUnreadFromButton}
                 {openInMapSiteButton}
                 {endPollButton}
                 {forwardButton}

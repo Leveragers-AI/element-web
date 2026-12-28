@@ -94,4 +94,6 @@ export const BLOCKED_SELECTORS: string[] = [
     ".mx_PassphraseField",
     'input[autocomplete$="-password"]',
     'input[autocomplete="one-time-code"]',
+    // The searched word cuts the text in two: a secret is no longer next to its name, and would not be recognised.
+    ".mx_LeveragersRoomSearch_result",
 ];

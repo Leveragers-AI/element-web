@@ -15,6 +15,8 @@ import { MediaEventHelper } from "./MediaEventHelper";
 import { isPdfMimetype } from "./pdfViewer";
 import { isMarkdownFile, MAX_MARKDOWN_BYTES } from "./markdownViewer";
 import { maxTextBytes, textDocumentKind } from "./leveragers/textDocuments";
+import { isWordFile, MAX_WORD_BYTES } from "./leveragers/wordDocuments";
+import { isPowerPointFile, MAX_POWERPOINT_BYTES } from "./leveragers/powerPointDocuments";
 import { readForViewer } from "./leveragers/openDocument";
 import defaultDispatcher from "../dispatcher/dispatcher";
 import { Action } from "../dispatcher/actions";
@@ -66,6 +68,24 @@ const DOCUMENT_VIEWERS: readonly DocumentViewer[] = [
         openLabel: () => _t("markdown_viewer|open"),
         Component: lazyViewer(() =>
             import("../components/views/right_panel/MarkdownViewer").then((module) => module.MarkdownViewer),
+        ),
+    },
+    // Leveragers: Word documents (.docx).
+    {
+        matches: ({ mimetype, name }) => isWordFile(mimetype, name),
+        maxBytes: () => MAX_WORD_BYTES,
+        openLabel: () => _t("leveragers_document_viewer|open"),
+        Component: lazyViewer(() =>
+            import("../components/views/leveragers/WordDocumentViewer").then((module) => module.WordDocumentViewer),
+        ),
+    },
+    // Leveragers: PowerPoint decks (.pptx).
+    {
+        matches: ({ mimetype, name }) => isPowerPointFile(mimetype, name),
+        maxBytes: () => MAX_POWERPOINT_BYTES,
+        openLabel: () => _t("leveragers_document_viewer|open"),
+        Component: lazyViewer(() =>
+            import("../components/views/leveragers/PowerPointViewer").then((module) => module.PowerPointViewer),
         ),
     },
     // Leveragers: JSON, CSV, HTML, text and code, after PDF and Markdown which keep their own viewers.

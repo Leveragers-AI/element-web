@@ -25,6 +25,7 @@ import {
     useRoomSummaryCardViewModel,
 } from "../../viewmodels/right_panel/RoomSummaryCardViewModel";
 import DMRoomMap from "../../../utils/DMRoomMap";
+import { getRoomSearch } from "../../../utils/leveragers/roomSearch";
 import { SDKContext } from "../../../contexts/SDKContext";
 import { SDKContextClass } from "../../../contexts/SDKContextClass";
 
@@ -187,7 +188,7 @@ describe("<RoomSummaryCard />", () => {
         it("should update the search field value correctly", async () => {
             const user = userEvent.setup();
 
-            const onSearchChange = vi.fn();
+            const onSearchChange = vi.fn((term: string) => getRoomSearch(mockClient, room).search(term));
             const { getByPlaceholderText } = getComponent({
                 onSearchChange,
             });
@@ -265,6 +266,7 @@ describe("<RoomSummaryCard />", () => {
     });
 
     it("opens room pinned messages on button click", () => {
+        vi.mocked(useRoomSummaryCardViewModel).mockReturnValue({ ...vmDefaultValues, pinCount: 1 });
         const { getByText } = getComponent();
 
         fireEvent.click(getByText("Pinned messages"));
@@ -286,10 +288,10 @@ describe("<RoomSummaryCard />", () => {
     });
 
     describe("pinning", () => {
-        it("renders pins options", () => {
-            const { getByText } = getComponent();
+        it("renders pins options only when messages are pinned", () => {
+            const { queryByText } = getComponent();
 
-            expect(getByText("Pinned messages")).toBeInTheDocument();
+            expect(queryByText("Pinned messages")).not.toBeInTheDocument();
         });
     });
 

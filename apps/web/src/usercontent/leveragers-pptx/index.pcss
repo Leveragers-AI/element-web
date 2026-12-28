@@ -1,0 +1,61 @@
+/*
+Copyright 2026 Leveragers.
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/*
+ * The deck's page. The app's theme does not reach the iframe: it stays transparent, slides are white with
+ * a neutral shadow, like the pages of a PDF. `--slide-width`, `--slide-height` and `--scale` are set from
+ * `pptxUsercontent.ts`.
+ */
+
+html,
+body {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: transparent;
+}
+
+#container {
+    position: absolute;
+    inset: 0;
+    /* Always there, so that showing it cannot change the width the slides are fitted to. */
+    overflow: auto scroll;
+}
+
+#container:focus-visible {
+    outline: 2px solid #1e40af;
+    outline-offset: -2px;
+}
+
+#deck {
+    /* As wide as its slides when they are wider than the panel, or their left side is out of reach. */
+    width: max-content;
+    min-width: 100%;
+    padding: 16px;
+    box-sizing: border-box;
+}
+
+.slide {
+    position: relative;
+    width: calc(var(--slide-width) * var(--scale) * 1px);
+    height: calc(var(--slide-height) * var(--scale) * 1px);
+    margin: 0 auto 16px;
+    overflow: hidden;
+    background: white;
+    box-shadow:
+        0 0 0 1px rgb(0 0 0 / 0.1),
+        0 2px 8px rgb(0 0 0 / 0.14);
+}
+
+.slide:last-child {
+    margin-bottom: 0;
+}
+
+.slide > * {
+    transform: scale(var(--scale));
+    transform-origin: 0 0;
+}

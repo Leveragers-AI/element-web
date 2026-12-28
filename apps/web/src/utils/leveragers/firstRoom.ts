@@ -79,13 +79,14 @@ async function findFirstRoom(): Promise<{ space: Room; room: Room } | undefined>
     return room ? { space, room } : undefined;
 }
 
-function viewRoomInSpace(spaceId: string, roomId: string): void {
+function viewRoomInSpace(spaceId: string, roomId: string, contextSwitch?: boolean): void {
     // Select the space first: a private chat also belongs to Element's Home (hidden on our build), which would
     // otherwise stay selected, with no space highlighted in the bar.
     SDKContextClass.instance.spaceStore.setActiveSpace(spaceId, false);
     dis.dispatch<ViewRoomPayload>({
         action: Action.ViewRoom,
         room_id: roomId,
+        context_switch: contextSwitch,
         metricsTrigger: undefined,
     });
 }
@@ -131,7 +132,7 @@ export function redirectSpaceHome(payload: ViewRoomPayload, viewSpace: () => voi
         }
         if (room) {
             logger.debug(`opening ${room.roomId} instead of the home of ${space.roomId}`);
-            viewRoomInSpace(space.roomId, room.roomId);
+            viewRoomInSpace(space.roomId, room.roomId, payload.context_switch);
         } else {
             viewSpace();
         }

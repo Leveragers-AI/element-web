@@ -278,6 +278,7 @@ describe("useRoomSummaryCardViewModel", () => {
             result.current.onUpdateSearchInput(event as any);
 
             expect(onSearchCancel).toHaveBeenCalled();
+            expect(event.stopPropagation).toHaveBeenCalled();
             expect(mockInputElement?.value).toBe("");
         });
     });

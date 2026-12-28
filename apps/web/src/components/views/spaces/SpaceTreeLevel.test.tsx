@@ -81,6 +81,30 @@ describe("SpaceButton", () => {
         });
     });
 
+    it("leaves the taps on its badge to the square on a narrow window (Leveragers)", () => {
+        vi.spyOn(window, "matchMedia").mockReturnValue({
+            matches: true,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+        } as unknown as MediaQueryList);
+        const notificationState = new StaticNotificationState(null, 8, NotificationLevel.Notification);
+        tearDownAfterTest(notificationState);
+        const { getByText } = render(
+            <SpaceButton
+                space={space}
+                selected={false}
+                label="My space"
+                notificationState={notificationState}
+                size="32px"
+            />,
+            clientAndSDKContextRenderOptions(cli, SDKContextClass.instance),
+        );
+
+        fireEvent.click(getByText("8"));
+        expect(SDKContextClass.instance.spaceStore.setActiveSpace).toHaveBeenCalledWith("!1:example.org");
+        vi.mocked(window.matchMedia).mockRestore();
+    });
+
     describe("metaspace", () => {
         it("activates the metaspace on click", () => {
             const { container } = render(

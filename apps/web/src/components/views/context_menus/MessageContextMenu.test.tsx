@@ -10,7 +10,7 @@ Please see LICENSE files in the repository root for full details.
 
 import React from "react";
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi, type MockInstance } from "vitest";
-import { fireEvent, render, type RenderResult, screen, waitFor } from "test-utils-rtl";
+import { fireEvent, render, type RenderResult, screen } from "test-utils-rtl";
 import {
     EventStatus,
     MatrixEvent,
@@ -38,7 +38,6 @@ import { getSelectedText } from "../../../utils/strings";
 import MessageContextMenu from "./MessageContextMenu";
 import dispatcher from "../../../dispatcher/dispatcher";
 import SettingsStore from "../../../settings/SettingsStore";
-import { ReadPinsEventId } from "../right_panel/types";
 import { Action } from "../../../dispatcher/actions";
 import { ScopedRoomContextProvider } from "../../../contexts/ScopedRoomContext.tsx";
 
@@ -83,6 +82,30 @@ describe("MessageContextMenu", () => {
         expect(copyLinkButton).toBeFalsy();
     });
 
+    describe("mark as unread from here", () => {
+        const mkMessage = (): MatrixEvent =>
+            new MatrixEvent({
+                type: EventType.RoomMessage,
+                event_id: "$chosen",
+                room_id: roomId,
+                content: createMessageEventContent("hello"),
+            });
+
+        it("marks the room unread from the message", () => {
+            createMenu(mkMessage(), {}, { timelineRenderingType: TimelineRenderingType.Room });
+            fireEvent.click(document.querySelector('li[aria-label="Mark as unread from here"]')!);
+            expect(MatrixClientPeg.safeGet().setRoomAccountData).toHaveBeenCalledWith(roomId, "m.marked_unread", {
+                "unread": true,
+                "com.leveragers.from": "$chosen",
+            });
+        });
+
+        it("is not offered in a thread", () => {
+            createMenu(mkMessage(), {}, { timelineRenderingType: TimelineRenderingType.Thread });
+            expect(document.querySelector('li[aria-label="Mark as unread from here"]')).toBeFalsy();
+        });
+    });
+
     describe("message pinning", () => {
         let room: Room;
 
@@ -123,7 +146,8 @@ describe("MessageContextMenu", () => {
             expect(screen.queryByRole("menuitem", { name: "Pin" })).toBeFalsy();
         });
 
-        it("shows pin option when pinning feature is enabled", () => {
+        it("does not show pin option for a message which is not pinned", () => {
+            // Leveragers: messages are no longer pinned here, only unpinned
             const eventContent = createMessageEventContent("hello");
             const pinnableEvent = new MatrixEvent({
                 type: EventType.RoomMessage,
@@ -133,58 +157,9 @@ describe("MessageContextMenu", () => {
 
             createMenu(pinnableEvent, { rightClick: true }, {}, undefined, room);
 
-            expect(screen.getByRole("menuitem", { name: "Pin" })).toBeTruthy();
-        });
-
-        it("pins event on pin option click", async () => {
-            const onFinished = vi.fn();
-            const eventContent = createMessageEventContent("hello");
-            const pinnableEvent = new MatrixEvent({
-                type: EventType.RoomMessage,
-                content: eventContent,
-                room_id: roomId,
-            });
-            pinnableEvent.event.event_id = "!3";
-            const client = MatrixClientPeg.safeGet();
-
-            vi.spyOn(room.getLiveTimeline().getState(EventTimeline.FORWARDS)!, "getStateEvents").mockReturnValue({
-                // @ts-ignore
-                getContent: () => ({ pinned: ["!1", "!2"] }),
-            });
-
-            // mock read pins account data
-            const pinsAccountData = new MatrixEvent({ content: { event_ids: ["!1", "!2"] } });
-            vi.spyOn(room, "getAccountData").mockReturnValue(pinsAccountData);
-
-            createMenu(pinnableEvent, { onFinished, rightClick: true }, {}, undefined, room);
-
-            await userEvent.click(screen.getByRole("menuitem", { name: "Pin" }));
-
-            // added to account data
-            await waitFor(() =>
-                expect(client.setRoomAccountData).toHaveBeenCalledWith(roomId, ReadPinsEventId, {
-                    event_ids: [
-                        // from account data
-                        "!1",
-                        "!2",
-                        pinnableEvent.getId(),
-                    ],
-                }),
-            );
-
-            // add to room's pins
-            await waitFor(() =>
-                expect(client.sendStateEvent).toHaveBeenCalledWith(
-                    roomId,
-                    EventType.RoomPinnedEvents,
-                    {
-                        pinned: ["!1", "!2", pinnableEvent.getId()],
-                    },
-                    "",
-                ),
-            );
-
-            expect(onFinished).toHaveBeenCalled();
+            expect(screen.getByRole("menuitem", { name: "Forward" })).toBeTruthy();
+            expect(screen.queryByRole("menuitem", { name: "Pin" })).toBeFalsy();
+            expect(screen.queryByRole("menuitem", { name: "Unpin" })).toBeFalsy();
         });
 
         it("unpins event on pin option click when event is pinned", async () => {

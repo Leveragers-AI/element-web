@@ -29,6 +29,9 @@ export function areAgentsOfOnePerson(a: string, b: string): boolean {
     return !!person && person === otherPerson && server === otherServer;
 }
 
+/** Whether this account only holds messages brought from another app, `@<person>.tg-<number>`: nobody answers with it. */
+export const holdsOldMessages = (userId: string): boolean => /\.tg-\d+:/.test(userId);
+
 /** The main agent that says `feature` is on for the person signed in, or nothing when it is off. */
 export function switchedOnBy(client: MatrixClient, feature: string): string | undefined {
     const me = client.getSafeUserId();

@@ -257,6 +257,37 @@ describe("TimelinePanel", () => {
                 setUpTimelineSet();
             });
 
+            it("draws the line above the message the room is marked unread from, until it is dismissed", async () => {
+                const mkMessage = (id: string): MatrixEvent =>
+                    new MatrixEvent({
+                        event_id: id,
+                        room_id: roomId,
+                        sender: "@u2:m.org",
+                        origin_server_ts: 111,
+                        type: EventType.RoomMessage,
+                        content: createMessageEventContent(id),
+                    });
+                ["$1", "$2", "$3"].forEach((id) => timelineSet.addLiveEvent(mkMessage(id), { addToState: true }));
+                await renderTimelinePanel();
+                const line = (): string | null | undefined =>
+                    document.querySelector(".mx_MessagePanel_myReadMarker hr")?.closest("li")?.dataset.scrollTokens;
+
+                const flag = new MatrixEvent({
+                    type: EventType.MarkedUnread,
+                    content: { "unread": true, "com.leveragers.from": "$2" },
+                });
+                room.addAccountData([flag]);
+                act(() => void client.emit(RoomEvent.AccountData, flag, room));
+                expect(line()).toBe("$1");
+
+                // Neither reading on nor clearing the flag moves it
+                await act(() => timelinePanel!.updateReadMarker());
+                expect(line()).toBe("$1");
+
+                await act(() => timelinePanel!.forgetReadMarker());
+                expect(line()).not.toBe("$1");
+            });
+
             describe("and reading the timeline", () => {
                 beforeEach(async () => {
                     await renderTimelinePanel();

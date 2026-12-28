@@ -46,6 +46,7 @@ import dis from "../../dispatcher/dispatcher";
 import { Action } from "../../dispatcher/actions";
 import Timer from "../../utils/Timer";
 import shouldHideEvent from "../../shouldHideEvent";
+import { nextReplyStart, type ReplyStart, unreadReplyStart } from "../../utils/leveragers/replyStart";
 import MessagePanel from "./MessagePanel";
 import { type IScrollState } from "./ScrollPanel";
 import { type ActionPayload } from "../../dispatcher/payloads";
@@ -59,6 +60,7 @@ import { type ViewRoomPayload } from "../../dispatcher/payloads/ViewRoomPayload"
 import { getKeyBindingsManager } from "../../KeyBindingsManager";
 import { KeyBindingAction } from "../../accessibility/KeyboardShortcuts";
 import { haveRendererForEvent } from "../../events/EventTileFactory";
+import { endVisit, getUnreadFrom, getVisitUnreadFrom, unreadLineEventId } from "../../utils/leveragers/unreadFrom";
 
 // These pagination sizes are higher than they may possibly need be
 // once https://github.com/matrix-org/matrix-spec-proposals/pull/3874 lands
@@ -193,6 +195,9 @@ interface IState {
 
     readMarkerEventId: string | null;
 
+    // Leveragers: the message this room was marked unread from. The line stays above it until the room is left.
+    unreadFrom: string | null;
+
     backPaginating: boolean;
     forwardPaginating: boolean;
 
@@ -253,6 +258,8 @@ class TimelinePanel extends React.Component<IProps, IState> {
     private callEventGroupers = new Map<string, LegacyCallEventGrouper>();
     private initialReadMarkerId: string | null = null;
     private syncImpliesForwardPaginating: boolean;
+    // Leveragers: messages came in before the app knew what was already read, see getUnreadReplyStart
+    private replyStartAwaitsSync = false;
 
     public constructor(props: IProps, context: React.ContextType<typeof RoomContext>) {
         super(props, context);
@@ -282,6 +289,7 @@ class TimelinePanel extends React.Component<IProps, IState> {
             canForwardPaginate: false,
             readMarkerVisible: true,
             readMarkerEventId: this.initialReadMarkerId,
+            unreadFrom: this.props.manageReadMarkers ? getVisitUnreadFrom(this.props.timelineSet.room?.roomId) : null,
             backPaginating: false,
             forwardPaginating: false,
             isTwelveHour: SettingsStore.getValue("showTwelveHourTimestamps"),
@@ -392,6 +400,10 @@ class TimelinePanel extends React.Component<IProps, IState> {
             client.removeListener(ClientEvent.Sync, this.onSync);
             this.props.timelineSet.room?.removeListener(ThreadEvent.Update, this.onThreadUpdate);
         }
+    }
+
+    private get unreadLineEventId(): string | null {
+        return unreadLineEventId(this.state.events, this.state.unreadFrom);
     }
 
     private get messagePanelDiv(): HTMLDivElement | null {
@@ -718,6 +730,7 @@ class TimelinePanel extends React.Component<IProps, IState> {
             const { events, liveEvents } = this.getEvents();
             this.buildLegacyCallEventGroupers(events);
             const lastLiveEvent = liveEvents[liveEvents.length - 1];
+            this.holdReplyStart(ev);
 
             const updatedState: Partial<IState> = {
                 events,
@@ -758,6 +771,44 @@ class TimelinePanel extends React.Component<IProps, IState> {
         });
     };
 
+    /** Leveragers: a new reply taller than the screen is shown from its start, not from its end. */
+    private holdReplyStart(ev: MatrixEvent): void {
+        const messagePanel = this.messagePanel.current;
+        if (!messagePanel || this.context.timelineRenderingType !== TimelineRenderingType.Room) return;
+        if (this.syncImpliesForwardPaginating) {
+            // Chosen again once the app has caught up
+            messagePanel.setReplyStart(null);
+            this.replyStartAwaitsSync = true;
+            return;
+        }
+        const held = messagePanel.getReplyStart();
+        const myUserId = MatrixClientPeg.safeGet().getSafeUserId();
+        if (ev.getSender() === myUserId) {
+            // We wrote from another device: what came before has been read
+            if (held && !ev.isState() && !ev.isRelation()) messagePanel.setReplyStart(null);
+            return;
+        }
+        const isRead = (eventId: string): boolean => !!this.props.timelineSet.room?.hasUserReadEvent(myUserId, eventId);
+        if (isRead(ev.getId()!)) return;
+        const missed = !!held && !UserActivity.sharedInstance().userActiveRecently() && !isRead(held.eventId);
+        const next = nextReplyStart(held, ev, myUserId, missed);
+        if (next !== held) messagePanel.setReplyStart(next);
+    }
+
+    /** Leveragers: where to start reading when the room opens on unread messages. */
+    private getUnreadReplyStart(): ReplyStart | null {
+        const room = this.props.timelineSet.room;
+        if (!room || !this.props.manageReadReceipts) return null;
+        if (this.context.timelineRenderingType !== TimelineRenderingType.Room) return null;
+        // Until the app has caught up with the server, what was read elsewhere or before a reload is not known
+        this.replyStartAwaitsSync = this.syncImpliesForwardPaginating;
+        if (this.replyStartAwaitsSync) return null;
+        const myUserId = MatrixClientPeg.safeGet().getSafeUserId();
+        // Only what is on the page: a message loaded later would move the reader up
+        const events = (this.timelineWindow?.getEvents() ?? []).filter((ev) => !shouldHideEvent(ev, this.context));
+        return unreadReplyStart(events, myUserId, (eventId) => room.hasUserReadEvent(myUserId, eventId));
+    }
+
     private hasTimelineSetFor(roomId: string | undefined): boolean {
         return roomId !== undefined && roomId === this.props.timelineSet.room?.roomId;
     }
@@ -766,7 +817,7 @@ class TimelinePanel extends React.Component<IProps, IState> {
         if (timelineSet !== this.props.timelineSet) return;
 
         if (this.canResetTimeline()) {
-            this.loadTimeline();
+            this.loadTimeline(undefined, undefined, undefined, true, true);
         }
     };
 
@@ -866,6 +917,8 @@ class TimelinePanel extends React.Component<IProps, IState> {
         // ignore events for other rooms
         if (!this.hasTimelineSetFor(room.roomId)) return;
 
+        // Leveragers: we just sent something, a file included: follow it, whatever the reply above
+        if (!oldEventId && !ev.isRelation()) this.messagePanel.current?.setReplyStart(null);
         this.reloadEvents();
     };
 
@@ -874,6 +927,11 @@ class TimelinePanel extends React.Component<IProps, IState> {
 
         // ignore events for other rooms
         if (room !== this.props.timelineSet.room) return;
+
+        if (ev.getType() === EventType.MarkedUnread && this.props.manageReadMarkers) {
+            const unreadFrom = getUnreadFrom(room);
+            if (unreadFrom) this.setState({ unreadFrom }, this.props.onReadMarkerUpdated);
+        }
 
         if (ev.getType() !== EventType.FullyRead) return;
 
@@ -912,6 +970,10 @@ class TimelinePanel extends React.Component<IProps, IState> {
         if (nextSyncImpliesForwardPaginating === this.syncImpliesForwardPaginating) return;
 
         this.syncImpliesForwardPaginating = nextSyncImpliesForwardPaginating;
+        if (this.replyStartAwaitsSync && this.messagePanel.current?.isAtBottom()) {
+            const replyStart = this.getUnreadReplyStart();
+            if (replyStart) this.messagePanel.current.setReplyStart(replyStart);
+        }
         this.forceUpdate();
     };
 
@@ -1260,7 +1322,8 @@ class TimelinePanel extends React.Component<IProps, IState> {
     public jumpToReadMarker = (): void => {
         if (!this.props.manageReadMarkers) return;
         if (!this.messagePanel.current) return;
-        if (!this.state.readMarkerEventId) return;
+        const readMarkerEventId = this.unreadLineEventId ?? this.state.readMarkerEventId;
+        if (!readMarkerEventId) return;
 
         // we may not have loaded the event corresponding to the read-marker
         // into the timelineWindow. In that case, attempts to scroll to it
@@ -1272,14 +1335,14 @@ class TimelinePanel extends React.Component<IProps, IState> {
         if (ret !== null) {
             // The messagepanel knows where the RM is, so we must have loaded
             // the relevant event.
-            this.messagePanel.current.scrollToEvent(this.state.readMarkerEventId, 0, 1 / 3);
+            this.messagePanel.current.scrollToEvent(readMarkerEventId, 0, 1 / 3);
             return;
         }
 
         // Looks like we haven't loaded the event corresponding to the read-marker.
         // As with jumpToLiveTimeline, we want to reload the timeline around the
         // read-marker.
-        this.loadTimeline(this.state.readMarkerEventId, 0, 1 / 3);
+        this.loadTimeline(readMarkerEventId, 0, 1 / 3);
     };
 
     /**
@@ -1287,6 +1350,9 @@ class TimelinePanel extends React.Component<IProps, IState> {
      */
     public forgetReadMarker = async (): Promise<void> => {
         if (!this.props.manageReadMarkers) return;
+
+        endVisit();
+        this.setState({ unreadFrom: null }, this.props.onReadMarkerUpdated);
 
         // Find the read receipt - we will set the read marker to this
         const rmId = this.getCurrentReadReceipt();
@@ -1403,10 +1469,11 @@ class TimelinePanel extends React.Component<IProps, IState> {
             offsetBase = 0.5;
         }
 
-        return this.loadTimeline(initialEvent, pixelOffset, offsetBase, props.eventScrollIntoView);
+        return this.loadTimeline(initialEvent, pixelOffset, offsetBase, props.eventScrollIntoView, true);
     }
 
-    private scrollIntoView(eventId?: string, pixelOffset?: number, offsetBase?: number): void {
+    private scrollIntoView(eventId?: string, pixelOffset?: number, offsetBase?: number, atReplyStart = false): void {
+        const replyStart = atReplyStart && !eventId ? this.getUnreadReplyStart() : null;
         const doScroll = (): void => {
             if (!this.messagePanel.current) return;
             if (eventId) {
@@ -1418,10 +1485,17 @@ class TimelinePanel extends React.Component<IProps, IState> {
                         "% + " +
                         pixelOffset,
                 );
-                this.messagePanel.current.scrollToEvent(eventId, pixelOffset, offsetBase);
+                const line = eventId === this.state.unreadFrom ? this.unreadLineEventId : null;
+                if (line) {
+                    // Show the line, like jumpToReadMarker: the message below it can be taller than the screen
+                    this.messagePanel.current.scrollToEvent(line, 0, 1 / 3);
+                } else {
+                    this.messagePanel.current.scrollToEvent(eventId, pixelOffset, offsetBase);
+                }
             } else {
                 debuglog("TimelinePanel scrolling to bottom");
                 this.messagePanel.current.scrollToBottom();
+                if (replyStart) this.messagePanel.current.setReplyStart(replyStart);
             }
         };
 
@@ -1458,8 +1532,17 @@ class TimelinePanel extends React.Component<IProps, IState> {
      *     values mean somewhere in the middle. If omitted, it defaults to 0.
      *
      * @param {boolean?} scrollIntoView whether to scroll the event into view.
+     *
+     * @param {boolean?} atReplyStart Leveragers: without an eventId, stop at the first unread message when
+     *     what is unread is taller than the screen, instead of going to the very bottom.
      */
-    private loadTimeline(eventId?: string, pixelOffset?: number, offsetBase?: number, scrollIntoView = true): void {
+    private loadTimeline(
+        eventId?: string,
+        pixelOffset?: number,
+        offsetBase?: number,
+        scrollIntoView = true,
+        atReplyStart = false,
+    ): void {
         const cli = MatrixClientPeg.safeGet();
         this.timelineWindow = new TimelineWindow(cli, this.props.timelineSet, { windowLimit: this.props.timelineCap });
 
@@ -1493,7 +1576,7 @@ class TimelinePanel extends React.Component<IProps, IState> {
                     }
 
                     if (scrollIntoView) {
-                        this.scrollIntoView(eventId, pixelOffset, offsetBase);
+                        this.scrollIntoView(eventId, pixelOffset, offsetBase, atReplyStart);
                     }
 
                     if (this.props.sendReadReceiptOnLoad) {
@@ -1858,6 +1941,7 @@ class TimelinePanel extends React.Component<IProps, IState> {
         // the HS and fetch the latest events, so we are effectively forward paginating.
         const forwardPaginating = this.state.forwardPaginating || this.syncImpliesForwardPaginating;
         const events = this.state.events;
+        const unreadLine = this.unreadLineEventId;
         return (
             <MessagePanel
                 ref={this.messagePanel}
@@ -1868,8 +1952,8 @@ class TimelinePanel extends React.Component<IProps, IState> {
                 forwardPaginating={forwardPaginating}
                 events={events}
                 highlightedEventId={this.props.highlightedEventId}
-                readMarkerEventId={this.state.readMarkerEventId}
-                readMarkerVisible={this.state.readMarkerVisible}
+                readMarkerEventId={unreadLine ?? this.state.readMarkerEventId}
+                readMarkerVisible={!!unreadLine || this.state.readMarkerVisible}
                 canBackPaginate={this.state.canBackPaginate}
                 showUrlPreview={this.props.showUrlPreview}
                 showReadReceipts={this.props.showReadReceipts}

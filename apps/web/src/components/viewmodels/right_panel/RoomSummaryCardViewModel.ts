@@ -148,15 +148,23 @@ const useSearchInput = (
 
     const onUpdateSearchInput = (e: React.KeyboardEvent<HTMLInputElement>): void => {
         if (searchInputRef.current && e.key === Key.ESCAPE) {
+            e.stopPropagation(); // Leveragers: the conversation would go back to its latest message
             searchInputRef.current.value = "";
             onSearchCancel?.();
         }
     };
 
+    // Leveragers: opened by the search button with the previous search in it, ready to be replaced
+    useEffect(() => {
+        const input = searchInputRef.current;
+        if (input && document.activeElement === input) input.select();
+    }, []);
+
     // Focus the search field when the user clicks on the search button component
     useDispatcher(defaultDispatcher, (payload) => {
         if (payload.action === Action.FocusMessageSearch) {
             searchInputRef.current?.focus();
+            searchInputRef.current?.select(); // Leveragers: the previous search is ready to be replaced
         }
     });
 

@@ -42,6 +42,7 @@ import { ModuleApi } from "../../modules/Api";
 import type { MessageRenderInfo } from "../../modules/customComponentApi";
 import { editorRoomKey } from "../../Editing";
 import { hasThreadSummary } from "../../utils/EventUtils";
+import { type ReplyStart } from "../../utils/leveragers/replyStart";
 import { type BaseGrouper } from "./grouper/BaseGrouper";
 import { MainGrouper } from "./grouper/MainGrouper";
 import { CreationGrouper } from "./grouper/CreationGrouper";
@@ -417,6 +418,15 @@ export default class MessagePanel extends React.Component<IProps, IState> {
      */
     public scrollToBottom(): void {
         this.scrollPanel.current?.scrollToBottom();
+    }
+
+    /* Leveragers: see ScrollPanel.setReplyStart */
+    public getReplyStart(): ReplyStart | null {
+        return this.scrollPanel.current?.getReplyStart() ?? null;
+    }
+
+    public setReplyStart(replyStart: ReplyStart | null): void {
+        this.scrollPanel.current?.setReplyStart(replyStart);
     }
 
     /**

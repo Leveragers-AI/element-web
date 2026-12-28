@@ -15,6 +15,7 @@ import Timer from "../../utils/Timer";
 import { getKeyBindingsManager } from "../../KeyBindingsManager";
 import { KeyBindingAction } from "../../accessibility/KeyboardShortcuts";
 import { SDKContext } from "../../contexts/SDKContext";
+import { type ReplyStart } from "../../utils/leveragers/replyStart";
 
 // The amount of extra scroll distance to allow prior to unfilling.
 // See getExcessHeight.
@@ -26,6 +27,14 @@ const UNFILL_REQUEST_DEBOUNCE_MS = 200;
 // It also allows the user to scroll past the pagination spinner a bit, so they don't feel blocked so
 // much while the content loads.
 const PAGE_SIZE = 400;
+// Leveragers: when a reply taller than the panel is held at its start, how much of the panel the messages
+// just before it (the question) may take, and the space left above.
+const REPLY_CONTEXT_RATIO = 0.25;
+const REPLY_MARGIN = 12;
+
+// Leveragers: whether this child of the list answers to that scroll token
+const hasToken = (child: Element, token: string): boolean =>
+    !!(child as HTMLElement).dataset.scrollTokens?.split(",").includes(token);
 
 const debuglog = (...args: any[]): void => {
     if (SettingsStore.getValue("debug_scroll_panel")) {
@@ -182,6 +191,9 @@ export default class ScrollPanel extends React.Component<IProps> {
     private bottomGrowth!: number;
     private minListHeight!: number;
     private heightUpdateInProgress = false;
+    // Leveragers: the message not to scroll past while following the bottom, see holdReplyStart
+    private replyStart: ReplyStart | null = null;
+    private replyPanelSize = "";
     public divScroll: HTMLDivElement | null = null;
 
     public static contextType = SDKContext;
@@ -537,6 +549,7 @@ export default class ScrollPanel extends React.Component<IProps> {
         this.scrollState = {
             stuckAtBottom: this.props.startAtBottom,
         };
+        this.replyStart = null;
         this.bottomGrowth = 0;
         this.minListHeight = 0;
         this.scrollTimeout = new Timer(100);
@@ -560,9 +573,69 @@ export default class ScrollPanel extends React.Component<IProps> {
         // it ourselves is hard, and we can't rely on an onScroll callback
         // happening, since there may be no user-visible change here).
         const sn = this.getScrollNode();
+        this.replyStart = null;
         sn.scrollTop = sn.scrollHeight;
         this.saveScrollState();
     };
+
+    /* Leveragers: the message currently protected by holdReplyStart, if any. */
+    public getReplyStart = (): ReplyStart | null => this.replyStart;
+
+    /**
+     * Leveragers: keep following the bottom, but never past the start of this message. A reply that fits in the
+     * panel changes nothing; a taller one stops at its first line, whenever it grows too tall (decryption,
+     * images, edits, further parts). Forgotten as soon as the reader scrolls away from the bottom, or when the
+     * panel itself changes size: a document opened beside the conversation must not move the reader up.
+     */
+    public setReplyStart = (replyStart: ReplyStart | null): void => {
+        this.replyStart = replyStart;
+        this.replyPanelSize = this.panelSize();
+        this.checkScroll();
+    };
+
+    private panelSize(): string {
+        const sn = this.getScrollNode();
+        return `${sn.offsetWidth}x${sn.offsetHeight}`;
+    }
+
+    private holdReplyStart(): void {
+        if (!this.replyStart || !this.scrollState.stuckAtBottom) return;
+        const itemlist = this.itemlist.current;
+        const sn = this.getScrollNode();
+        if (!itemlist || !sn.clientHeight) return;
+        if (this.replyPanelSize !== this.panelSize()) {
+            this.replyStart = null;
+            return;
+        }
+        const token = this.replyStart.eventId;
+        const tiles = (Array.from(itemlist.children) as HTMLElement[]).filter((child) => child.dataset.scrollTokens);
+        const node = tiles.find((child) => hasToken(child, token));
+        if (!node) return;
+        // It fits: the bottom is the right place. Only messages count, what is shown while typing comes and goes
+        const last = tiles[tiles.length - 1];
+        if (last.offsetTop + last.clientHeight - node.offsetTop + REPLY_MARGIN <= sn.clientHeight) return;
+
+        // The list is bottom-aligned with a fixed height: grow it first, so that its top can be reached
+        const contentHeight = Math.ceil(this.getMessagesHeight() / PAGE_SIZE) * PAGE_SIZE;
+        if (contentHeight > itemlist.clientHeight) {
+            this.minListHeight = contentHeight;
+            this.bottomGrowth = 0;
+            itemlist.style.height = `${contentHeight}px`;
+        }
+
+        // Whole messages just above come along when they are short enough
+        let first = node;
+        for (
+            let previous = node.previousElementSibling as HTMLElement | null;
+            previous && node.offsetTop - previous.offsetTop <= sn.clientHeight * REPLY_CONTEXT_RATIO;
+            previous = previous.previousElementSibling as HTMLElement | null
+        ) {
+            first = previous;
+        }
+        debuglog("holding the view at the start of reply", token);
+        sn.scrollTop = first.offsetTop - REPLY_MARGIN;
+        this.saveScrollState();
+    }
 
     /**
      * Page up/down.
@@ -616,7 +689,8 @@ export default class ScrollPanel extends React.Component<IProps> {
             stuckAtBottom: false,
             trackedScrollToken: scrollToken,
         };
-        const trackedNode = this.getTrackedNode();
+        // Leveragers: only the jumps to the « new messages » line put their target a third of the way down
+        const trackedNode = this.getTrackedNode(offsetBase === 1 / 3);
         const scrollNode = this.getScrollNode();
         if (trackedNode) {
             // set the scrollTop to the position we want.
@@ -637,6 +711,7 @@ export default class ScrollPanel extends React.Component<IProps> {
             debuglog("saved stuckAtBottom state");
             return;
         }
+        this.replyStart = null;
 
         const scrollNode = this.getScrollNode();
         const viewportBottom = scrollNode.scrollHeight - (scrollNode.scrollTop + scrollNode.clientHeight);
@@ -680,6 +755,7 @@ export default class ScrollPanel extends React.Component<IProps> {
     }
 
     private async restoreSavedScrollState(): Promise<void> {
+        this.holdReplyStart();
         const scrollState = this.scrollState;
 
         if (scrollState.stuckAtBottom) {
@@ -783,7 +859,7 @@ export default class ScrollPanel extends React.Component<IProps> {
         }
     }
 
-    private getTrackedNode(): HTMLElement | undefined {
+    private getTrackedNode(toReadMarker = false): HTMLElement | undefined {
         const scrollState = this.scrollState;
         const trackedNode = scrollState.trackedNode;
 
@@ -798,6 +874,10 @@ export default class ScrollPanel extends React.Component<IProps> {
                 // There might only be one scroll token
                 if (scrollToken && m.dataset.scrollTokens?.split(",").includes(scrollToken)) {
                     node = m;
+                    // Leveragers: the read marker carries the token of the message above it. Stopping at the
+                    // marker moved the reader down by the height of that message when coming back to a room.
+                    const above = m.previousElementSibling;
+                    if (!toReadMarker && above && hasToken(above, scrollToken)) continue;
                     break;
                 }
             }
