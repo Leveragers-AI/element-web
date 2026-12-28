@@ -230,6 +230,8 @@ describe("ThreadView", () => {
                 rootEvent,
                 mockClient,
                 TimelineRenderingType.Thread,
+                // Leveragers: the text already typed goes with the file.
+                expect.objectContaining({ getText: expect.any(Function), clear: expect.any(Function) }),
             ),
         );
     });
