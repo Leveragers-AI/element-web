@@ -8,7 +8,7 @@ Please see LICENSE files in the repository root for full details.
 import { type ISendEventResponse, EventType, type MatrixEvent, type Room } from "matrix-js-sdk/src/matrix";
 import { KnownMembership } from "matrix-js-sdk/src/types";
 
-import { isMainAgentOf } from "../../vector/leveragers/clientMonitoring";
+import { isMainAgentOf } from "./features";
 
 /**
  * Leveragers: choosing who answers in a room when creating it. Our server publishes the person's agents in their Space
