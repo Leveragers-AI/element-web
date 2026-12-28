@@ -37,6 +37,8 @@ import {
     isNumericColumn,
     jsonRecordList,
     jsonTable,
+    htmlTooHeavy,
+    maxTextBytes,
     neededHtmlWidth,
     type TableResult,
     textDocumentKind,
@@ -45,8 +47,6 @@ import {
 
 const loggerText = logger.getChild("TextDocumentViewer");
 
-/** Cap on the attachment: the whole text stays in memory while the viewer is open. */
-const MAX_TEXT_BYTES = 5 * 1024 * 1024;
 /** Above this, code is shown without colours: highlighting a huge file would freeze the tab. */
 const MAX_HIGHLIGHT_CHARS = 300_000;
 /** Rows rendered at once in a table; the filter still searches all of them. */
@@ -61,6 +61,8 @@ interface Loaded {
     text: string;
     /** Why the file is not shown, in words the reader can act on (download it instead). */
     problem?: "too_large" | "not_text";
+    /** With `too_large`: the cap the file passes, in MB. */
+    limit?: number;
     /** For JSON: the parsed document, or `undefined` if it does not parse. */
     json?: { value: unknown };
 }
@@ -96,15 +98,20 @@ export function TextDocumentViewer({ media }: { media: DocumentMedia }): JSX.Ele
         };
 
         const load = async (): Promise<void> => {
-            const tooLarge: Loaded = { kind: "text", text: "", problem: "too_large" };
-            if (media.size !== undefined && media.size > MAX_TEXT_BYTES) return show(tooLarge);
+            const tooLarge = (max: number): void =>
+                show({ kind: "text", text: "", problem: "too_large", limit: max / (1024 * 1024) });
+            // Before the download only the name tells the kind; without one, the highest cap applies.
+            const announcedMax = maxTextBytes(textDocumentKind(undefined, media.name) ?? "html");
+            if (media.size !== undefined && media.size > announcedMax) return tooLarge(announcedMax);
             const blob = await media.blob();
-            if (blob.size > MAX_TEXT_BYTES) return show(tooLarge);
+            let kind = textDocumentKind(blob.type, media.name) ?? "text";
+            const max = maxTextBytes(kind);
+            if (blob.size > max) return tooLarge(max);
 
             const text = decodeText(new Uint8Array(await blob.arrayBuffer()));
             if (text === null) return show({ kind: "text", text: "", problem: "not_text" });
+            if (kind === "html" && htmlTooHeavy(text)) return tooLarge(maxTextBytes("text"));
 
-            let kind = textDocumentKind(blob.type, media.name) ?? "text";
             let json: Loaded["json"];
             try {
                 const value = JSON.parse(text);
@@ -143,7 +150,9 @@ export function TextDocumentViewer({ media }: { media: DocumentMedia }): JSX.Ele
             case "csv":
                 return ["table", "raw"];
             case "html":
-                return ["preview", "code"];
+                // A page this heavy is shown, but its code is not: millions of characters on a line would
+                // exhaust the tab's memory. « Copy the code » and the download still give all of it.
+                return loaded.text.length > maxTextBytes("text") ? ["preview"] : ["preview", "code"];
             default:
                 return ["code"];
         }
@@ -162,7 +171,7 @@ export function TextDocumentViewer({ media }: { media: DocumentMedia }): JSX.Ele
     if (loaded?.problem || loaded?.text.trim() === "") {
         const message =
             loaded.problem === "too_large"
-                ? _t("leveragers_document_viewer|too_large")
+                ? _t("leveragers_document_viewer|too_large", { limit: loaded.limit })
                 : loaded.problem === "not_text"
                   ? _t("leveragers_document_viewer|not_text")
                   : _t("leveragers_document_viewer|empty");

@@ -8,6 +8,12 @@ Please see LICENSE in the repository root for full details.
 export const MARKDOWN_MIMETYPES = new Set(["text/markdown", "text/x-markdown"]);
 
 /**
+ * Leveragers: moved here from `MarkdownViewer` so the file card knows it too. Cap on the attachment. The whole
+ * rendered document sits in the DOM for as long as it is open, and the sender chooses how big it is.
+ */
+export const MAX_MARKDOWN_BYTES = 2 * 1024 * 1024;
+
+/**
  * Mimetypes a browser or client hands out when it does not know what a file is. For these the file
  * name is a better guide than the mimetype.
  */

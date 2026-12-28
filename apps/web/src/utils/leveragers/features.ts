@@ -17,7 +17,7 @@ const AGENT_ID = /^(@[^:]+)\.([^.:]+)(:.+)$/;
  * Whether `sender` is the main agent of `me`, `@<person>.main` on her server; the oldest bear the first part of her name
  * only. Its account writes what our server says: anyone else may write in a Space she joined.
  */
-function isMainAgentOf(me: string, sender: string | undefined): sender is string {
+export function isMainAgentOf(me: string, sender: string | undefined): sender is string {
     const [, person, name, server] = AGENT_ID.exec(sender ?? "") ?? [];
     return name === "main" && (me === person + server || (me.startsWith(`${person}.`) && me.endsWith(server)));
 }
