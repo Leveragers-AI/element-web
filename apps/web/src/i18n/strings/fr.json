@@ -1704,6 +1704,9 @@
             "other": "%(count)s lignes choisies",
             "one": "%(count)s ligne choisie"
         },
+        "powerpoint_partial": "Certains éléments de cette présentation ne peuvent pas s’afficher ici. Téléchargez-la pour la voir en entier.",
+        "powerpoint_protected": "Cette présentation est protégée par un mot de passe, ou enregistrée dans un format ancien. Téléchargez-la pour l’ouvrir dans PowerPoint.",
+        "powerpoint_unreadable": "Cette présentation ne peut pas s’afficher ici. Téléchargez-la pour l’ouvrir dans PowerPoint.",
         "preview": "Aperçu",
         "raw": "Brut",
         "reopen_held": "Ce document ne s’est pas affiché jusqu’au bout la dernière fois, et l’app a pu cesser de répondre. Vous pouvez l’ouvrir à nouveau, ou le télécharger.",

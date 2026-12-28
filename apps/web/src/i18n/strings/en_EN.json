@@ -1695,6 +1695,9 @@
             "one": "%(count)s row selected",
             "other": "%(count)s rows selected"
         },
+        "powerpoint_partial": "Some parts of this presentation cannot be shown here. Download it to see all of it.",
+        "powerpoint_protected": "This presentation is protected by a password, or saved in an older format. Download it to open it in PowerPoint.",
+        "powerpoint_unreadable": "This presentation cannot be shown here. Download it to open it in PowerPoint.",
         "preview": "Preview",
         "raw": "Raw",
         "reopen_held": "This document did not finish showing the last time it was opened, and the app may have stopped responding. You can open it again, or download it.",
