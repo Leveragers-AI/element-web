@@ -1725,6 +1725,10 @@
         "word_unreadable": "Ce document Word ne peut pas s’afficher ici. Téléchargez-le pour l’ouvrir dans Word.",
         "zoom": "Zoom"
     },
+    "leveragers_drawer": {
+        "hide": "Masquer les conversations",
+        "show": "Afficher les conversations"
+    },
     "leveragers_home": {
         "agents_in_spaces": "Vos agents sont dans vos espaces, dans la colonne de gauche.",
         "no_agent_description": "Pour commencer, une personne de votre équipe doit vous donner accès à un agent. Il apparaîtra ici dès que ce sera fait.",
@@ -1935,10 +1939,6 @@
         "room_name_example": "Ex. Campagne de janvier",
         "search": "Rechercher un agent",
         "unnamed_room": "Nouvel agent"
-    },
-    "leveragers_room_list": {
-        "hide": "Masquer les conversations",
-        "show": "Afficher les conversations"
     },
     "leveragers_room_search": {
         "beginning": "Début de la conversation, %(date)s.",

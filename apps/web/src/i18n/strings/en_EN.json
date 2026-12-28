@@ -1716,6 +1716,10 @@
         "word_unreadable": "This Word document cannot be shown here. Download it to open it in Word.",
         "zoom": "Zoom"
     },
+    "leveragers_drawer": {
+        "hide": "Hide conversations",
+        "show": "Show conversations"
+    },
     "leveragers_home": {
         "agents_in_spaces": "Your agents are in your spaces, in the left column.",
         "no_agent_description": "To get started, someone on your team needs to give you access to an agent. It will appear here as soon as they do.",
@@ -1926,10 +1930,6 @@
         "room_name_example": "E.g. January campaign",
         "search": "Search for an agent",
         "unnamed_room": "New agent"
-    },
-    "leveragers_room_list": {
-        "hide": "Hide conversations",
-        "show": "Show conversations"
     },
     "leveragers_room_search": {
         "beginning": "Start of the conversation, %(date)s.",

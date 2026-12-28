@@ -14,7 +14,7 @@ import { useSyncExternalStore } from "react";
  * and the column width chosen by the person are left alone: the column is only hidden.
  */
 
-/** Same width as in _LeveragersRoomListDrawer.pcss. iPads in portrait are 744 to 834px wide, the 13 inch one 1024. */
+/** Same width as in _LeveragersDrawer.pcss. iPads in portrait are 744 to 834px wide, the 13 inch one 1024. */
 const NARROW = "(max-width: 899.98px)";
 
 const listeners = new Set<() => void>();
