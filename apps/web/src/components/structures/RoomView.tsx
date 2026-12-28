@@ -44,7 +44,7 @@ import {
 import { KnownMembership, type RoomJoinRulesEventContent } from "matrix-js-sdk/src/types";
 import { logger } from "matrix-js-sdk/src/logger";
 import { type CallState, type MatrixCall } from "matrix-js-sdk/src/webrtc/call";
-import { debounce, throttle } from "lodash";
+import { throttle } from "lodash";
 import { CryptoEvent } from "matrix-js-sdk/src/crypto-api";
 import { type RoomViewProps } from "@element-hq/element-web-module-api";
 import {
@@ -101,6 +101,7 @@ import ErrorDialog from "../views/dialogs/ErrorDialog";
 import UploadBar from "./UploadBar";
 import MessageComposer from "../views/rooms/MessageComposer";
 import { RoomAgentGate } from "../views/leveragers/RoomAgentArrival";
+import { forgetRoomSearch, getRoomSearch } from "../../utils/leveragers/roomSearch";
 import JumpToBottomButton from "../views/rooms/JumpToBottomButton";
 import TopUnreadMessagesBar from "../views/rooms/TopUnreadMessagesBar";
 import { fetchInitialEvent } from "../../utils/EventUtils";
@@ -1151,8 +1152,8 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
 
         // cancel any pending calls to the throttled updated
         this.updateRoomMembers.cancel();
-        // cancel any pending calls to the debounced search
-        this.onSearchChange.cancel();
+        // Leveragers: what the search read of this room goes with it
+        forgetRoomSearch(this.state.roomId);
 
         for (const watcher of this.settingWatchers) {
             SettingsStore.unwatchSetting(watcher);
@@ -1393,7 +1394,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
                 break;
             case Action.FocusMessageSearch:
                 if ((payload as FocusMessageSearchPayload).initialText) {
-                    this.onSearch(payload.initialText);
+                    this.searchRoom(payload.initialText); // Leveragers: see RoomSearchResults
                 }
                 break;
         }
@@ -1985,9 +1986,20 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
         defaultDispatcher.fire(Action.ViewRoomDirectory);
     };
 
-    private onSearchChange = debounce((term: string): void => {
-        this.onSearch(term);
-    }, 300);
+    // Leveragers: the app searches the conversation itself, the server cannot read it (RoomSearchResults)
+    private searchRoom = (term: string): void => {
+        if (this.context.client && this.state.room) getRoomSearch(this.context.client, this.state.room).search(term);
+    };
+
+    // Escape empties the field, then closes the panel
+    private onRoomSearchCancel = (): void => {
+        const { client, rightPanelStore } = this.context;
+        const { room } = this.state;
+        if (!client || !room) return;
+        if (getRoomSearch(client, room).getState().term) return this.searchRoom("");
+        rightPanelStore.hide(room.roomId);
+        defaultDispatcher.fire(Action.FocusAComposer);
+    };
 
     private onCancelSearchClick = (): Promise<void> => {
         return new Promise<void>((resolve) => {
@@ -2679,9 +2691,8 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
                 resizeNotifier={this.context.resizeNotifier}
                 permalinkCreator={this.permalinkCreator}
                 e2eStatus={this.state.e2eStatus}
-                onSearchChange={this.onSearchChange}
-                onSearchCancel={this.onCancelSearchClick}
-                searchTerm={this.state.search?.term ?? ""}
+                onSearchChange={this.searchRoom}
+                onSearchCancel={this.onRoomSearchCancel}
             />
         ) : undefined;
 

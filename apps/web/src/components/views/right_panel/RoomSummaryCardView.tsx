@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { useEffect, useState, type JSX } from "react";
+import React, { type JSX } from "react";
 import classNames from "classnames";
 import {
     MenuItem,
@@ -50,6 +50,8 @@ import { topicToHtml } from "../../../HtmlUtils.tsx";
 import { useRoomSummaryCardViewModel } from "../../viewmodels/right_panel/RoomSummaryCardViewModel";
 import { useRoomTopicViewModel } from "../../viewmodels/right_panel/RoomSummaryCardTopicViewModel";
 import { useRoomName } from "../../../hooks/useRoomName.ts";
+import { useMatrixClientContext } from "../../../contexts/MatrixClientContext.tsx";
+import { RoomSearchResults, useRoomSearch } from "../leveragers/RoomSearchResults.tsx";
 
 interface IProps {
     room: Room;
@@ -57,7 +59,6 @@ interface IProps {
     onSearchChange?: (term: string) => void;
     onSearchCancel?: () => void;
     focusRoomSearch?: boolean;
-    searchTerm?: string;
 }
 
 const RoomTopic: React.FC<Pick<IProps, "room">> = ({ room }): JSX.Element | null => {
@@ -128,18 +129,13 @@ const RoomSummaryCardView: React.FC<IProps> = ({
     onSearchChange,
     onSearchCancel,
     focusRoomSearch,
-    searchTerm = "",
 }) => {
     const vm = useRoomSummaryCardViewModel(room, permalinkCreator, onSearchCancel);
     // XXX: this name should be part of the view model
     const name = useRoomName(room);
 
-    // The search field is controlled and onSearchChange is debounced in RoomView,
-    // so we need to set the value of the input right away
-    const [searchValue, setSearchValue] = useState(searchTerm);
-    useEffect(() => {
-        setSearchValue(searchTerm);
-    }, [searchTerm]);
+    // Leveragers: the search and its results, kept while the room is on screen
+    const [search, searchState] = useRoomSearch(useMatrixClientContext(), room);
 
     const roomInfo = (
         <header className="mx_RoomSummaryCard_container">
@@ -211,11 +207,8 @@ const RoomSummaryCardView: React.FC<IProps> = ({
             <Search
                 placeholder={_t("room|search|placeholder")}
                 name="room_message_search"
-                onChange={(e) => {
-                    setSearchValue(e.currentTarget.value);
-                    onSearchChange(e.currentTarget.value);
-                }}
-                value={searchValue}
+                onChange={(e) => onSearchChange(e.currentTarget.value)}
+                value={searchState.term}
                 className="mx_no_textinput"
                 ref={vm.searchInputRef}
                 autoFocus={focusRoomSearch}
@@ -223,6 +216,20 @@ const RoomSummaryCardView: React.FC<IProps> = ({
             />
         </Form.Root>
     );
+
+    if (header && searchState.status !== "idle") {
+        return (
+            <BaseCard
+                id="room-summary-panel"
+                className="mx_RoomSummaryCard"
+                ariaLabelledBy="room-summary-panel-tab"
+                role="tabpanel"
+                header={header}
+            >
+                <RoomSearchResults room={room} search={search} state={searchState} />
+            </BaseCard>
+        );
+    }
 
     return (
         <BaseCard
