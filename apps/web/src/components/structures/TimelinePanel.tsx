@@ -776,11 +776,18 @@ class TimelinePanel extends React.Component<IProps, IState> {
         const messagePanel = this.messagePanel.current;
         if (!messagePanel || this.context.timelineRenderingType !== TimelineRenderingType.Room) return;
         if (this.syncImpliesForwardPaginating) {
+            // Chosen again once the app has caught up
+            messagePanel.setReplyStart(null);
             this.replyStartAwaitsSync = true;
             return;
         }
         const held = messagePanel.getReplyStart();
         const myUserId = MatrixClientPeg.safeGet().getSafeUserId();
+        if (ev.getSender() === myUserId) {
+            // We wrote from another device: what came before has been read
+            if (held && !ev.isState() && !ev.isRelation()) messagePanel.setReplyStart(null);
+            return;
+        }
         const isRead = (eventId: string): boolean => !!this.props.timelineSet.room?.hasUserReadEvent(myUserId, eventId);
         if (isRead(ev.getId()!)) return;
         const missed = !!held && !UserActivity.sharedInstance().userActiveRecently() && !isRead(held.eventId);
@@ -797,10 +804,8 @@ class TimelinePanel extends React.Component<IProps, IState> {
         this.replyStartAwaitsSync = this.syncImpliesForwardPaginating;
         if (this.replyStartAwaitsSync) return null;
         const myUserId = MatrixClientPeg.safeGet().getSafeUserId();
-        const events = this.props.timelineSet
-            .getLiveTimeline()
-            .getEvents()
-            .filter((ev) => !shouldHideEvent(ev, this.context));
+        // Only what is on the page: a message loaded later would move the reader up
+        const events = (this.timelineWindow?.getEvents() ?? []).filter((ev) => !shouldHideEvent(ev, this.context));
         return unreadReplyStart(events, myUserId, (eventId) => room.hasUserReadEvent(myUserId, eventId));
     }
 
@@ -912,6 +917,8 @@ class TimelinePanel extends React.Component<IProps, IState> {
         // ignore events for other rooms
         if (!this.hasTimelineSetFor(room.roomId)) return;
 
+        // Leveragers: we just sent something, a file included: follow it, whatever the reply above
+        if (!oldEventId && !ev.isRelation()) this.messagePanel.current?.setReplyStart(null);
         this.reloadEvents();
     };
 

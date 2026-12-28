@@ -193,6 +193,7 @@ export default class ScrollPanel extends React.Component<IProps> {
     private heightUpdateInProgress = false;
     // Leveragers: the message not to scroll past while following the bottom, see holdReplyStart
     private replyStart: ReplyStart | null = null;
+    private replyPanelSize = "";
     public divScroll: HTMLDivElement | null = null;
 
     public static contextType = SDKContext;
@@ -583,21 +584,36 @@ export default class ScrollPanel extends React.Component<IProps> {
     /**
      * Leveragers: keep following the bottom, but never past the start of this message. A reply that fits in the
      * panel changes nothing; a taller one stops at its first line, whenever it grows too tall (decryption,
-     * images, edits, further parts). Forgotten as soon as the reader scrolls away from the bottom.
+     * images, edits, further parts). Forgotten as soon as the reader scrolls away from the bottom, or when the
+     * panel itself changes size: a document opened beside the conversation must not move the reader up.
      */
     public setReplyStart = (replyStart: ReplyStart | null): void => {
         this.replyStart = replyStart;
+        this.replyPanelSize = this.panelSize();
         this.checkScroll();
     };
+
+    private panelSize(): string {
+        const sn = this.getScrollNode();
+        return `${sn.offsetWidth}x${sn.offsetHeight}`;
+    }
 
     private holdReplyStart(): void {
         if (!this.replyStart || !this.scrollState.stuckAtBottom) return;
         const itemlist = this.itemlist.current;
         const sn = this.getScrollNode();
         if (!itemlist || !sn.clientHeight) return;
+        if (this.replyPanelSize !== this.panelSize()) {
+            this.replyStart = null;
+            return;
+        }
         const token = this.replyStart.eventId;
-        const node = Array.from(itemlist.children).find((child) => hasToken(child, token)) as HTMLElement | undefined;
+        const tiles = (Array.from(itemlist.children) as HTMLElement[]).filter((child) => child.dataset.scrollTokens);
+        const node = tiles.find((child) => hasToken(child, token));
         if (!node) return;
+        // It fits: the bottom is the right place. Only messages count, what is shown while typing comes and goes
+        const last = tiles[tiles.length - 1];
+        if (last.offsetTop + last.clientHeight - node.offsetTop + REPLY_MARGIN <= sn.clientHeight) return;
 
         // The list is bottom-aligned with a fixed height: grow it first, so that its top can be reached
         const contentHeight = Math.ceil(this.getMessagesHeight() / PAGE_SIZE) * PAGE_SIZE;
@@ -606,8 +622,6 @@ export default class ScrollPanel extends React.Component<IProps> {
             this.bottomGrowth = 0;
             itemlist.style.height = `${contentHeight}px`;
         }
-        // It fits: the bottom is the right place
-        if (sn.scrollHeight - sn.clientHeight <= node.offsetTop - REPLY_MARGIN) return;
 
         // Whole messages just above come along when they are short enough
         let first = node;
@@ -675,7 +689,8 @@ export default class ScrollPanel extends React.Component<IProps> {
             stuckAtBottom: false,
             trackedScrollToken: scrollToken,
         };
-        const trackedNode = this.getTrackedNode();
+        // Leveragers: only the jumps to the « new messages » line put their target a third of the way down
+        const trackedNode = this.getTrackedNode(offsetBase === 1 / 3);
         const scrollNode = this.getScrollNode();
         if (trackedNode) {
             // set the scrollTop to the position we want.
@@ -844,7 +859,7 @@ export default class ScrollPanel extends React.Component<IProps> {
         }
     }
 
-    private getTrackedNode(): HTMLElement | undefined {
+    private getTrackedNode(toReadMarker = false): HTMLElement | undefined {
         const scrollState = this.scrollState;
         const trackedNode = scrollState.trackedNode;
 
@@ -861,7 +876,8 @@ export default class ScrollPanel extends React.Component<IProps> {
                     node = m;
                     // Leveragers: the read marker carries the token of the message above it. Stopping at the
                     // marker moved the reader down by the height of that message when coming back to a room.
-                    if (m.previousElementSibling && hasToken(m.previousElementSibling, scrollToken)) continue;
+                    const above = m.previousElementSibling;
+                    if (!toReadMarker && above && hasToken(above, scrollToken)) continue;
                     break;
                 }
             }
