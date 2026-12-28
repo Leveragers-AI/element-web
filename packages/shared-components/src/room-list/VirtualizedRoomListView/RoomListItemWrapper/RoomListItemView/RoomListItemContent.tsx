@@ -70,7 +70,12 @@ export const RoomListItemContent = memo(function RoomListItemContent({
                     </div>
 
                     {item.typingPreview ? (
-                        <Text as="div" size="sm" className={styles.ellipsis} title={item.typingPreview.label}>
+                        <Text
+                            as="div"
+                            size="sm"
+                            className={classNames(styles.ellipsis, styles.typingPreview)}
+                            title={item.typingPreview.label}
+                        >
                             {item.typingPreview.prefix}
                             <span className={styles.typingDots} role="img" aria-label={item.typingPreview.label}>
                                 <span />

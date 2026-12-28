@@ -71,6 +71,13 @@ describe("<StepLineTile />", () => {
         expect(shown()).toBe(SHORT);
     });
 
+    it("lets the dots leave when the first sentence comes, without reading them aloud", () => {
+        say(SHORT);
+        expect(leaving()?.querySelector(".mx_StepLineTile_dots")).not.toBeNull();
+        expect(leaving()).toHaveAttribute("aria-hidden", "true");
+        expect(screen.getByRole("status").textContent).toBe(SHORT);
+    });
+
     it("shows the sentence of the moment from the first drawing of a room that is opened again", () => {
         say(SHORT);
         cleanup();

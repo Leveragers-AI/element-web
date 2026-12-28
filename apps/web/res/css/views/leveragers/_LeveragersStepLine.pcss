@@ -31,6 +31,7 @@ Please see LICENSE files in the repository root for full details.
     position: absolute;
     top: 8px;
     left: -36px;
+    animation: mx_StepLineTile_breathe 1.8s ease-in-out var(--mx-step-line-clock, 0s) infinite;
 }
 
 .mx_StepLineTile_line {
@@ -54,28 +55,37 @@ Please see LICENSE files in the repository root for full details.
     min-width: 0;
 }
 
-/* `inline-block`: the light crosses a sentence of two lines at once, not one line after the other. */
+/* A wide, soft light, of the same width whatever the sentence, that rests before it comes back. `inline-block`: it crosses
+   a sentence of two lines at once, not one line after the other. */
 .mx_StepLineTile_sentence {
     display: inline-block;
     vertical-align: top;
     overflow-wrap: anywhere;
     color: transparent;
-    background-image: linear-gradient(
-        100deg,
-        var(--mx-step-line-color) 0 40%,
-        var(--mx-step-line-shine) 50%,
-        var(--mx-step-line-color) 60% 100%
-    );
-    background-size: 260% 100%;
+    background:
+        linear-gradient(
+                100deg,
+                transparent calc(50% - 88px),
+                color-mix(in srgb, var(--mx-step-line-shine) 12%, transparent) calc(50% - 66px),
+                color-mix(in srgb, var(--mx-step-line-shine) 50%, transparent) calc(50% - 40px),
+                color-mix(in srgb, var(--mx-step-line-shine) 88%, transparent) calc(50% - 16px),
+                var(--mx-step-line-shine) 50%,
+                color-mix(in srgb, var(--mx-step-line-shine) 88%, transparent) calc(50% + 16px),
+                color-mix(in srgb, var(--mx-step-line-shine) 50%, transparent) calc(50% + 40px),
+                color-mix(in srgb, var(--mx-step-line-shine) 12%, transparent) calc(50% + 66px),
+                transparent calc(50% + 88px)
+            )
+            100% 0 / calc(200% + 240px) 100% no-repeat,
+        linear-gradient(var(--mx-step-line-color), var(--mx-step-line-color));
     background-clip: text;
     animation:
-        mx_StepLineTile_enter 0.2s ease-out both,
-        mx_StepLineTile_shine 3s linear infinite;
+        mx_StepLineTile_enter 0.38s cubic-bezier(0.22, 1, 0.36, 1) both,
+        mx_StepLineTile_shine 2.8s cubic-bezier(0.4, 0.1, 0.6, 0.9) 0.25s infinite both;
 }
 
-/* One sentence at a time: the next one comes once the last one is gone. */
+/* One sentence at a time: the next one comes once the last one, or the dots, are gone. */
 .mx_StepLineTile_sentence_next {
-    animation-delay: 0.12s;
+    animation-delay: 0.17s, 0.6s;
 }
 
 .mx_StepLineTile_sentence_leaving {
@@ -87,73 +97,100 @@ Please see LICENSE files in the repository root for full details.
     max-width: calc(100% - 30px);
     color: var(--mx-step-line-color);
     background: none;
-    animation: mx_StepLineTile_leave 0.12s ease-in both;
+    animation: mx_StepLineTile_leave 0.17s ease-in both;
 }
 
-.mx_StepLineTile_elapsed {
-    flex: none;
-    font-size: $font-13px;
-    font-variant-numeric: tabular-nums;
-    color: var(--mx-step-line-color);
-}
-
+/* The dots only leave if they were there. */
+.mx_StepLineTile_sentence_leaving > /* The wave of the typing dots in the theme of config.json (lv-frappe): each dot rises, grows and darkens after the one
+   before, without a pause. */
 .mx_StepLineTile_dots {
     display: inline-flex;
+    align-items: center;
     gap: 4px;
+    height: 24px;
+    vertical-align: top;
 }
 
 .mx_StepLineTile_dots > span {
-    width: 5px;
-    height: 5px;
+    width: 6px;
+    height: 6px;
     border-radius: 50%;
     background: var(--mx-step-line-shine);
-    animation: mx_StepLineTile_dot 1.2s ease-in-out infinite both;
+    animation: mx_StepLineTile_wave 1.333s var(--mx-step-line-clock, 0s) infinite both;
 }
 
 .mx_StepLineTile_dots > span:nth-child(2) {
-    animation-delay: 0.16s;
+    animation-delay: calc(var(--mx-step-line-clock, 0s) + 0.222s);
 }
 
 .mx_StepLineTile_dots > span:nth-child(3) {
-    animation-delay: 0.32s;
+    animation-delay: calc(var(--mx-step-line-clock, 0s) + 0.444s);
 }
 
-@keyframes mx_StepLineTile_dot {
+@keyframes mx_StepLineTile_wave {
     0%,
-    60%,
-    100% {
-        opacity: 0.35;
+    8% {
+        opacity: 0.45;
+        translate: 0 0.75px;
+        animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
     }
 
-    30% {
-        opacity: 0.8;
-        translate: 0 -2.5px;
+    52% {
+        opacity: 1;
+        translate: 0 -0.75px;
+        scale: 1.25;
+        animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+    }
+
+    96%,
+    100% {
+        opacity: 0.45;
+        translate: 0 0.75px;
+    }
+}
+
+@keyframes mx_StepLineTile_breathe {
+    50% {
+        scale: 1.08;
     }
 }
 
 @keyframes mx_StepLineTile_enter {
     from {
         opacity: 0;
+        filter: blur(4px);
+        translate: 0 3px;
     }
 }
 
 @keyframes mx_StepLineTile_leave {
     to {
         opacity: 0;
+        filter: blur(3px);
+        translate: 0 -2px;
     }
 }
 
 @keyframes mx_StepLineTile_shine {
     from {
-        background-position: 115% 0;
+        background-position:
+            100% 0,
+            0 0;
     }
 
+    72%,
     to {
-        background-position: -35% 0;
+        background-position:
+            0 0,
+            0 0;
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .mx_StepLineTile_avatar {
+        animation: none;
+    }
+
     .mx_StepLineTile_sentence {
         color: var(--mx-step-line-color);
         background: none;
