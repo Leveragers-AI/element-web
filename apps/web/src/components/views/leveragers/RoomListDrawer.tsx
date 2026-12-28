@@ -67,7 +67,7 @@ export function RoomListDrawer({ roomList, children }: PropsWithChildren<{ roomL
         return () => document.removeEventListener("keydown", onKeyDown);
     }, [open]);
 
-    const label = open ? _t("leveragers_room_list|hide") : _t("leveragers_room_list|show");
+    const label = open ? _t("leveragers_drawer|hide") : _t("leveragers_drawer|show");
 
     return (
         <>
