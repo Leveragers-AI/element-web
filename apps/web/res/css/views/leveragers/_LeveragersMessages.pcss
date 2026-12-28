@@ -206,7 +206,9 @@ Please see LICENSE files in the repository root for full details.
         }
     }
 
-    .mx_RoomView_MessageList [class*="_layoutBubble_"][class*="_stateOwnEvent_"] [class*="_slotActionBar_"] {
+    .mx_RoomView_MessageList
+        [class*="_layoutBubble_"][class*="_stateOwnEvent_"]:not([class*="_stateBubbleContainer_"])
+        [class*="_slotActionBar_"] {
         inset-inline: auto var(--lvg-bar-side);
         justify-content: flex-end;
     }

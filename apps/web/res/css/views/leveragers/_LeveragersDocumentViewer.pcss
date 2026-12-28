@@ -38,11 +38,14 @@ Please see LICENSE files in the repository root for full details.
             padding-inline-end: 56px;
 
             /* A message's action bar hangs off the right of its bubble, under those buttons: in this
-               column, it ends inside the bubble instead. The slot's class comes from a CSS module
-               (shared-components), hence the attribute match. */
-            [class*="_slotActionBar_"] {
-                inset-inline-start: auto;
-                inset-inline-end: var(--event-tile-action-bar-offset, 8px);
+               column, it ends inside the bubble instead. A column made wide has the bar beside the
+               bubble, as elsewhere (_LeveragersMessages.pcss, same width). The slot's class comes from a
+               CSS module (shared-components), hence the attribute match. */
+            @container roomview (width < 840px) {
+                [class*="_slotActionBar_"] {
+                    inset-inline-start: auto;
+                    inset-inline-end: var(--event-tile-action-bar-offset, 8px);
+                }
             }
         }
 
