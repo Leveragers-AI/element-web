@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type JSX, useState } from "react";
+import React, { type JSX, useRef, useState } from "react";
 import classNames from "classnames";
 import { type DOMNode, type Element as ParserElement, domToReact } from "html-react-parser";
 import { textContent, getInnerHTML } from "domutils";
@@ -15,6 +15,7 @@ import { IconButton } from "@vector-im/compound-web";
 import { useSettingValue } from "../../../hooks/useSettings.ts";
 import { CopyTextButton } from "../elements/CopyableText.tsx";
 import { isDraftCodeBlock } from "../../../utils/leveragers/codeBlockDraft.ts";
+import { useFoldedOverflow } from "../leveragers/useFoldedOverflow.ts";
 import { _t } from "../../../i18n";
 
 const MAX_HIGHLIGHT_LENGTH = 4096;
@@ -53,8 +54,12 @@ const CodeBlock: React.FC<Props> = ({ preNode }) => {
     // no colours.
     const draft = isDraftCodeBlock(preNode, text);
 
+    // Leveragers: long lines wrap, so a block of a few lines can be cut too: it gets the button as well.
+    const pre = useRef<HTMLPreElement>(null);
+    const overflows = useFoldedOverflow(pre, !expanded && !draft);
+
     let expandCollapseButton: JSX.Element | undefined;
-    if (!draft && text.split("\n").length >= MAX_LINES_BEFORE_COLLAPSE) {
+    if (!draft && (overflows || text.split("\n").length >= MAX_LINES_BEFORE_COLLAPSE)) {
         expandCollapseButton = (
             <ExpandCollapseButton
                 expanded={expanded}
@@ -133,6 +138,7 @@ const CodeBlock: React.FC<Props> = ({ preNode }) => {
     return (
         <div className={classNames("mx_EventTile_pre_container", { mx_EventTile_draft: draft })}>
             <pre
+                ref={pre}
                 className={classNames({
                     "mx_EventTile_collapsedCodeBlock": !expanded && !draft,
                     "mx_EventTile_pre--lineNumbers": !!lineNumbers,
