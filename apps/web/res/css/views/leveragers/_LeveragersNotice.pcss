@@ -170,7 +170,7 @@ Please see LICENSE files in the repository root for full details.
     box-shadow: inset 0 0 0 1px oklch(0.55 0.09 var(--lvg-hue) / 0.14);
 }
 
-a.mx_LeveragersNotice_action {
+:is(a, button).mx_LeveragersNotice_action {
     flex: none;
     box-sizing: border-box;
     display: inline-flex;
@@ -198,14 +198,50 @@ a.mx_LeveragersNotice_action {
     }
 }
 
+/* A secret: its value or dots in its place, then what to do with it. */
+.mx_LeveragersNotice_secret {
+    margin: 13px 0 11px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: #f6f3ee;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.mx_LeveragersNotice_buttons {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+
+    button {
+        border: none;
+        font-family: inherit;
+        cursor: pointer;
+    }
+}
+
+button.mx_LeveragersNotice_action_quiet {
+    background: #f0ebe3 !important;
+    color: var(--lvg-notice-ink) !important;
+
+    &:hover {
+        background: #e6e2da !important;
+    }
+}
+
 /* A narrow conversation: the button takes its own line, tall enough for a finger. */
 @container roomview (width < 480px) {
     .mx_LeveragersNotice_wide .mx_LeveragersNotice_row {
         flex-wrap: wrap;
     }
 
-    a.mx_LeveragersNotice_action {
+    :is(a, button).mx_LeveragersNotice_action {
         width: 100%;
         min-height: 44px;
+    }
+
+    /* The two buttons of a secret share theirs. */
+    .mx_LeveragersNotice_buttons button {
+        flex: 1;
     }
 }
