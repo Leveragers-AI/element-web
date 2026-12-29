@@ -1673,6 +1673,7 @@
         "fit_percent": "Ajusté · %(percent)s %",
         "full_screen": "Plein écran",
         "invalid_json": "Ce fichier n'est pas un JSON valide : il est affiché tel quel.",
+        "markdown_table_too_large": "Un tableau de ce document est trop grand : il est affiché en texte.",
         "more_items": {
             "one": "… et %(count)s de plus",
             "other": "… et %(count)s de plus"
@@ -1708,6 +1709,7 @@
         "powerpoint_protected": "Cette présentation est protégée par un mot de passe, ou enregistrée dans un format ancien. Téléchargez-la pour l’ouvrir dans PowerPoint.",
         "powerpoint_unreadable": "Cette présentation ne peut pas s’afficher ici. Téléchargez-la pour l’ouvrir dans PowerPoint.",
         "preview": "Aperçu",
+        "preview_refused": "Ce document ne peut pas s’afficher ici en toute sécurité. Si vous faites confiance à sa source, téléchargez-le et ouvrez-le dans votre navigateur.",
         "raw": "Brut",
         "reopen_held": "Ce document ne s’est pas affiché jusqu’au bout la dernière fois, et l’app a pu cesser de répondre. Vous pouvez l’ouvrir à nouveau, ou le télécharger.",
         "resize": "Redimensionner la conversation et le document",

@@ -388,8 +388,15 @@ export function htmlHasScripts(html: string): boolean {
 export const HTML_PREVIEW_CSP =
     "default-src 'none'; style-src 'unsafe-inline' data:; img-src data:; font-src data:; media-src data:; form-action 'none'";
 
-/** Elements that load another document: Chrome connects to their address before the policy blocks it. */
-const EMBEDDING_ELEMENTS = "iframe, frame, frameset, object, embed, portal, fencedframe";
+/**
+ * Elements a browser may connect for before the policy blocks them: those that load another document, and
+ * links (`preconnect`, `dns-prefetch`…), which no policy covers.
+ */
+const CONNECTING_ELEMENTS = ["link", "meta", "iframe", "frame", "frameset", "object", "embed", "portal", "fencedframe"];
+/** One of them written anywhere in a page: without its tag, no reading of the page can create it. */
+const CONNECTING_TAG = new RegExp(`<(?:${CONNECTING_ELEMENTS.join("|")})[\\s/>]`, "i");
+/** Never shown, and their content is kept as raw text, where a tag could hide. */
+const UNSEEN_ELEMENTS = ["script", "noembed", "noframes"];
 
 /** Attributes that make an element load something, and the elements that carry them. */
 const RESOURCE_ATTRIBUTES: [selector: string, attribute: string][] = [
@@ -419,39 +426,69 @@ function doctypeOf(doc: Document): string {
 
 /** An HTML document made ready for the preview frame, and whether some of it will be missing. */
 export interface HtmlPreviewSource {
-    /** The frame's `srcdoc`: the policy and the link target first, frames and redirects removed. */
+    /** The frame's `srcdoc`: the policy and the link target first, nothing left that connects elsewhere. */
     srcdoc: string;
     /** The document asks for content (images, styles, fonts…) that the policy blocks. */
     blockedContent: boolean;
 }
 
-/**
- * Prepares an HTML document without code for the preview frame. Parsing with `DOMParser` runs nothing
- * and loads nothing. Frames, objects and refresh redirects go; links open in a new tab, with no opener
- * and no referrer; the policy (`HTML_PREVIEW_CSP`) and `<base target="_blank">` go first in the head.
- */
-export function htmlPreviewSource(html: string): HtmlPreviewSource {
-    const doc = new DOMParser().parseFromString(html, "text/html");
-
-    for (const element of doc.querySelectorAll(EMBEDDING_ELEMENTS)) element.remove();
-    for (const meta of doc.querySelectorAll("meta")) {
-        if (meta.getAttribute("http-equiv")?.trim().toLowerCase() === "refresh") meta.remove();
+/** The document and the content of its templates, however deep: a template can become a shadow root. */
+function rootsOf(root: Document | DocumentFragment): (Document | DocumentFragment)[] {
+    const roots = [root];
+    for (const each of roots) {
+        for (const template of each.querySelectorAll("template")) roots.push(template.content);
     }
-    for (const link of doc.querySelectorAll("a, area")) {
-        link.setAttribute("rel", "noopener noreferrer");
-        link.removeAttribute("ping");
-    }
+    return roots;
+}
 
-    const blockedContent =
+/** Whether part of a document asks for content that the policy blocks. */
+function asksForContent(root: Document | DocumentFragment): boolean {
+    return (
         RESOURCE_ATTRIBUTES.some(([selector, attribute]) =>
-            Array.from(doc.querySelectorAll(selector)).some((element) =>
+            Array.from(root.querySelectorAll(selector)).some((element) =>
                 loadsSomething(element.getAttribute(attribute)),
             ),
         ) ||
-        Array.from(doc.querySelectorAll("style")).some((style) => CSS_FETCH.test(style.textContent ?? "")) ||
-        Array.from(doc.querySelectorAll("[style]")).some((element) =>
+        Array.from(root.querySelectorAll("style")).some((style) => CSS_FETCH.test(style.textContent ?? "")) ||
+        Array.from(root.querySelectorAll("[style]")).some((element) =>
             CSS_FETCH.test(element.getAttribute("style") ?? ""),
-        );
+        )
+    );
+}
+
+function removeConnections(doc: Document, root: Document | DocumentFragment): void {
+    for (const element of root.querySelectorAll([...CONNECTING_ELEMENTS, ...UNSEEN_ELEMENTS].join(","))) {
+        element.remove();
+    }
+
+    const walker = doc.createTreeWalker(root, NodeFilter.SHOW_COMMENT);
+    const comments: Node[] = [];
+    while (walker.nextNode()) comments.push(walker.currentNode);
+    for (const comment of comments) (comment as Comment).remove();
+
+    for (const link of root.querySelectorAll("a, area")) {
+        link.setAttribute("rel", "noopener noreferrer");
+        link.removeAttribute("ping");
+    }
+    for (const element of root.querySelectorAll("[attributionsrc]")) element.removeAttribute("attributionsrc");
+}
+
+/**
+ * Prepares an HTML document without code for the preview frame. Parsing with `DOMParser` runs nothing
+ * and loads nothing. Everything that could connect elsewhere goes: frames, objects, links, redirects,
+ * down to the templates. Links to follow open in a new tab, with no opener and no referrer; the policy
+ * (`HTML_PREVIEW_CSP`) and `<base target="_blank">` go first in the head.
+ *
+ * `null`: a removed element is still written somewhere (in a style, in raw text, or by tags misplaced so
+ * that it only appears when the frame reads the page again). The page is then not shown at all.
+ */
+export function htmlPreviewSource(html: string): HtmlPreviewSource | null {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const roots = rootsOf(doc);
+    const blockedContent = roots.some(asksForContent);
+
+    for (const root of roots) removeConnections(doc, root);
+    if (CONNECTING_TAG.test(doctypeOf(doc) + doc.documentElement.outerHTML)) return null;
 
     const policy = doc.createElement("meta");
     policy.setAttribute("http-equiv", "Content-Security-Policy");

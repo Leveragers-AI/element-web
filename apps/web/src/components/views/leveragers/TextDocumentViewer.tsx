@@ -730,8 +730,9 @@ export interface HtmlFit {
  * app could not be kept off the network (review of 03/12). Without code, it is shown in a sandboxed frame
  * that fetches nothing (`htmlPreviewSource`); when the document asks for content from the internet, a
  * line above it says why it may look incomplete. With code, it could only show half-drawn, which would
- * mislead: a message replaces it. Both offer the file, to open outside the app (opening it in a tab from
- * here would give it the app's origin, and the session with it).
+ * mislead, and a document that hides something to load is refused: a message replaces them. Both offer
+ * the file, to open outside the app (opening it in a tab from here would give it the app's origin, and
+ * the session with it).
  *
  * A page wider than the panel (a dashboard built for 1440 px) is laid out at the width it needs and
  * shrunk to the panel (`fit`), so it shows whole without scrolling sideways; its width is read from a
@@ -802,7 +803,11 @@ function HtmlPreview({
         return (
             <div className="mx_LeveragersTextViewer_blocked" role="status">
                 <InfoIcon width="24" height="24" aria-hidden />
-                <p>{_t("leveragers_document_viewer|scripts_blocked")}</p>
+                <p>
+                    {scripts
+                        ? _t("leveragers_document_viewer|scripts_blocked")
+                        : _t("leveragers_document_viewer|preview_refused")}
+                </p>
                 {download}
             </div>
         );

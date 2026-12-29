@@ -50,6 +50,15 @@ describe("MarkdownViewer", () => {
         expect(screen.getByText("<script>window.pwned = true</script>")).toBeInTheDocument();
     });
 
+    it("shows a table too large to draw as text, and says so", async () => {
+        const table = `# Export\n\n${"|a".repeat(1000)}|\n${"|-".repeat(1000)}|\n${"|\n".repeat(40_000)}`;
+        render(<MarkdownViewer media={media(table)} />);
+
+        await screen.findByRole("heading", { name: "Export" });
+        expect(screen.getByText(/too large, so it is shown as text/)).toBeInTheDocument();
+        expect(screen.getByTestId("markdown-content").querySelector("table")).toBeNull();
+    });
+
     it("refuses a file the sender declares as too large without downloading it", async () => {
         const tooLarge = media("# Hi\n", "huge.md", 3 * 1024 * 1024);
 

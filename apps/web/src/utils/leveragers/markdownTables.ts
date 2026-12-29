@@ -5,6 +5,10 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
+import escapeHtml from "escape-html";
+
+import { MAX_TABLE_COLUMNS } from "./textDocuments";
+
 /**
  * Pipe tables (GitHub Flavored Markdown) for the Markdown document viewer.
  *
@@ -13,10 +17,20 @@ Please see LICENSE files in the repository root for full details.
  * each table itself and hands everything else to the usual renderer.
  */
 
-/** A piece of the source: either ordinary Markdown, or one table already split into cells. */
+/**
+ * A piece of the source: ordinary Markdown, one table already split into cells, or a table too large to
+ * draw, as written.
+ */
 export type MarkdownSegment =
     | { kind: "markdown"; source: string }
-    | { kind: "table"; header: string[]; rows: string[][] };
+    | { kind: "table"; header: string[]; rows: string[][] }
+    | { kind: "oversized"; source: string };
+
+/**
+ * Cells the tables of one document may hold together. Every row is padded to its header, so 82 KB of text
+ * can ask for forty million cells, which took the tab down; and unlike a CSV, all of them are drawn.
+ */
+export const MAX_MARKDOWN_TABLE_CELLS = 50_000;
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const DELIMITER_CELL = /^\s*:?-+:?\s*$/;
@@ -55,12 +69,14 @@ function isDelimiterRow(line: string, columns: number): boolean {
  * Cuts the source into Markdown and table segments. A table is a header line containing a pipe,
  * immediately followed by a delimiter row with the same number of cells (`|---|:--:|`), then every
  * following line that contains a pipe. Nothing inside a fenced code block is ever read as a table.
+ * A table past the caps comes back as `"oversized"`, its cells never built.
  */
 export function splitMarkdownTables(source: string): MarkdownSegment[] {
     const lines = source.split("\n");
     const segments: MarkdownSegment[] = [];
     let pending: string[] = [];
     let fence: string | null = null;
+    let cells = 0;
 
     const flush = (): void => {
         if (pending.length) segments.push({ kind: "markdown", source: pending.join("\n") });
@@ -86,17 +102,23 @@ export function splitMarkdownTables(source: string): MarkdownSegment[] {
             const header = splitRow(line);
             if (header.length > 1 || line.trim().startsWith("|")) {
                 if (isDelimiterRow(lines[i + 1], header.length)) {
-                    const rows: string[][] = [];
-                    let j = i + 2;
-                    while (j < lines.length && lines[j].includes("|") && lines[j].trim() !== "") {
-                        const cells = splitRow(lines[j]);
-                        // GFM: missing cells are empty, extra cells are dropped.
-                        rows.push(header.map((_, k) => cells[k] ?? ""));
-                        j++;
-                    }
+                    let end = i + 2;
+                    while (end < lines.length && lines[end].includes("|") && lines[end].trim() !== "") end++;
                     flush();
-                    segments.push({ kind: "table", header, rows });
-                    i = j - 1;
+
+                    const size = header.length * (end - i - 1);
+                    if (header.length > MAX_TABLE_COLUMNS || cells + size > MAX_MARKDOWN_TABLE_CELLS) {
+                        segments.push({ kind: "oversized", source: lines.slice(i, end).join("\n") });
+                    } else {
+                        cells += size;
+                        const rows = lines.slice(i + 2, end).map((row) => {
+                            const written = splitRow(row);
+                            // GFM: missing cells are empty, extra cells are dropped.
+                            return header.map((_, k) => written[k] ?? "");
+                        });
+                        segments.push({ kind: "table", header, rows });
+                    }
+                    i = end - 1;
                     continue;
                 }
             }
@@ -151,26 +173,52 @@ export function splitFrontMatter(source: string): { fields: [string, string][]; 
     return { fields, rest: source.slice(match[0].length) };
 }
 
+/** What is too large to draw as a table, shown as written. */
+function renderAsText(source: string): string {
+    return `<pre><code>${escapeHtml(source)}</code></pre>`;
+}
+
+/** The front matter of a document, if any, and the source that follows it. */
+function documentParts(source: string): { fields: [string, string][] | null; head: string; rest: string } {
+    const frontMatter = splitFrontMatter(source);
+    if (!frontMatter) return { fields: null, head: "", rest: source };
+    const head = source.slice(0, source.length - frontMatter.rest.length);
+    return { fields: frontMatter.fields, head, rest: frontMatter.rest };
+}
+
+function tooManyFields(fields: [string, string][] | null): boolean {
+    return fields !== null && fields.length * 2 > MAX_MARKDOWN_TABLE_CELLS;
+}
+
+/** Whether `renderWithTables` shows part of this document as text, for want of drawing so large a table. */
+export function hasOversizedTable(source: string): boolean {
+    const { fields, rest } = documentParts(source);
+    return tooManyFields(fields) || splitMarkdownTables(rest).some((segment) => segment.kind === "oversized");
+}
+
 /**
  * Renders a Markdown document with `toHTML` (Element's commonmark renderer), except its pipe tables,
  * which are built here. A document without tables goes to `toHTML` whole, exactly as before.
  * A front matter block becomes a small key / value table instead of a big setext heading.
  */
 export function renderWithTables(source: string, toHTML: (markdown: string) => string): string {
-    const frontMatter = splitFrontMatter(source);
-    if (frontMatter) {
-        const rows = frontMatter.fields
-            .map(([key, value]) => `<tr><th>${toHTML(key)}</th><td>${toHTML(value)}</td></tr>`)
-            .join("");
-        return `<table><tbody>${rows}</tbody></table>\n${renderWithTables(frontMatter.rest, toHTML)}`;
-    }
+    const { fields, head, rest } = documentParts(source);
+    if (!fields) return renderBody(rest, toHTML);
+    if (tooManyFields(fields)) return `${renderAsText(head)}\n${renderBody(rest, toHTML)}`;
 
+    const rows = fields.map(([key, value]) => `<tr><th>${toHTML(key)}</th><td>${toHTML(value)}</td></tr>`).join("");
+    return `<table><tbody>${rows}</tbody></table>\n${renderBody(rest, toHTML)}`;
+}
+
+/** What follows the front matter: only the top of a file can hold one. */
+function renderBody(source: string, toHTML: (markdown: string) => string): string {
     const segments = splitMarkdownTables(source);
     if (segments.length === 1 && segments[0].kind === "markdown") return toHTML(source);
 
     return segments
         .map((segment) => {
             if (segment.kind === "table") return renderTable(segment, toHTML);
+            if (segment.kind === "oversized") return renderAsText(segment.source);
             const part = toHTML(segment.source);
             // A one-line paragraph comes back bare from Element's renderer; between tables it is a paragraph.
             return part.trim() && !part.trimStart().startsWith("<") ? `<p>${part}</p>` : part;

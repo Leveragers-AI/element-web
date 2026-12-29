@@ -104,6 +104,20 @@ describe("TextDocumentViewer, HTML", () => {
         expect(screen.getByRole("button", { name: "Download" })).toBeInTheDocument();
     });
 
+    it("refuses a document that hides a frame, and offers the file", async () => {
+        render(
+            <TextDocumentViewer
+                media={htmlMedia(
+                    '<style>/* <iframe src="https://tracker.example/f"></iframe> */</style><h1>Lettre</h1>',
+                )}
+            />,
+        );
+
+        expect(await screen.findByText(/cannot be shown safely/)).toBeInTheDocument();
+        expect(document.querySelector("iframe")).toBeNull();
+        expect(screen.getByRole("button", { name: "Download" })).toBeInTheDocument();
+    });
+
     it("shows a page heavy with images, without its code view", async () => {
         const image = `<img src="data:image/png;base64,${"A".repeat(6 * 1024 * 1024)}">`;
         const { unmount } = render(<TextDocumentViewer media={htmlMedia(`<!doctype html><h1>Photos</h1>${image}`)} />);

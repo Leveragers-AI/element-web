@@ -79,6 +79,17 @@ describe("MBodyTileViewModel", () => {
         expect(source).toHaveBeenCalledTimes(2);
     });
 
+    it("downloads an HTML page that hides something to load, instead of opening a refused preview", async () => {
+        const hidden = '<style>/* <iframe src="https://tracker.example"></iframe> */</style><p>Rapport</p>';
+        const { vm } = tile("rapport.html", "text/html", page(hidden));
+
+        entry(vm).onClick!();
+        await vi.waitFor(() => expect(entry(vm).body).toBe("Downloaded, open it in your browser"));
+
+        expect(download).toHaveBeenCalledTimes(1);
+        expect(dispatch).not.toHaveBeenCalled();
+    });
+
     it("downloads an HTML page with code instead of opening a panel, and says where to open it", async () => {
         const { vm } = tile("maquette.html", "text/html", page(PAGE_WITH_CODE));
 
