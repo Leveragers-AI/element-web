@@ -59,6 +59,7 @@ import { doMaybeLocalRoomAction } from "./utils/local-room";
 import { blobIsAnimated, blobIsHiDpiPng } from "./utils/Image.ts";
 import { PosthogAnalytics } from "./PosthogAnalytics.ts";
 import { cacheUploadedMedia } from "./utils/UploadedMediaCache";
+import { getKeptCaption } from "./utils/leveragers/uploadDialog";
 import { stripFileMetadata } from "./utils/media/stripFileMetadata";
 import { MetadataStripError } from "./utils/media/MetadataStripError";
 
@@ -389,8 +390,13 @@ export async function uploadFile(
 export interface ComposerDraft {
     /** The text to offer, or "" when it must stay in the composer (mentions, slash commands). */
     getText(): string;
-    /** Empties the composer. The returned function puts the text back if that file is not sent. */
-    clear(): () => void;
+    /** Empties the composer. */
+    clear(): void;
+    /**
+     * Gives a function that puts back a text that was not sent, in the conversation open now, even if the user
+     * has left it since.
+     */
+    getPutBack(): (text: string) => void;
 }
 
 export default class ContentMessages {
@@ -477,6 +483,7 @@ export default class ContentMessages {
             if (!shouldContinue) return;
         }
 
+        const putTextBack = composerDraft?.getPutBack();
         let uploadAll = false;
         let stripMetadata = SettingsStore.getValue("feature_strip_upload_metadata");
         // Promise to complete before sending next file into room, used for synchronisation of file-sending
@@ -513,9 +520,21 @@ export default class ContentMessages {
                     },
                 });
                 const [shouldContinue, shouldUploadAll, shouldStripMetadata, typedCaption] = await finished;
-                if (!shouldContinue) break;
+                // Closing the dialog does not give its text: read what was typed.
+                const typedText = (typedCaption ?? getKeptCaption(okFiles))?.trim();
+                if (!shouldContinue) {
+                    // Nothing is sent: what was written in the dialog goes back to the composer.
+                    if (typedText && typedText !== draftText) {
+                        if (draftText) composerDraft?.clear();
+                        putTextBack?.(typedText);
+                    }
+                    break;
+                }
                 // The text goes with the file: empty the composer, and refill it if the upload fails.
-                if (draftText && typedCaption?.trim()) onFailed = composerDraft?.clear();
+                if (typedText) {
+                    if (draftText) composerDraft?.clear();
+                    onFailed = () => putTextBack?.(typedText);
+                }
                 if (shouldUploadAll) {
                     uploadAll = true;
                 }
@@ -718,7 +737,10 @@ export default class ContentMessages {
             if (upload.cancelled) throw new UploadCanceledError();
             const threadId = relation?.rel_type === THREAD_RELATION_TYPE.name ? relation.event_id : null;
 
-            const response = await matrixClient.sendMessage(roomId, threadId ?? null, content as MediaEventContent);
+            const sending = matrixClient.sendMessage(roomId, threadId ?? null, content as MediaEventContent);
+            // From here the file and its text are in the conversation, with "Retry" if they cannot be sent.
+            onFailed = undefined;
+            const response = await sending;
 
             if (SettingsStore.getValue("Performance.addSendMessageTimingMetadata")) {
                 sendRoundTripMetric(matrixClient, roomId, response.event_id);

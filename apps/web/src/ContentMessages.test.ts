@@ -21,6 +21,7 @@ import {
 import { type ImageInfo } from "matrix-js-sdk/src/types";
 import encrypt, { type IEncryptedFile } from "matrix-encrypt-attachment";
 import { createTestClient, flushPromises, mkEvent } from "test-utils";
+import { act, renderHook } from "test-utils-rtl";
 
 import ContentMessages, { UploadCanceledError, uploadFile } from "./ContentMessages";
 import { clearUploadedMediaCache, queryUploadedMediaCache } from "./utils/UploadedMediaCache";
@@ -36,6 +37,7 @@ import SettingsStore from "./settings/SettingsStore";
 import { SettingLevel } from "./settings/SettingLevel";
 import { stripFileMetadata } from "./utils/media/stripFileMetadata";
 import { MetadataStripError } from "./utils/media/MetadataStripError";
+import { useKeptCaption } from "./utils/leveragers/uploadDialog";
 
 vi.mock("matrix-encrypt-attachment", () => ({ default: { encryptAttachment: vi.fn().mockResolvedValue({}) } }));
 
@@ -551,6 +553,25 @@ describe("ContentMessages", () => {
             await prom;
             expect(onFailed).toHaveBeenCalledTimes(1);
         });
+
+        it("should not call onFailed once the message is in the conversation", async () => {
+            vi.mocked(client.uploadContent).mockResolvedValue({ content_uri: "mxc://server/file" });
+            vi.mocked(client.sendMessage).mockRejectedValue(new Error("Connection lost"));
+            const onFailed = vi.fn();
+            await contentMessages.sendContentToRoom(
+                new File([], "file1"),
+                roomId,
+                undefined,
+                client,
+                undefined,
+                undefined,
+                undefined,
+                "Hi",
+                onFailed,
+            );
+            expect(client.sendMessage).toHaveBeenCalledTimes(1);
+            expect(onFailed).not.toHaveBeenCalled();
+        });
     });
 });
 
@@ -673,7 +694,10 @@ describe("sendContentListToRoom captions", () => {
             }
             return { finished: new Promise(() => {}), close: vi.fn() } as any;
         });
-        const files = [new File(["a"], "a.txt", { type: "text/plain" }), new File(["b"], "b.txt", { type: "text/plain" })];
+        const files = [
+            new File(["a"], "a.txt", { type: "text/plain" }),
+            new File(["b"], "b.txt", { type: "text/plain" }),
+        ];
 
         await contentMessages.sendContentListToRoom(files, roomId, undefined, undefined, client);
 
@@ -694,8 +718,12 @@ describe("sendContentListToRoom captions", () => {
             }
             return { finished: new Promise(() => {}), close: vi.fn() } as any;
         });
-        const restore = vi.fn();
-        const draft = { getText: vi.fn(() => "  Typed in the composer  "), clear: vi.fn(() => restore) };
+        const putBack = vi.fn();
+        const draft = {
+            getText: vi.fn(() => "  Typed in the composer  "),
+            clear: vi.fn(),
+            getPutBack: () => putBack,
+        };
         const files = [
             new File(["a"], "a.txt", { type: "text/plain" }),
             new File(["b"], "b.txt", { type: "text/plain" }),
@@ -708,8 +736,9 @@ describe("sendContentListToRoom captions", () => {
         expect(draft.clear).toHaveBeenCalledTimes(1);
         // Only the upload of the file carrying the text can put it back in the composer.
         const calls = vi.mocked(contentMessages.sendContentToRoom).mock.calls;
-        expect(calls[0][8]).toBe(restore);
-        expect(calls[1][8]).toBeUndefined();
+        expect(putBack).not.toHaveBeenCalled();
+        calls[0][8]!();
+        expect(putBack).toHaveBeenCalledExactlyOnceWith("Typed in the composer");
     });
 
     it("leaves the composer text alone when the message is emptied in the dialog", async () => {
@@ -718,7 +747,7 @@ describe("sendContentListToRoom captions", () => {
                 return { finished: Promise.resolve([true, false, undefined, ""]) } as any;
             return { finished: new Promise(() => {}), close: vi.fn() } as any;
         });
-        const draft = { getText: vi.fn(() => "Ask this afterwards"), clear: vi.fn(() => vi.fn()) };
+        const draft = { getText: vi.fn(() => "Ask this afterwards"), clear: vi.fn(), getPutBack: () => vi.fn() };
         const file = new File(["a"], "a.txt", { type: "text/plain" });
 
         await contentMessages.sendContentListToRoom([file], roomId, undefined, undefined, client, undefined, draft);
@@ -734,7 +763,8 @@ describe("sendContentListToRoom captions", () => {
             if (component === UploadConfirmDialog) return { finished: Promise.resolve([false]) } as any;
             return { finished: new Promise(() => {}), close: vi.fn() } as any;
         });
-        const draft = { getText: vi.fn(() => "Not sent yet"), clear: vi.fn() };
+        const putBack = vi.fn();
+        const draft = { getText: vi.fn(() => "Not sent yet"), clear: vi.fn(), getPutBack: () => putBack };
 
         await contentMessages.sendContentListToRoom(
             [new File(["a"], "a.txt", { type: "text/plain" })],
@@ -747,7 +777,54 @@ describe("sendContentListToRoom captions", () => {
         );
 
         expect(draft.clear).not.toHaveBeenCalled();
+        expect(putBack).not.toHaveBeenCalled();
         expect(contentMessages.sendContentToRoom).not.toHaveBeenCalled();
+    });
+
+    it("puts back the text written in the dialog, not the one it opened with, when the file is not sent", async () => {
+        vi.spyOn(Modal, "createDialog").mockImplementation((component: unknown) => {
+            if (component === UploadConfirmDialog) {
+                return { finished: Promise.resolve([true, false, undefined, "Compare it with September"]) } as any;
+            }
+            return { finished: new Promise(() => {}), close: vi.fn() } as any;
+        });
+        const file = new File(["a"], "a.txt", { type: "text/plain" });
+
+        for (const inComposer of ["", "Compare"]) {
+            const putBack = vi.fn();
+            const draft = { getText: () => inComposer, clear: vi.fn(), getPutBack: () => putBack };
+            await contentMessages.sendContentListToRoom([file], roomId, undefined, undefined, client, undefined, draft);
+
+            // What stays in the composer (a mention, a command) is not emptied.
+            expect(draft.clear).toHaveBeenCalledTimes(inComposer ? 1 : 0);
+            vi.mocked(contentMessages.sendContentToRoom).mock.lastCall![8]!();
+            expect(putBack).toHaveBeenCalledExactlyOnceWith("Compare it with September");
+        }
+    });
+
+    it.each([
+        ["written from nothing", "", "Read page 3", 0, ["Read page 3"]],
+        ["completed", "Read", "Read page 3", 1, ["Read page 3"]],
+        ["erased", "Read", "", 0, []],
+        ["unchanged", "Read", "Read ", 0, []],
+    ])("puts back a text %s in the dialog when it is closed", async (_, inComposer, typed, cleared, expected) => {
+        vi.spyOn(Modal, "createDialog").mockImplementation((component: unknown, props?: any) => {
+            if (component === UploadConfirmDialog) {
+                const { result } = renderHook(() => useKeptCaption(props.files, props.initialCaption ?? ""));
+                act(() => result.current[1](typed));
+                return { finished: Promise.resolve([]) } as any; // a click beside the dialog
+            }
+            return { finished: new Promise(() => {}), close: vi.fn() } as any;
+        });
+        const putBack = vi.fn();
+        const draft = { getText: () => inComposer, clear: vi.fn(), getPutBack: () => putBack };
+        const file = new File(["a"], "a.txt", { type: "text/plain" });
+
+        await contentMessages.sendContentListToRoom([file], roomId, undefined, undefined, client, undefined, draft);
+
+        expect(contentMessages.sendContentToRoom).not.toHaveBeenCalled();
+        expect(draft.clear).toHaveBeenCalledTimes(cleared);
+        expect(putBack.mock.calls.flat()).toEqual(expected);
     });
 
     it("puts the message on the shown file only when Upload all is chosen", async () => {
@@ -757,7 +834,10 @@ describe("sendContentListToRoom captions", () => {
             }
             return { finished: new Promise(() => {}), close: vi.fn() } as any;
         });
-        const files = [new File(["a"], "a.txt", { type: "text/plain" }), new File(["b"], "b.txt", { type: "text/plain" })];
+        const files = [
+            new File(["a"], "a.txt", { type: "text/plain" }),
+            new File(["b"], "b.txt", { type: "text/plain" }),
+        ];
 
         await contentMessages.sendContentListToRoom(files, roomId, undefined, undefined, client);
 

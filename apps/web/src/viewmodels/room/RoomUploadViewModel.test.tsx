@@ -182,7 +182,7 @@ describe("RoomUploadViewModel", () => {
                 () => {},
             );
             tearDownAfterTest(vm);
-            const draft = { getText: () => "Typed here", clear: () => () => {} };
+            const draft = { getText: () => "Typed here", clear: () => {}, getPutBack: () => () => {} };
             const files = [{ name: "fake.png", size: 1024, type: "image/png" }] as unknown as FileList;
             const expectDraft = (expected: unknown): void =>
                 expect(sendContentListToRoomSpy).toHaveBeenLastCalledWith(
@@ -197,7 +197,7 @@ describe("RoomUploadViewModel", () => {
 
             vm.setComposerDraft(draft);
             // Another composer going away does not take this one's text with it.
-            vm.unsetComposerDraft({ getText: () => "", clear: () => () => {} });
+            vm.unsetComposerDraft({ ...draft, getText: () => "" });
             await vm.initiateViaInputFiles(files);
             expectDraft(draft);
 

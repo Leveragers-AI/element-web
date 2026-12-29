@@ -1255,6 +1255,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
             case "notifier_enabled":
             case Action.UploadStarted:
             case Action.UploadFinished:
+            case Action.UploadFailed: // else the "Retry all" bar only shows when the room is opened again
             case Action.UploadCanceled:
                 this.forceUpdate();
                 break;

@@ -10,6 +10,11 @@ import { useCallback, useEffect, useState } from "react";
 /** The message typed in the upload dialog of a list of files, kept while that dialog is unmounted. */
 const typedCaptions = new WeakMap<File[], string>();
 
+/** The message typed in the upload dialog of `files`, once the user has changed it. */
+export function getKeptCaption(files: File[]): string | undefined {
+    return typedCaptions.get(files);
+}
+
 /**
  * The state of the upload dialog's message field. Another dialog shown over the upload dialog (a file too large for
  * the server) unmounts it: when it comes back, it shows what was typed instead of starting again from `initial`.

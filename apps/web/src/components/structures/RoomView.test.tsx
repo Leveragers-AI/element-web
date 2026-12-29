@@ -11,6 +11,7 @@ Please see LICENSE files in the repository root for full details.
 import { vi, describe, it, expect, beforeEach, afterEach, type Mock, type MockedObject } from "vitest";
 import React, { createRef, useImperativeHandle, type RefObject } from "react";
 import {
+    EventStatus,
     EventTimeline,
     EventType,
     type IEvent,
@@ -80,6 +81,8 @@ import { TimelineRenderingType } from "../../contexts/RoomContext";
 import { ModuleApi } from "../../modules/Api";
 import MatrixClientBackedController from "../../settings/controllers/MatrixClientBackedController.ts";
 import { type ComposerInsertPayload, ComposerType } from "../../dispatcher/payloads/ComposerInsertPayload.ts";
+import ContentMessages from "../../ContentMessages";
+import { RoomUpload } from "../../models/RoomUpload";
 
 // Used by group calls
 vi.spyOn(MediaDeviceHandler, "getDevices").mockResolvedValue({
@@ -1302,6 +1305,29 @@ describe("RoomView", () => {
 
         // It should now force a reload
         expect(onRoomViewUpdateMock).toHaveBeenCalledWith(true);
+    });
+
+    it("offers to retry a file that was uploaded but could not be sent", async () => {
+        vi.spyOn(room, "getMyMembership").mockReturnValue(KnownMembership.Join);
+        const upload = new RoomUpload(room.roomId, "quote.pdf");
+        const uploads = vi.spyOn(ContentMessages.sharedInstance(), "getCurrentUploads").mockReturnValue([upload]);
+        await mountRoomView();
+        expect(screen.getByText(/quote\.pdf/)).toBeInTheDocument();
+
+        const event = mkEvent({
+            event: true,
+            type: "m.room.message",
+            user: cli.getSafeUserId(),
+            room: room.roomId,
+            content: {},
+        });
+        event.status = EventStatus.NOT_SENT;
+        room.getPendingEvents = () => [event];
+        uploads.mockReturnValue([]);
+        defaultDispatcher.dispatch({ action: Action.UploadFailed, upload, error: new Error("offline") });
+
+        expect(await screen.findByRole("button", { name: "Retry all" })).toBeInTheDocument();
+        uploads.mockRestore();
     });
 
     describe("handles Action.ComposerInsert", () => {
