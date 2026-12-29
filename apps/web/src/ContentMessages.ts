@@ -59,9 +59,9 @@ import { doMaybeLocalRoomAction } from "./utils/local-room";
 import { blobIsAnimated, blobIsHiDpiPng } from "./utils/Image.ts";
 import { PosthogAnalytics } from "./PosthogAnalytics.ts";
 import { cacheUploadedMedia } from "./utils/UploadedMediaCache";
-import { scrollToSent } from "./utils/leveragers/scrollToSent";
 import { stripFileMetadata } from "./utils/media/stripFileMetadata";
 import { MetadataStripError } from "./utils/media/MetadataStripError";
+import { scrollToSent } from "./utils/leveragers/scrollToSent";
 
 export class UploadCanceledError extends Error {}
 export class UploadFailedError extends Error {
