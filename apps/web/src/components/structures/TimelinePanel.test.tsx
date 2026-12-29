@@ -286,6 +286,26 @@ describe("TimelinePanel", () => {
 
                 await act(() => timelinePanel!.forgetReadMarker());
                 expect(line()).not.toBe("$1");
+                // Dismissed: the room no longer counts from there either
+                const cleared = [roomId, EventType.MarkedUnread, { unread: false }];
+                expect(client.setRoomAccountData).toHaveBeenLastCalledWith(...cleared);
+
+                // So does writing in the room, not reacting to a message
+                vi.mocked(client.setRoomAccountData).mockClear();
+                // The client passes on what the room emits with the room itself as a last argument
+                const sent = (event: MatrixEvent): [MatrixEvent, Room, string] => [
+                    event,
+                    room,
+                    room as unknown as string,
+                ];
+                const reaction = new MatrixEvent({
+                    type: EventType.Reaction,
+                    content: { "m.relates_to": { rel_type: "m.annotation", event_id: "$2", key: "👍" } },
+                });
+                act(() => void client.emit(RoomEvent.LocalEchoUpdated, ...sent(reaction)));
+                expect(client.setRoomAccountData).not.toHaveBeenCalled();
+                act(() => void client.emit(RoomEvent.LocalEchoUpdated, ...sent(mkMessage("$mine"))));
+                expect(client.setRoomAccountData).toHaveBeenLastCalledWith(...cleared);
             });
 
             describe("and reading the timeline", () => {

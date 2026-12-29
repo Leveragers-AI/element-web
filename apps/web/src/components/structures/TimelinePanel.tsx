@@ -60,7 +60,13 @@ import { type ViewRoomPayload } from "../../dispatcher/payloads/ViewRoomPayload"
 import { getKeyBindingsManager } from "../../KeyBindingsManager";
 import { KeyBindingAction } from "../../accessibility/KeyboardShortcuts";
 import { haveRendererForEvent } from "../../events/EventTileFactory";
-import { endVisit, getUnreadFrom, getVisitUnreadFrom, unreadLineEventId } from "../../utils/leveragers/unreadFrom";
+import {
+    clearUnreadFrom,
+    endVisit,
+    getUnreadFrom,
+    getVisitUnreadFrom,
+    unreadLineEventId,
+} from "../../utils/leveragers/unreadFrom";
 
 // These pagination sizes are higher than they may possibly need be
 // once https://github.com/matrix-org/matrix-spec-proposals/pull/3874 lands
@@ -917,8 +923,13 @@ class TimelinePanel extends React.Component<IProps, IState> {
         // ignore events for other rooms
         if (!this.hasTimelineSetFor(room.roomId)) return;
 
-        // Leveragers: we just sent something, a file included: follow it, whatever the reply above
-        if (!oldEventId && !ev.isRelation()) this.messagePanel.current?.setReplyStart(null);
+        // Leveragers: we just sent something, a file included: follow it, whatever the reply above. The client adds the
+        // room as a last argument: without an earlier event ID, that is what the third one holds.
+        if (typeof oldEventId !== "string" && !ev.isRelation()) {
+            this.messagePanel.current?.setReplyStart(null);
+            // and the room is no longer "unread from" an earlier message
+            if (this.props.manageReadMarkers) void clearUnreadFrom(MatrixClientPeg.safeGet(), room);
+        }
         this.reloadEvents();
     };
 
@@ -1352,6 +1363,7 @@ class TimelinePanel extends React.Component<IProps, IState> {
         if (!this.props.manageReadMarkers) return;
 
         endVisit();
+        void clearUnreadFrom(MatrixClientPeg.safeGet(), this.props.timelineSet.room);
         this.setState({ unreadFrom: null }, this.props.onReadMarkerUpdated);
 
         // Find the read receipt - we will set the read marker to this

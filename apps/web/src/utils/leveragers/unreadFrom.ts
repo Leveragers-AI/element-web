@@ -12,6 +12,7 @@ import {
     type MatrixEvent,
     type Room,
 } from "matrix-js-sdk/src/matrix";
+import { logger } from "matrix-js-sdk/src/logger";
 
 // `utils/notifications` is not imported here: it brings in every kind of message, and the menu of a message, which one
 // of them loads, uses this file.
@@ -34,6 +35,19 @@ export function getUnreadFrom(room: Room | null | undefined): string | null {
 export async function markUnreadFrom(client: MatrixClient, roomId: string, eventId: string): Promise<void> {
     const content: MarkedUnreadFrom = { unread: true, [FROM_FIELD]: eventId };
     await client.setRoomAccountData(roomId, EventType.MarkedUnread, content);
+}
+
+/**
+ * The person is done with that mark: they answered, or dismissed the line. Without this, the open room would keep
+ * counting every reply they have already read.
+ */
+export async function clearUnreadFrom(client: MatrixClient, room: Room | null | undefined): Promise<void> {
+    if (!room || !getUnreadFrom(room)) return;
+    try {
+        await client.setRoomAccountData(room.roomId, EventType.MarkedUnread, { unread: false });
+    } catch (e) {
+        logger.warn("Could not clear the unread mark", e);
+    }
 }
 
 // Opening a room clears its flag, so the message is kept here for as long as the room stays open.
