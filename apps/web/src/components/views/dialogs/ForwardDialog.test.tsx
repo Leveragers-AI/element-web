@@ -266,6 +266,32 @@ describe("ForwardDialog", () => {
         expect(screen.queryByText("Hi Alice!", { exact: false })).toBeInTheDocument();
     });
 
+    it("forwards the text of a secret, without the secret", async () => {
+        const text = { msgtype: "m.text", body: "🔑 Demo key" };
+        const secret = {
+            v: 1,
+            kind: "secret",
+            title: "Demo key",
+            value: "demo-value",
+            expires_at: Date.now() + 60_000,
+        };
+        const message = mkEvent({
+            event: true,
+            type: EventType.RoomMessage,
+            room: sourceRoom,
+            user: aliceId,
+            content: { ...text, "com.leveragers.notice": secret },
+        });
+        const { container } = mountForwardDialog(message);
+        expect(container).toHaveTextContent("🔑 Demo key");
+        expect(container.querySelector(".mx_LeveragersNotice")).toBeNull();
+        act(() => void fireEvent.click(container.querySelector(".mx_ForwardList_sendButton")!));
+        await waitFor(() => expect(mockClient.sendEvent).toHaveBeenCalled());
+        const [, , content] = mockClient.sendEvent.mock.calls[0];
+        expect(content).toMatchObject(text);
+        expect(JSON.stringify(content)).not.toContain("demo-value");
+    });
+
     it("disables buttons for rooms without send permissions", async () => {
         const readOnlyRoom = mkStubRoom("a", "a", mockClient);
         readOnlyRoom.maySendMessage = vi.fn().mockReturnValue(false);

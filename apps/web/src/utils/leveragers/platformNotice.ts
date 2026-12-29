@@ -30,6 +30,7 @@ export type PlatformNotice = {
     | { kind: "message_held"; reason: "limit" | "claude_login"; url?: string }
     | { kind: "message_unread" }
     | { kind: "message_failed" }
+    | { kind: "secret"; title: string; value: string; expiresAt: number }
 );
 
 /**
@@ -47,12 +48,21 @@ function trustedUrl(value: unknown, domains: string[]): string | null {
     return domains.some((domain) => hostname === domain || hostname.endsWith(`.${domain}`)) ? value : null;
 }
 
+const MAX_SECRET_TITLE = 120;
+const MAX_SECRET_VALUE = 4096;
+
 const text = (value: unknown): string | undefined => (typeof value === "string" && value.trim()) || undefined;
 const positive = (value: unknown): number | undefined =>
     typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
 const wholeMinutes = (value: unknown): number | undefined => {
     const minutes = positive(value);
     return minutes && Math.ceil(minutes);
+};
+
+/** A moment a date can hold, in whole milliseconds. */
+const moment = (value: unknown): number | undefined => {
+    const time = positive(value);
+    return time && new Date(time).getTime() === time ? time : undefined;
 };
 
 /** The facts of a platform message, or null when it has none, or not all of them: it then shows as its text. */
@@ -103,9 +113,24 @@ function readFacts(data: Record<string, unknown>): PlatformNotice | null {
         case "message_unread":
         case "message_failed":
             return { kind: data.kind };
+        case "secret": {
+            const { value } = data;
+            const expiresAt = moment(data.expires_at);
+            if (!title || title.length > MAX_SECRET_TITLE || !expiresAt) return null;
+            // As it was sent: a space or a line break at either end is part of the secret
+            if (typeof value !== "string" || !value || value.length > MAX_SECRET_VALUE) return null;
+            return { kind: data.kind, title, value, expiresAt };
+        }
         default:
             return null;
     }
+}
+
+/** What may leave the conversation (a forwarded message, an export): a secret stays behind, its text goes alone. */
+export function withoutSecret(content: IContent): IContent {
+    if (content[NOTICE_KEY]?.kind !== "secret") return content;
+    const { [NOTICE_KEY]: _, ...rest } = content;
+    return rest;
 }
 
 /** Same hues and same hash as the Applications page of Mission Control: an app keeps its colour everywhere. */

@@ -14,6 +14,7 @@ import { formatFullDateNoDayNoTime } from "../../DateUtils";
 import { type ExportType, type IExportOptions } from "./exportUtils";
 import { _t } from "../../languageHandler";
 import { haveRendererForEvent } from "../../events/EventTileFactory";
+import { withoutSecret } from "../leveragers/platformNotice";
 
 export default class JSONExporter extends Exporter {
     protected totalSize = 0;
@@ -66,7 +67,8 @@ export default class JSONExporter extends Exporter {
                 logger.log("Error fetching file: " + err);
             }
         }
-        return mxEv.getEffectiveEvent();
+        const event = mxEv.getEffectiveEvent();
+        return { ...event, content: withoutSecret(event.content) }; // Leveragers
     }
 
     protected async createOutput(events: MatrixEvent[]): Promise<string> {
