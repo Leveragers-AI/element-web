@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type JSX, type PropsWithChildren, type ReactNode, useEffect, useRef } from "react";
+import React, { type JSX, type PropsWithChildren, type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import SidebarIcon from "@vector-im/compound-design-tokens/assets/web/icons/sidebar";
 import { Panel } from "@element-hq/web-shared-components";
 
@@ -15,6 +15,7 @@ import { Action } from "../../../dispatcher/actions";
 import { type ViewRoomPayload } from "../../../dispatcher/payloads/ViewRoomPayload";
 import {
     closeRoomList,
+    sidePanelOpened,
     toggleRoomList,
     useNarrowWindow,
     useRoomListOpen,
@@ -23,6 +24,13 @@ import {
 /** The room list in its usual column; nothing there on a narrow window, where RoomListDrawer has it. */
 export function RoomListColumn({ children }: PropsWithChildren): JSX.Element | null {
     return useNarrowWindow() ? null : <>{children}</>;
+}
+
+/** Rendered beside a panel open on the right: with it, the room list gives its column up sooner. */
+export function SidePanelOpen(): null {
+    // Before the screen is painted, so that the conversation is never seen squeezed between the two.
+    useLayoutEffect(() => sidePanelOpened(), []);
+    return null;
 }
 
 /** The conversation's column. On a narrow window its edge cannot be dragged: the list beside it is hidden. */

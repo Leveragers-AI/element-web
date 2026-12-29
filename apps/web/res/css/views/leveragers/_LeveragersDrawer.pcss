@@ -7,10 +7,11 @@ Please see LICENSE files in the repository root for full details.
 
 /*
  * Narrow window (an iPad in portrait, a small window): the conversation takes the whole width and the room list
- * opens over it. Same width as in roomListDrawer.ts. Element's column and its separator are only hidden, so a wider
+ * opens over it: under 900px, or 1100px with a panel open on the right. roomListDrawer.ts decides, and the drawer is
+ * only there then: the width below is the larger of the two. Element's column and its separator are only hidden, so a wider
  * window gets them back with the width the person chose.
  */
-@media (max-width: 899.98px) {
+@media (max-width: 1099.98px) {
     [data-group]:has(.mx_LeveragersRoomListDrawer) {
         > #left-panel,
         > .mx_Separator {
@@ -119,7 +120,17 @@ Please see LICENSE files in the repository root for full details.
      * against ours. The names it reveals are in the list.
      */
     @media (hover: none) {
-        .mx_SpacePanel_toggleCollapse:not(.expanded) {
+        .mx_MatrixChat:has(.mx_LeveragersRoomListDrawer) .mx_SpacePanel_toggleCollapse:not(.expanded) {
+            display: none;
+        }
+    }
+
+    /*
+     * On a phone or a very small window, a panel on the right (search, room info) leaves the conversation no room: the
+     * button would sit on the panel's own search field. The square of the space still opens the list.
+     */
+    @media (max-width: 640px) {
+        [data-group]:has(.mx_RightPanel_ResizeWrapper) .mx_LeveragersRoomListDrawer_button[aria-expanded="false"] {
             display: none;
         }
     }

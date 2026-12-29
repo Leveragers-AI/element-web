@@ -14,10 +14,11 @@ import { act, fireEvent, render, screen } from "test-utils-rtl";
 import defaultDispatcher from "../../../dispatcher/dispatcher";
 import { Action } from "../../../dispatcher/actions";
 import { closeRoomList, withRoomList } from "../../../utils/leveragers/roomListDrawer";
-import { RoomListColumn, RoomListDrawer } from "./RoomListDrawer";
+import { RoomListColumn, RoomListDrawer, SidePanelOpen } from "./RoomListDrawer";
 
 describe("RoomListDrawer", () => {
     let narrow: boolean;
+    let medium: boolean;
     let onChange: Set<() => void>;
 
     const setNarrow = (value: boolean): void =>
@@ -45,12 +46,13 @@ describe("RoomListDrawer", () => {
 
     beforeEach(() => {
         narrow = true;
+        medium = false;
         onChange = new Set();
         vi.spyOn(window, "matchMedia").mockImplementation(
-            () =>
+            (query) =>
                 ({
                     get matches() {
-                        return narrow;
+                        return narrow || (medium && query.includes("1099"));
                     },
                     addEventListener: (_: string, listener: () => void) => onChange.add(listener),
                     removeEventListener: (_: string, listener: () => void) => onChange.delete(listener),
@@ -68,6 +70,19 @@ describe("RoomListDrawer", () => {
         renderBoth();
         expect(screen.getByTestId("column")).toHaveTextContent("A room");
         expect(screen.getAllByText("A room")).toHaveLength(1);
+        expect(screen.queryByRole("button", { name: "Show conversations" })).toBeNull();
+    });
+
+    it("gives the column up on a medium window while a panel is open on the right", () => {
+        narrow = false;
+        medium = true;
+        renderBoth();
+        expect(screen.getByTestId("column")).toHaveTextContent("A room");
+        const panel = render(<SidePanelOpen />);
+        expect(screen.getByTestId("column")).toBeEmptyDOMElement();
+        expect(show()).toBeInTheDocument();
+        panel.unmount();
+        expect(screen.getByTestId("column")).toHaveTextContent("A room");
         expect(screen.queryByRole("button", { name: "Show conversations" })).toBeNull();
     });
 
