@@ -38,13 +38,12 @@ function isNewMessage(event: MatrixEvent, data?: IRoomTimelineData): boolean {
 }
 
 /**
- * Whether the agent of one room is working, and since when, from its typing signal alone: our server keeps it on from
- * the first message to the last. Nothing for a room whose agent does not say its steps (`StepLines`).
+ * Whether the agent of one room is working, from its typing signal alone: our server keeps it on from the first message
+ * to the last. Nothing for a room whose agent does not say its steps (`StepLines`).
  */
 export class AgentAtWork {
     private readonly listeners = new Set<() => void>();
     private agent?: RoomMember;
-    private since?: number;
     private shown = false;
     /** It has written since it began: what it says next may be nothing. */
     private wrote = false;
@@ -68,9 +67,6 @@ export class AgentAtWork {
     /** The agent to show at work in the room list. */
     public getShown = (): RoomMember | undefined => (this.shown ? this.agent : undefined);
 
-    /** When the job of the moment began, as far as this page knows. */
-    public getSince = (): number | undefined => this.since;
-
     /** Whether `userId` is the agent, and its last message may be the end of the job. */
     public mayBeDone = (userId: string): boolean => this.wrote && !this.shown && userId === this.agent?.userId;
 
@@ -83,11 +79,17 @@ export class AgentAtWork {
         if (!member.typing) {
             if (member.userId === this.agent?.userId) this.show(false);
         } else if (member.userId === stepLinesOf(this.room).getAgent()) this.begin(member);
+        else if (member.userId === this.agent?.userId) this.forget();
     };
 
+    /** The room no longer has one agent that says its steps: what we knew of this one would hide its dots for good. */
+    private forget(): void {
+        this.show(false);
+        this.agent = undefined;
+        this.wrote = false;
+    }
+
     private begin(agent: RoomMember): void {
-        // The typing signal stops after ten minutes, the sentences do not: a message sent then is not a new job.
-        if (!stepLinesOf(this.room).getText()) this.since = Date.now();
         this.agent = agent;
         this.wrote = false;
         this.showIn(LIST_AFTER_MS);

@@ -125,20 +125,25 @@ describe("AgentAtWork", () => {
         type(true, new RoomMember(ROOM, ME));
         vi.advanceTimersByTime(10_000);
         expect(work.getShown()).toBeUndefined();
-        expect(work.getSince()).toBeUndefined();
     });
 
-    it("counts from the start of the job, even when the typing signal stopped before its end", () => {
+    it("leaves the dots to Element once the room has no agent that says its steps", () => {
         type(true);
-        const since = Date.now();
-        vi.advanceTimersByTime(600_000);
+        receive(message());
         type(false);
-        vi.spyOn(stepLinesOf(room), "getText").mockReturnValue("Je relis le devis");
+        expect(work.mayBeDone(AGENT)).toBe(true);
+        // Switched off for this person, or a second agent came in.
+        vi.mocked(stepLinesOf(room).getAgent).mockReturnValue(undefined);
         type(true);
-        expect(work.getSince()).toBe(since);
+        expect(work.mayBeDone(AGENT)).toBe(false);
+        receive(message());
+        expect(work.mayBeDone(AGENT)).toBe(false);
+        vi.advanceTimersByTime(10_000);
+        expect(work.getShown()).toBeUndefined();
         type(false);
-        vi.mocked(stepLinesOf(room).getText).mockReturnValue(undefined);
+        vi.mocked(stepLinesOf(room).getAgent).mockReturnValue(AGENT);
         type(true);
-        expect(work.getSince()).toBe(Date.now());
+        vi.advanceTimersByTime(3000);
+        expect(work.getShown()).toBe(agent);
     });
 });

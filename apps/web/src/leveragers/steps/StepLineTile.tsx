@@ -18,8 +18,6 @@ import classNames from "classnames";
 import { type Room } from "matrix-js-sdk/src/matrix";
 
 import MemberAvatar from "../../components/views/avatars/MemberAvatar";
-import { _t } from "../../languageHandler";
-import { agentAtWorkIn } from "./AgentAtWork";
 import { stepLinesOf } from "./StepLines";
 
 /** How long a sentence stays before the next one takes its place: the time to read it. */
@@ -60,22 +58,6 @@ function Dots(): JSX.Element {
             <span />
         </span>
     );
-}
-
-const MINUTE_MS = 60_000;
-
-/** After a minute, how long the job has lasted: a step that lasts never looks frozen. */
-function Elapsed({ since }: { since: number }): JSX.Element | null {
-    const [now, setNow] = useState(() => Date.now());
-    const minutes = Math.floor((now - since) / MINUTE_MS);
-
-    useEffect(() => {
-        const timer = setTimeout(() => setNow(Date.now()), since + (minutes + 1) * MINUTE_MS - Date.now());
-        return () => clearTimeout(timer);
-    }, [since, minutes]);
-
-    if (minutes < 1) return null;
-    return <span className="mx_StepLineTile_elapsed">{_t("leveragers_agent_steps|minutes", { minutes })}</span>;
 }
 
 interface AgentProps {
@@ -162,7 +144,6 @@ export function StepLineTile({ room, agentContinues, onShown, onHidden }: Props)
 
     if (!visible) return null;
 
-    const began = agentAtWorkIn(room).getSince();
     return (
         <AgentTile room={room} agent={steps.getAgent()} continues={agentContinues()}>
             <div className="mx_StepLineTile_line" ref={line}>
@@ -181,7 +162,6 @@ export function StepLineTile({ room, agentContinues, onShown, onHidden }: Props)
                         </span>
                     ))}
                 </div>
-                {began !== undefined && <Elapsed key={began} since={began} />}
             </div>
         </AgentTile>
     );
