@@ -35,6 +35,10 @@ export const RETRY_DELAYS_MS = [2_000, 5_000, 15_000, 30_000];
 export const LATER_RETRY_DELAY_MS = 60_000;
 const REQUEST_TIMEOUT_MS = 30_000;
 
+/** The copies on their way, and what sends again at once those waiting for their next attempt. */
+const copiesOnTheirWay = new Set<Promise<void>>();
+const waitingCopies = new Set<() => void>();
+
 /** `info` of the HKDF step of format v1, which also names the format. */
 const SEAL_INFO = "leveragers-recovery-key-v1";
 
@@ -189,7 +193,15 @@ export async function sendSealedRecoveryKey(
             `recovery key copy not sent (${status === null ? "network error" : `HTTP ${status}`}), ` +
                 `next attempt in ${delay / 1000} s`,
         );
-        await new Promise((resolve) => setTimeout(resolve, delay));
+        await new Promise<void>((resolve) => {
+            const next = (): void => {
+                clearTimeout(timer);
+                waitingCopies.delete(next);
+                resolve();
+            };
+            const timer = setTimeout(next, delay);
+            waitingCopies.add(next);
+        });
     }
 }
 
@@ -241,6 +253,19 @@ export function installRecoveryKeyEscrow(cli: MatrixClient): void {
             ...opts,
             createSecretStorageKey: async () => (createdKey = await createSecretStorageKey()),
         });
-        if (createdKey) void escrowRecoveryKey(cli, createdKey, recipient);
+        if (createdKey) {
+            const copy = escrowRecoveryKey(cli, createdKey, recipient);
+            copiesOnTheirWay.add(copy);
+            void copy.finally(() => copiesOnTheirWay.delete(copy));
+        }
     };
+}
+
+/**
+ * Wait for the copies on their way, trying again at once those waiting for their next attempt. Signing out ends their
+ * access token, so it is the last moment to send them. Never ends while the service is out: bound it.
+ */
+export async function flushRecoveryKeyCopies(): Promise<void> {
+    waitingCopies.forEach((next) => next());
+    await Promise.all(copiesOnTheirWay);
 }

@@ -1753,7 +1753,7 @@
         "intro_title": "Confirmez que c'est bien vous",
         "key_confirm": "Confirmer",
         "key_description": "48 caractères, en groupes de 4.",
-        "key_help": "Vous n'avez pas votre clé ? Demandez-la à l'équipe Leveragers.",
+        "key_help": "Vous n'avez pas votre clé ? Contactez l'équipe Leveragers.",
         "key_label": "Clé de récupération",
         "key_title": "Saisissez votre clé de récupération",
         "key_wrong": "Cette clé ne correspond pas. Vérifiez chaque groupe de caractères.",
@@ -1855,6 +1855,11 @@
         "success_label": "Application installée",
         "success_title_mac": "Dernière étape : gardez-la dans le Dock",
         "success_title_windows": "Dernière étape : épinglez l’application à la barre des tâches"
+    },
+    "leveragers_logout": {
+        "leaving": "Déconnexion…",
+        "sign_out": "Se déconnecter",
+        "title": "Se déconnecter de cet appareil ?"
     },
     "leveragers_notice": {
         "a_member": "un membre",

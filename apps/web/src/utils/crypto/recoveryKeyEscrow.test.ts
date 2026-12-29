@@ -20,6 +20,7 @@ import {
     RECOVERY_KEY_ESCROW_PATH,
     RETRY_DELAYS_MS,
     type SealedRecoveryKey,
+    flushRecoveryKeyCopies,
     getRecoveryKeyRecipient,
     installRecoveryKeyEscrow,
     isRecoveryKeyCopyMissing,
@@ -374,6 +375,40 @@ describe("installRecoveryKeyEscrow", () => {
             });
             await sleep(50);
             expect(fetchMock.callHistory.calls(ESCROW_URL)).toHaveLength(0);
+        });
+
+        it("sends a copy waiting for its next attempt at once when asked to, and waits for the answer", async () => {
+            const { promise: answer, resolve: answerNow } = Promise.withResolvers<number>();
+            fetchMock.removeRoutes();
+            fetchMock.postOnce(ESCROW_URL, 503).post(ESCROW_URL, answer);
+            await crypto.bootstrapSecretStorage({
+                setupNewSecretStorage: true,
+                createSecretStorageKey: async () => newKey,
+            });
+            await vi.waitFor(() => expect(fetchMock.callHistory.calls(ESCROW_URL)).toHaveLength(1));
+            await sleep(50);
+
+            const flushed = vi.fn();
+            const flushing = flushRecoveryKeyCopies().then(flushed);
+            // well before the 2 s of the next attempt
+            await sleep(50);
+            expect(fetchMock.callHistory.calls(ESCROW_URL)).toHaveLength(2);
+            expect(flushed).not.toHaveBeenCalled();
+
+            answerNow(201);
+            await flushing;
+            expect(fetchMock.callHistory.calls(ESCROW_URL)).toHaveLength(2);
+        });
+
+        it("has nothing to wait for once the copy is stored", async () => {
+            await crypto.bootstrapSecretStorage({
+                setupNewSecretStorage: true,
+                createSecretStorageKey: async () => newKey,
+            });
+            await flushRecoveryKeyCopies();
+            expect(fetchMock.callHistory.calls(ESCROW_URL)).toHaveLength(1);
+            await flushRecoveryKeyCopies();
+            expect(fetchMock.callHistory.calls(ESCROW_URL)).toHaveLength(1);
         });
 
         it("does not hold the caller back while sending", async () => {

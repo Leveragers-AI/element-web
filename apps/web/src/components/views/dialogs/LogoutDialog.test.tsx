@@ -11,8 +11,8 @@ Please see LICENSE files in the repository root for full details.
 import React from "react";
 import { Device, DeviceVerification, type MatrixClient } from "matrix-js-sdk/src/matrix";
 import { type CryptoApi, DeviceVerificationStatus, type KeyBackupInfo } from "matrix-js-sdk/src/crypto-api";
-import { fireEvent, render, type RenderResult, screen } from "test-utils-rtl";
-import { vi, describe, it, expect, beforeEach, type MockedObject } from "vitest";
+import { fireEvent, render, type RenderResult, screen, waitFor } from "test-utils-rtl";
+import { vi, describe, it, expect, beforeEach, afterEach, type MockedObject } from "vitest";
 
 import {
     filterConsole,
@@ -23,7 +23,10 @@ import {
 } from "test-utils";
 import LogoutDialog from "./LogoutDialog";
 import dispatch from "../../../dispatcher/dispatcher";
+import SdkConfig from "../../../SdkConfig";
+import { secureRecoveryKeyBeforeLeaving } from "../../../utils/crypto/recoveryKeyRenewal";
 
+vi.mock("../../../utils/crypto/recoveryKeyRenewal", () => ({ secureRecoveryKeyBeforeLeaving: vi.fn() }));
 // Mock the ChangeRecoveryKeyBody component to avoid testing its implementation details in this test suite.
 vi.mock("../settings/encryption/ChangeRecoveryKeyBody", () => ({
     ChangeRecoveryKeyBody: (props: {
@@ -76,6 +79,60 @@ describe("LogoutDialog", () => {
         const rendered = renderComponent();
         await rendered.findByText("Are you sure you want to remove this device?");
         expect(rendered.container).toMatchSnapshot();
+    });
+
+    describe("when Leveragers keeps the recovery key", () => {
+        beforeEach(() => {
+            SdkConfig.put({ leveragers_recovery_key_recipient: "the-public-key" });
+            vi.mocked(secureRecoveryKeyBeforeLeaving).mockReset().mockResolvedValue();
+            vi.spyOn(dispatch, "dispatch")
+                .mockReset()
+                .mockImplementation(() => {});
+        });
+        afterEach(() => SdkConfig.reset());
+
+        it.each([
+            ["the backup works", "1"],
+            ["there is no backup", null],
+        ])("asks for a plain confirmation on the only device when %s", async (_what, version) => {
+            mockCrypto.getActiveSessionBackupVersion.mockResolvedValue(version);
+            mockCrypto.isSecretStorageReady.mockResolvedValue(!!version);
+            renderComponent();
+            await screen.findByText("Sign out of this device?");
+            expect(screen.queryByText(/key/i)).not.toBeInTheDocument();
+        });
+
+        it("saves what is left to save, then signs out, once", async () => {
+            const { promise, resolve } = Promise.withResolvers<void>();
+            vi.mocked(secureRecoveryKeyBeforeLeaving).mockReturnValue(promise);
+            const onFinished = vi.fn();
+            renderComponent({ onFinished });
+            fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+
+            const leaving = await screen.findByRole("button", { name: "Signing out…" });
+            expect(leaving).toBeDisabled();
+            fireEvent.click(leaving);
+            expect(dispatch.dispatch).not.toHaveBeenCalled();
+
+            resolve();
+            await waitFor(() => expect(onFinished).toHaveBeenCalledExactlyOnceWith(true));
+            expect(secureRecoveryKeyBeforeLeaving).toHaveBeenCalledExactlyOnceWith(mockClient);
+            expect(dispatch.dispatch).toHaveBeenCalledExactlyOnceWith({ action: "logout" });
+        });
+
+        it("stays signed in when the person changes their mind meanwhile", async () => {
+            const { promise, resolve } = Promise.withResolvers<void>();
+            vi.mocked(secureRecoveryKeyBeforeLeaving).mockReturnValue(promise);
+            const onFinished = vi.fn();
+            renderComponent({ onFinished });
+            fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+            fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+            resolve();
+            await promise;
+            await new Promise((done) => setTimeout(done, 0));
+            expect(onFinished).toHaveBeenCalledExactlyOnceWith(false);
+            expect(dispatch.dispatch).not.toHaveBeenCalled();
+        });
     });
 
     describe("when this is the only device and backups and recovery are working", () => {

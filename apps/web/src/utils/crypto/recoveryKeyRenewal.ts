@@ -5,18 +5,27 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import { type MatrixClient } from "matrix-js-sdk/src/matrix";
+import { ClientPrefix, type MatrixClient, MatrixError, Method } from "matrix-js-sdk/src/matrix";
 import { type CryptoApi } from "matrix-js-sdk/src/crypto-api";
 import { logger as rootLogger } from "matrix-js-sdk/src/logger";
 import { sleep } from "matrix-js-sdk/src/utils";
 
-import { getRecoveryKeyRecipient, isRecoveryKeyCopyMissing } from "./recoveryKeyEscrow";
+import {
+    ACCOUNT_DATA_KEY_M_KEY_BACKUP,
+    ACCOUNT_DATA_KEY_M_KEY_BACKUP_DISABLED_UNSTABLE,
+    RECOVERY_ACCOUNT_DATA_KEY,
+} from "../../device-listener/DeviceListenerCurrentDevice";
+import { flushRecoveryKeyCopies, getRecoveryKeyRecipient, isRecoveryKeyCopyMissing } from "./recoveryKeyEscrow";
+import { resetKeyBackupAndWait } from "./resetKeyBackup";
 import { setUpRecoverySilently } from "./silentRecoverySetup";
 
 const logger = rootLogger.getChild("RecoveryKeyRenewal:");
 
 /** Left to the app to settle after opening: Element's own start-up checks would otherwise show notices for longer. */
 export const OPENING_DELAY_MS = 10_000;
+
+/** The longest we hold a sign-out back. */
+export const LEAVING_LIMIT_MS = 5_000;
 
 const DEFAULT_KEY = "m.secret_storage.default_key";
 const LAST_SECRET = "m.megolm_backup.v1";
@@ -72,22 +81,76 @@ async function switchKeyLast<T>(cli: MatrixClient, setUp: () => Promise<T>): Pro
 }
 
 /**
- * Whether this computer is confirmed and holds, itself, everything the recovery key gives access to: the three
- * private keys of the identity, and the key of the current key backup.
+ * Whether this computer is confirmed and holds, itself, the three private keys of the identity.
  *
  * `bootstrapSecretStorage` saves under a new recovery key only what this computer holds, and leaves out the rest
  * without an error: a new key made without the backup key would never open the old messages on a new device.
  */
-async function holdsEverySecret(crypto: CryptoApi): Promise<boolean> {
+async function holdsIdentityKeys(crypto: CryptoApi): Promise<boolean> {
     if (!(await crypto.isCrossSigningReady())) return false;
 
     const { masterKey, selfSigningKey, userSigningKey } = (await crypto.getCrossSigningStatus())
         .privateKeysCachedLocally;
-    if (!masterKey || !selfSigningKey || !userSigningKey) return false;
+    return masterKey && selfSigningKey && userSigningKey;
+}
 
-    // No backup: the person may have turned key storage off, and setting up recovery would turn it back on
+/** Whether there is a key backup and this computer holds its key, for the same reason. */
+async function holdsBackupKey(crypto: CryptoApi): Promise<boolean> {
     const backupInfo = await crypto.getKeyBackupInfo();
     return !!backupInfo && (await crypto.isKeyBackupTrusted(backupInfo)).matchesDecryptionKey;
+}
+
+/**
+ * Whether there is no key backup, or one that never received anything: the page can be closed just as the server
+ * creates the backup, whose key is then lost before it was saved here. Replacing it loses nothing.
+ *
+ * Asks the server itself: `getKeyBackupInfo` also answers null when the server cannot tell.
+ */
+async function hasNothingBackedUp(cli: MatrixClient): Promise<boolean> {
+    try {
+        const { count } = await cli.http.authedRequest<{ count?: number }>(
+            Method.Get,
+            "/room_keys/version",
+            undefined,
+            undefined,
+            { prefix: ClientPrefix.V3 },
+        );
+        return count === 0;
+    } catch (e) {
+        if (e instanceof MatrixError && e.errcode === "M_NOT_FOUND") return true;
+        throw e;
+    }
+}
+
+/**
+ * Whether the first sign-in stopped halfway (page closed, connection lost): the identity exists, but no recovery key
+ * was ever made, and often no key backup either. Turning key storage or recovery off in the settings leaves the
+ * account in the same state, but also a mark, which we respect.
+ */
+async function isSetupUnfinished(cli: MatrixClient, crypto: CryptoApi): Promise<boolean> {
+    const read = (type: string): Promise<Content | null> => cli.getAccountDataFromServer(type as any);
+
+    if ((await read(DEFAULT_KEY))?.key) return false;
+    if ((await read(ACCOUNT_DATA_KEY_M_KEY_BACKUP))?.enabled === false) return false;
+    if ((await read(ACCOUNT_DATA_KEY_M_KEY_BACKUP_DISABLED_UNSTABLE))?.disabled) return false;
+    if ((await read(RECOVERY_ACCOUNT_DATA_KEY))?.enabled === false) return false;
+    return (await holdsBackupKey(crypto)) || (await hasNothingBackedUp(cli));
+}
+
+/** The change being made: two at once would mix their writes. */
+let running: Promise<void> | undefined;
+
+/** Create a new recovery key if `isDue`, one change at a time. Never throws. */
+async function setUpIf(cli: MatrixClient, isDue: (crypto: CryptoApi) => Promise<boolean>): Promise<void> {
+    await running;
+    running = (async () => {
+        const crypto = cli.getCrypto();
+        if (!crypto || !(await holdsIdentityKeys(crypto)) || !(await isDue(crypto))) return;
+        // Only an empty backup gets here without its key (see `hasNothingBackedUp`): start again with a new one
+        if (!(await holdsBackupKey(crypto))) await resetKeyBackupAndWait(crypto);
+        if (await switchKeyLast(cli, () => setUpRecoverySilently(cli))) logger.info("new recovery key in place");
+    })().catch((e) => logger.warn("could not set up a new recovery key", e));
+    await running;
 }
 
 /**
@@ -96,18 +159,36 @@ async function holdsEverySecret(crypto: CryptoApi): Promise<boolean> {
  * key this build creates (recoveryKeyEscrow.ts). The identity, the key backup and the other devices do not change,
  * but the recovery key the person may have written down stops working.
  *
+ * Also finishes, the same way, a first sign-in that stopped halfway: without it the account would stay without key
+ * backup nor recovery key, and its messages would be lost with this computer.
+ *
  * Only call it when a session that was already open is opened again: right after a sign-in, the copy of a key that
  * was just created may still be on its way. Does nothing without a recipient in config.json. Never throws.
  */
 export async function renewRecoveryKeyWithoutCopy(cli: MatrixClient): Promise<void> {
-    const crypto = cli.getCrypto();
-    if (!getRecoveryKeyRecipient() || !crypto) return;
+    if (!getRecoveryKeyRecipient() || !cli.getCrypto()) return;
 
-    try {
-        await sleep(OPENING_DELAY_MS);
-        if (!(await holdsEverySecret(crypto)) || !(await isRecoveryKeyCopyMissing(cli))) return;
-        if (await switchKeyLast(cli, () => setUpRecoverySilently(cli))) logger.info("recovery key renewed");
-    } catch (e) {
-        logger.warn("could not renew the recovery key", e);
-    }
+    await sleep(OPENING_DELAY_MS);
+    await setUpIf(
+        cli,
+        async (crypto) =>
+            (await isSetupUnfinished(cli, crypto)) ||
+            ((await holdsBackupKey(crypto)) && (await isRecoveryKeyCopyMissing(cli))),
+    );
+}
+
+/**
+ * Leveragers: before signing out, send the copy of the recovery key if it is still on its way, and finish a first
+ * sign-in that stopped halfway: afterwards, this computer no longer has the keys nor the access token to do it.
+ * Holds the sign-out back for {@link LEAVING_LIMIT_MS} at most, whatever happens. Never throws.
+ */
+export async function secureRecoveryKeyBeforeLeaving(cli: MatrixClient): Promise<void> {
+    if (!getRecoveryKeyRecipient() || !cli.getCrypto()) return;
+
+    const secure = async (): Promise<void> => {
+        await flushRecoveryKeyCopies();
+        await setUpIf(cli, (crypto) => isSetupUnfinished(cli, crypto));
+        await flushRecoveryKeyCopies();
+    };
+    await Promise.race([secure(), sleep(LEAVING_LIMIT_MS)]);
 }
