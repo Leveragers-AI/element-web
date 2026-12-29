@@ -1008,6 +1008,19 @@ describe("Notifier", () => {
             expect(notifier.displayPopupNotification).toHaveBeenCalledTimes(1);
         });
 
+        it("should show a pop-up for the open conversation while a document hides it", () => {
+            const conversation = document.createElement("div");
+            conversation.className = "mx_RoomView_body";
+            document.body.append(conversation);
+            notifier.evaluateEvent(testEvent);
+            expect(notifier.displayPopupNotification).not.toHaveBeenCalled();
+
+            conversation.style.display = "none";
+            notifier.evaluateEvent(testEvent);
+            expect(notifier.displayPopupNotification).toHaveBeenCalledTimes(1);
+            conversation.remove();
+        });
+
         it("should a pop-up for thread event", async () => {
             const { events, rootEvent } = mkThread({
                 room: testRoom,

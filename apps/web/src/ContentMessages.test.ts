@@ -25,6 +25,7 @@ import { createTestClient, flushPromises, mkEvent } from "test-utils";
 import ContentMessages, { UploadCanceledError, uploadFile } from "./ContentMessages";
 import { clearUploadedMediaCache, queryUploadedMediaCache } from "./utils/UploadedMediaCache";
 import { doMaybeLocalRoomAction } from "./utils/local-room";
+import defaultDispatcher from "./dispatcher/dispatcher";
 import { BlurhashEncoder } from "./BlurhashEncoder";
 import Modal from "./Modal";
 import ErrorDialog from "./components/views/dialogs/ErrorDialog";
@@ -673,7 +674,10 @@ describe("sendContentListToRoom captions", () => {
             }
             return { finished: new Promise(() => {}), close: vi.fn() } as any;
         });
-        const files = [new File(["a"], "a.txt", { type: "text/plain" }), new File(["b"], "b.txt", { type: "text/plain" })];
+        const files = [
+            new File(["a"], "a.txt", { type: "text/plain" }),
+            new File(["b"], "b.txt", { type: "text/plain" }),
+        ];
 
         await contentMessages.sendContentListToRoom(files, roomId, undefined, undefined, client);
 
@@ -683,6 +687,26 @@ describe("sendContentListToRoom captions", () => {
         expect(calls[0][7]).toBe("About the first file");
         expect(calls[1][0]).toBe(files[1]);
         expect(calls[1][7]).toBe("");
+    });
+
+    it.each([
+        ["goes down to the files once sent", true],
+        ["stays where it is when nothing is sent", false],
+    ])("%s", async (_, send) => {
+        const dispatch = vi.spyOn(defaultDispatcher, "dispatch");
+        vi.spyOn(Modal, "createDialog").mockImplementation(
+            (component: unknown) =>
+                ({
+                    finished: component === UploadConfirmDialog ? Promise.resolve([send, true]) : new Promise(() => {}),
+                    close: vi.fn(),
+                }) as any,
+        );
+        const files = ["a.txt", "b.txt"].map((name) => new File(["a"], name, { type: "text/plain" }));
+
+        await contentMessages.sendContentListToRoom(files, roomId, undefined, undefined, client);
+
+        const down = { action: "scroll_to_bottom", timelineRenderingType: "Room" };
+        expect(dispatch.mock.calls.filter(([payload]) => payload.action === down.action)).toEqual(send ? [[down]] : []);
     });
 
     it("offers the text typed in the composer as the first file's message, then empties the composer", async () => {
@@ -757,7 +781,10 @@ describe("sendContentListToRoom captions", () => {
             }
             return { finished: new Promise(() => {}), close: vi.fn() } as any;
         });
-        const files = [new File(["a"], "a.txt", { type: "text/plain" }), new File(["b"], "b.txt", { type: "text/plain" })];
+        const files = [
+            new File(["a"], "a.txt", { type: "text/plain" }),
+            new File(["b"], "b.txt", { type: "text/plain" }),
+        ];
 
         await contentMessages.sendContentListToRoom(files, roomId, undefined, undefined, client);
 
