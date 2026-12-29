@@ -21,6 +21,7 @@ import {
     type RoomAgent,
     SPACE_AGENTS_EVENT,
 } from "../../../utils/leveragers/roomAgent";
+import FileDropTarget from "../../structures/FileDropTarget";
 import { AgentAvatar } from "./AgentChoiceField";
 
 /** Where the agent chosen for this room is, followed as it joins; undefined for a room created without a choice. */
@@ -101,6 +102,34 @@ function Arriving({ found }: { found: RoomAgent }): JSX.Element {
             </span>
         </>
     );
+}
+
+/** Whether the chosen agent is still awaited: nothing written or sent before it joins would ever reach it. */
+function useAwaitingAgent(room: Room): boolean {
+    const found = useRoomAgent(room);
+    return !!found && found.status !== "here";
+}
+
+/**
+ * Leveragers: a file dropped on the conversation goes through a door of its own, closed as long as the message bar is.
+ * The drop is refused rather than ignored: the browser would leave the app to open the file.
+ */
+export function RoomAgentDropTarget({ room, parent }: { room: Room; parent: HTMLElement | null }): JSX.Element | null {
+    const closed = useAwaitingAgent(room);
+    useEffect(() => {
+        if (!closed || !parent) return;
+        const refuse = (ev: DragEvent): void => {
+            ev.preventDefault();
+            if (ev.dataTransfer) ev.dataTransfer.dropEffect = "none";
+        };
+        parent.addEventListener("dragover", refuse);
+        parent.addEventListener("drop", refuse);
+        return () => {
+            parent.removeEventListener("dragover", refuse);
+            parent.removeEventListener("drop", refuse);
+        };
+    }, [closed, parent]);
+    return closed ? null : <FileDropTarget parent={parent} />;
 }
 
 /**

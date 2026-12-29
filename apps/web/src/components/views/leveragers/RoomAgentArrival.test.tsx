@@ -12,10 +12,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "test-utils-rtl";
 import { type Room } from "matrix-js-sdk/src/matrix";
 
-import { RoomAgentGate, RoomAgentIntro } from "./RoomAgentArrival";
+import { RoomAgentDropTarget, RoomAgentGate, RoomAgentIntro } from "./RoomAgentArrival";
 import * as roomAgent from "../../../utils/leveragers/roomAgent";
 
 vi.mock("../avatars/BaseAvatar", () => ({ default: () => null }));
+vi.mock("../../structures/FileDropTarget", () => ({ default: () => "drop here" }));
 
 const agent = (name: string, label: string, main = false): roomAgent.SpaceAgent => ({
     name,
@@ -67,6 +68,21 @@ describe("the arrival of the chosen agent", () => {
         read.mockReturnValue(undefined);
         act(() => void vi.advanceTimersByTime(1100));
         expect(screen.getByText("message bar")).toBeInTheDocument();
+    });
+
+    it("refuses a dropped file as long as the message bar is closed", () => {
+        const parent = document.createElement("div");
+        const drop = (): boolean => parent.dispatchEvent(new Event("drop", { cancelable: true }));
+        read.mockReturnValue(found({ status: "arriving" }));
+        const { rerender } = render(<RoomAgentDropTarget room={room} parent={parent} />);
+        expect(screen.queryByText("drop here")).toBeNull();
+        // refused, not left to the browser, which would open the file in place of the app
+        expect(drop()).toBe(false);
+
+        read.mockReturnValue(found({ status: "here" }));
+        rerender(<RoomAgentDropTarget room={room} parent={parent} />);
+        expect(screen.getByText("drop here")).toBeInTheDocument();
+        expect(drop()).toBe(true);
     });
 
     it("says who answers in the room", () => {
