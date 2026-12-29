@@ -65,6 +65,7 @@ import { SDKContextClass } from "../../contexts/SDKContextClass";
 import { RoomNotificationStateStore } from "../../stores/notifications/RoomNotificationStateStore";
 import WidgetUtils from "../../utils/WidgetUtils";
 import { WidgetType } from "../../widgets/WidgetType";
+import { VoiceRecordingStore } from "../../stores/VoiceRecordingStore";
 import WidgetStore from "../../stores/WidgetStore";
 import { type ViewRoomErrorPayload } from "../../dispatcher/payloads/ViewRoomErrorPayload";
 import { SearchScope } from "../../Searching";
@@ -1024,6 +1025,19 @@ describe("RoomView", () => {
             expect(instance.state.room).toBe(room);
             expect(instance.state.peekAndSummaryLoading).toBe(false);
         });
+    });
+
+    it.each([
+        ["asks before closing the app", true],
+        ["lets the app close", false],
+    ])("%s, a voice message not sent yet: %s", async (_name, waiting) => {
+        await mountRoomView();
+        const hasRecordings = vi.spyOn(VoiceRecordingStore.instance, "hasRecordings", "get").mockReturnValue(waiting);
+        const event = new Event("beforeunload", { cancelable: true });
+        Object.defineProperty(event, "returnValue", { value: undefined, writable: true });
+        window.dispatchEvent(event);
+        expect(!!event.returnValue).toBe(waiting);
+        hasRecordings.mockRestore();
     });
 
     describe("knock rooms", () => {

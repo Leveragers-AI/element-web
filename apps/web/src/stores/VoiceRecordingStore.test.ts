@@ -63,6 +63,17 @@ describe("VoiceRecordingStore", () => {
         });
     });
 
+    it("hasRecordings tells whether a recording is kept in any room", async () => {
+        const store = await mkStore();
+        expect(store.hasRecordings).toBe(false);
+        // @ts-ignore
+        store.storeState = state;
+        expect(store.hasRecordings).toBe(true);
+        await store.disposeRecording(room1Id);
+        await store.disposeRecording(room2Id);
+        expect(store.hasRecordings).toBe(false);
+    });
+
     describe("disposeRecording()", () => {
         it("destroys recording for a room if it exists in state", async () => {
             const store = await mkStore();
