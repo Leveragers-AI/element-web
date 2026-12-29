@@ -140,7 +140,7 @@ export default class VoiceRecordComposerTile extends React.PureComponent<IProps,
                 this.props.room.client,
             );
             // Leveragers: show it, as for a written message, even when the view is held at the start of a long reply
-            scrollToSent(this.context.timelineRenderingType);
+            scrollToSent(this.context.timelineRenderingType, this.props.room.roomId);
         } catch (e) {
             logger.error("Error sending voice message:", e);
 

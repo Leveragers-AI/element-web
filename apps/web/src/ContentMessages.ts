@@ -548,7 +548,7 @@ export default class ContentMessages {
         }
         if (sentFileTypes.length) {
             // Leveragers: go down to where the files arrive, as for a written message
-            scrollToSent(context);
+            scrollToSent(context, roomId);
             // Find the most common type.
             const [type] = sentFileTypes.sort(
                 (a, b) => sentFileTypes.filter((v) => v === b).length - sentFileTypes.filter((v) => v === a).length,
