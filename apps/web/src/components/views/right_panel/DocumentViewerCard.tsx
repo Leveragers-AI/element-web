@@ -5,27 +5,23 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial
 Please see LICENSE in the repository root for full details.
 */
 
-import React, { type JSX, Suspense, useMemo, useReducer, useState } from "react";
+import React, { type JSX, Suspense, useReducer } from "react";
 import classNames from "classnames";
 import { type MatrixEvent, MatrixEventEvent } from "matrix-js-sdk/src/matrix";
 import { logger } from "matrix-js-sdk/src/logger";
 import { DocumentViewerView } from "@element-hq/web-shared-components";
 
 import BaseCard from "./BaseCard";
-import ErrorBoundary from "../elements/ErrorBoundary";
 import Spinner from "../elements/Spinner";
-import {
-    documentMediaForEvent,
-    documentMediaForFile,
-    documentViewerForEvent,
-    documentViewerForFile,
-} from "../../../utils/documentViewer";
+import { documentViewerForEvent, documentViewerForFile, renewViewer } from "../../../utils/documentViewer";
 import { _t } from "../../../languageHandler";
 import { type DocumentFile } from "../../../@types/document-viewer";
 import { useTypedEventEmitter } from "../../../hooks/useEventEmitter";
 import { DocumentViewerHeader } from "../leveragers/DocumentViewerHeader";
 import { DocumentModeResizer } from "../leveragers/DocumentModeResizer";
+import { DocumentErrorBoundary, DocumentFailedNotice, useDocumentAttempts } from "../leveragers/DocumentAttempts";
 import { ReopenGuardNotice, useReopenGuard } from "../leveragers/DocumentReopenGuard";
+import { useDocumentFullScreen } from "../leveragers/useDocumentFullScreen";
 import { FileDownloader } from "../../../utils/FileDownloader";
 
 interface Props {
@@ -48,22 +44,19 @@ export function DocumentViewerCard({ mxEvent, file, onClose }: Props): JSX.Eleme
     const [, forceUpdate] = useReducer((count: number) => count + 1, 0);
     useTypedEventEmitter(mxEvent, MatrixEventEvent.BeforeRedaction, forceUpdate);
     // Leveragers: full screen.
-    const [fullScreen, setFullScreen] = useState(false);
+    const { fullScreen, toggle, leave } = useDocumentFullScreen();
 
     // Not memoised, so it is checked again after a redaction. It is a lookup in a fixed list, so the
     // viewer's component stays the same between renders.
     const viewer = mxEvent ? documentViewerForEvent(mxEvent) : file && documentViewerForFile(file);
-    const media = useMemo(
-        () => (mxEvent ? documentMediaForEvent(mxEvent) : file && documentMediaForFile(file)),
-        [mxEvent, file],
-    );
+    const { source, media, failed, fail, retry } = useDocumentAttempts(mxEvent, file, leave);
     // Leveragers: a document whose last showing hung or crashed the tab waits for a click after a reload.
     const reopenGuard = useReopenGuard(media?.uri);
 
     // The store only opens the card for an event a viewer can handle, but the event can stop being
     // one while the card is open, e.g. when the attachment is redacted. A file can also have a mimetype
     // no viewer handles. Show the error rather than an empty panel, so the card can still be closed.
-    if (!viewer || !media) {
+    if (!viewer || !source || !media) {
         return (
             <BaseCard onClose={onClose} header={_t("document_viewer|title")} withoutScrollContainer>
                 <DocumentViewerView status="error" />
@@ -86,9 +79,9 @@ export function DocumentViewerCard({ mxEvent, file, onClose }: Props): JSX.Eleme
                 <DocumentViewerHeader
                     title={title}
                     fullScreen={fullScreen}
-                    onToggleFullScreen={() => setFullScreen((value) => !value)}
+                    onToggleFullScreen={toggle}
                     onDownload={() =>
-                        void media
+                        void source
                             .blob()
                             .then((blob) => new FileDownloader().download({ blob, name: title }))
                             // Leveragers: a failed download (network, decryption) is logged, not left unhandled.
@@ -99,15 +92,22 @@ export function DocumentViewerCard({ mxEvent, file, onClose }: Props): JSX.Eleme
             withoutScrollContainer
         >
             {!fullScreen && <DocumentModeResizer />}
-            <ErrorBoundary>
-                {reopenGuard.held ? (
-                    <ReopenGuardNotice onOpen={reopenGuard.release} />
-                ) : (
+            {reopenGuard.held ? (
+                <ReopenGuardNotice onOpen={reopenGuard.release} />
+            ) : failed ? (
+                <DocumentFailedNotice onRetry={retry} />
+            ) : (
+                <DocumentErrorBoundary
+                    onError={() => {
+                        renewViewer(viewer);
+                        fail();
+                    }}
+                >
                     <Suspense fallback={<Spinner />}>
                         <Viewer media={media} />
                     </Suspense>
-                )}
-            </ErrorBoundary>
+                </DocumentErrorBoundary>
+            )}
         </BaseCard>
     );
 }

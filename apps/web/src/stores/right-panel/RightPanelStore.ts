@@ -115,7 +115,10 @@ export default class RightPanelStore extends ReadyWatchingStore {
             case Action.FocusMessageSearch: {
                 // Leveragers: a closed panel has no field to focus yet, and what is typed next would go to the conversation.
                 if (!this.isOpen || this.currentCard.phase !== RightPanelPhases.RoomSummary) {
-                    this.setCard({ phase: RightPanelPhases.RoomSummary, state: { focusRoomSearch: true } });
+                    const card = { phase: RightPanelPhases.RoomSummary, state: { focusRoomSearch: true } };
+                    // Leveragers: an open document stays one step back, rather than being closed.
+                    if (this.isOpen && this.currentCard.phase === RightPanelPhases.DocumentViewer) this.pushCard(card);
+                    else this.setCard(card);
                 }
                 this.show(null);
             }
@@ -256,6 +259,17 @@ export default class RightPanelStore extends ReadyWatchingStore {
         const removedCard = this.byRoom[rId].history.pop();
         this.emitAndUpdateSettings();
         return removedCard;
+    }
+
+    /**
+     * Leveragers: the search field has taken the focus it was opened for. Shown again later (coming back to the
+     * room, reopening the panel), it leaves the focus where it is, or what is typed next would go to the search.
+     */
+    public searchFocused(): void {
+        const { state } = this.currentCard;
+        if (!state?.focusRoomSearch) return;
+        delete state.focusRoomSearch;
+        this.emitAndUpdateSettings();
     }
 
     public togglePanel(roomId: string | null): void {

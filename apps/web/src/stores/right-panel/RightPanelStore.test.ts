@@ -361,6 +361,34 @@ describe("RightPanelStore", () => {
         });
     });
 
+    it("keeps an open document behind the search", async () => {
+        const store = RightPanelStore.instance;
+        await viewRoom("!1:example.org");
+        const documentViewer = { file: { mimetype: "text/plain", name: "a.txt", blob: async () => new Blob() } };
+        store.setCard({ phase: RightPanelPhases.DocumentViewer, state: { documentViewer } }, true);
+        defaultDispatcher.dispatch({ action: Action.FocusMessageSearch }, true);
+        expect(store.currentCard).toMatchObject({
+            phase: RightPanelPhases.RoomSummary,
+            state: { focusRoomSearch: true },
+        });
+        store.popCard();
+        expect(store.currentCard).toMatchObject({
+            phase: RightPanelPhases.DocumentViewer,
+            state: { documentViewer },
+        });
+    });
+
+    it("does not ask for the search focus again once the field had it", async () => {
+        const store = RightPanelStore.instance;
+        await viewRoom("!1:example.org");
+        defaultDispatcher.dispatch({ action: Action.FocusMessageSearch }, true);
+        store.searchFocused();
+        await viewRoom("!2:example.org");
+        await viewRoom("!1:example.org");
+        expect(store.currentCard.phase).toBe(RightPanelPhases.RoomSummary);
+        expect(store.currentCard.state?.focusRoomSearch).toBeUndefined();
+    });
+
     it("doesn't restore member info cards when switching back to a room", async () => {
         await viewRoom("!1:example.org");
         store.setCards(

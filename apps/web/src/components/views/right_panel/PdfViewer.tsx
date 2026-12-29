@@ -34,6 +34,9 @@ const PDF_HEADER_SEARCH_LIMIT = 1024;
 /** Numbers the iframe key of each file without an MXC URI. */
 let fileKeyCounter = 0;
 
+/** Leveragers: how long the iframe may take to answer. */
+const READY_TIMEOUT_MS = 30_000;
+
 /** The whole file is held in memory while open. */
 const MAX_PDF_BYTES = 256 * 1024 * 1024;
 
@@ -154,6 +157,9 @@ export function PdfViewer({ media }: { media: DocumentMedia }): JSX.Element {
                     if (!isLoaded) return;
                     if (media.uri) setPdfViewerState(media.uri, message.position);
                     break;
+                case "escape":
+                    media.onEscape?.();
+                    break;
                 case "error":
                     fail(new Error(message.message));
                     break;
@@ -170,11 +176,18 @@ export function PdfViewer({ media }: { media: DocumentMedia }): JSX.Element {
 
             // A second `ready` means the iframe reloaded itself; it does not get the document again.
             if (port) return;
+            window.clearTimeout(readyTimeout);
             port = received;
             portRef.current = received;
             received.onmessage = onPortMessage;
             void loadDocument().catch(fail);
         };
+
+        // Leveragers: without network the iframe never answers.
+        const readyTimeout = window.setTimeout(() => {
+            fail(new Error("The PDF page did not answer"));
+            media.onFailure?.();
+        }, READY_TIMEOUT_MS);
 
         // Listen before setting `src` so `ready` cannot be missed.
         window.addEventListener("message", onWindowMessage);
@@ -182,6 +195,7 @@ export function PdfViewer({ media }: { media: DocumentMedia }): JSX.Element {
 
         return () => {
             disposed = true;
+            window.clearTimeout(readyTimeout);
             window.removeEventListener("message", onWindowMessage);
             port?.close();
             portRef.current = null;

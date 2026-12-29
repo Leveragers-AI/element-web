@@ -239,6 +239,7 @@ export default class ScrollPanel extends React.Component<IProps> {
     }
 
     private onScroll = (ev: Event): void => {
+        if (this.isHidden()) return;
         // skip scroll events caused by resizing
         if (this.context?.resizeNotifier && this.context.resizeNotifier.isResizing) return;
         debuglog("onScroll called past resize gate; scroll node top:", this.getScrollNode().scrollTop);
@@ -261,13 +262,21 @@ export default class ScrollPanel extends React.Component<IProps> {
     // after an update to the contents of the panel, check that the scroll is
     // where it ought to be, and set off pagination requests if necessary.
     public checkScroll = (isFromPropsUpdate = false): void => {
-        if (this.unmounted) {
+        if (this.unmounted || this.isHidden()) {
             return;
         }
         // We don't care if these two conditions race - they're different trees.
         void this.restoreSavedScrollState();
         void this.checkFillState(0, isFromPropsUpdate);
     };
+
+    /**
+     * Leveragers: whether the panel is not displayed (a document takes the whole window). It then measures nothing:
+     * taken at its word, it is at the bottom, and the reader's place is lost.
+     */
+    private isHidden(): boolean {
+        return this.divScroll?.checkVisibility?.() === false;
+    }
 
     // return true if the content is fully scrolled down right now; else false.
     //

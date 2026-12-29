@@ -404,6 +404,11 @@ export function startPdfUsercontent({ workerSource, win = window }: PdfUserconte
         port.close();
     });
 
+    // Leveragers: the app leaves full screen with it.
+    win.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !event.defaultPrevented) post({ type: "escape" });
+    });
+
     // Only the origin this page was served by may receive the port.
     const ready: PdfUsercontentMessage = { type: "ready" };
     win.parent.postMessage(ready, win.location.origin, [port2]);

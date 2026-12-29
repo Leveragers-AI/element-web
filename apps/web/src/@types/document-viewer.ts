@@ -22,6 +22,10 @@ export interface DocumentMedia {
     size?: number;
     /** Resolves the file contents, decrypting first if the media is encrypted. */
     blob: () => Promise<Blob>;
+    /** Leveragers: the viewer's own page did not load; the card then offers to try again. */
+    onFailure?: () => void;
+    /** Leveragers: Escape was pressed inside the viewer's own page, where the app does not hear it. */
+    onEscape?: () => void;
 }
 
 /**

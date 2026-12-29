@@ -1684,6 +1684,7 @@
         "not_text": "This file is not readable text. Download it to open it with the right app.",
         "open": "Open document",
         "open_anyway": "Open anyway",
+        "open_failed": "This document could not be opened. Check your connection, then try again.",
         "opening": "Opening…",
         "pick_all_rows": "Select all rows shown",
         "pick_line": "Select line %(line)s",
