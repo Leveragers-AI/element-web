@@ -38,6 +38,9 @@ import { type KeyPromptRequest, setKeyPrompt } from "../../../utils/leveragers/k
 /** After this long without an answer from the other device, we say so and offer to send the request again. */
 export const REQUEST_SILENCE_MS = 45000;
 
+/** Once the symbols are confirmed here, how long the other device has to do its part before we say what to do. */
+export const OTHER_DEVICE_LATE_MS = 15000;
+
 interface Props {
     /** Called when the person is through (device confirmed and "Open Agents" clicked). */
     onFinished: () => void;
@@ -66,7 +69,7 @@ const svg = (body: ReactNode, size = 24, strokeWidth = 1.6): JSX.Element => (
 
 // Leveragers (Arnaud, 21/12): Lucide icons (ISC licence, lucide-static 0.469.0): shield-check, monitor-smartphone,
 // key-round.
-const ShieldIcon = (): JSX.Element =>
+export const ShieldIcon = (): JSX.Element =>
     svg(
         <>
             <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
@@ -211,18 +214,6 @@ async function hasCrossSigningKeys(): Promise<boolean> {
 }
 
 /**
- * After the other device has confirmed this one, the cross-signing keys arrive a moment later (they are sent by the
- * other device): wait for them, up to 30 seconds.
- */
-async function waitForCrossSigning(): Promise<boolean> {
-    for (let i = 0; i < 30; i++) {
-        if (await hasCrossSigningKeys()) return true;
-        await new Promise((resolve) => window.setTimeout(resolve, 1000));
-    }
-    return false;
-}
-
-/**
  * True once this computer is signed with the account's identity. Holding the keys is not enough: they are imported
  * before the signature is sent, so if that request fails the computer stays unconfirmed for everyone else. We then sign
  * it again.
@@ -256,7 +247,7 @@ interface PageProps {
 }
 
 /** The plain layout of our passage and error pages: brand on top, one centred column, sign out at the bottom. */
-function Page({ children, onBack, footer }: PageProps): JSX.Element {
+export function Page({ children, onBack, footer }: PageProps): JSX.Element {
     const inDialog = useContext(InDialog);
     const back = onBack && (
         <button type="button" className="mx_LeveragersIdentity_back" onClick={onBack}>
@@ -331,6 +322,10 @@ function IdentityConfirmScreens({ onFinished }: Props): JSX.Element {
     const [sasOf, setSasOf] = useState<{ request: VerificationRequest; callbacks: ShowSasCallbacks } | null>(null);
     const [sasSentFor, setSasSentFor] = useState<VerificationRequest | null>(null);
     const [silentFor, setSilentFor] = useState<VerificationRequest | null>(null);
+    const [lateFor, setLateFor] = useState<VerificationRequest | null>(null);
+    // The other device has confirmed this one: its keys follow a moment later, if it is still awake.
+    const [awaitingKeys, setAwaitingKeys] = useState(false);
+    const [keysLate, setKeysLate] = useState(false);
     const [cancelled, setCancelled] = useState(false);
     const [sending, setSending] = useState(false);
     const [sendFailed, setSendFailed] = useState(false);
@@ -427,12 +422,8 @@ function IdentityConfirmScreens({ onFinished }: Props): JSX.Element {
             if (request.phase === VerificationPhase.Done) {
                 // The store only follows requests started from another device: go on ourselves once the
                 // cross-signing keys can be read (the store would show Done at that point too).
-                setFinishing(true);
+                setAwaitingKeys(true);
                 setRequest(null);
-                void waitForCrossSigning().then((ok) => {
-                    if (ok) setKeysHere(true);
-                    else setFinishing(false);
-                });
                 return;
             }
             if (
@@ -465,6 +456,35 @@ function IdentityConfirmScreens({ onFinished }: Props): JSX.Element {
         const id = window.setTimeout(() => setSilentFor(request), REQUEST_SILENCE_MS);
         return () => window.clearTimeout(id);
     }, [request, requestPhase]);
+
+    // The same once the symbols are confirmed here: a phone that locks itself stops half way.
+    useEffect(() => {
+        if (!request || sasSentFor !== request) return;
+        const id = window.setTimeout(() => setLateFor(request), OTHER_DEVICE_LATE_MS);
+        return () => window.clearTimeout(id);
+    }, [request, sasSentFor]);
+
+    // Wait for the keys the other device sends, for as long as the screen is there: they come when it wakes up.
+    useEffect(() => {
+        if (!awaitingKeys) return;
+        let reading = false;
+        const read = async (): Promise<void> => {
+            if (reading) return;
+            reading = true;
+            if (await hasCrossSigningKeys()) {
+                setKeysHere(true);
+                setAwaitingKeys(false);
+            }
+            reading = false;
+        };
+        void read();
+        const everySecond = window.setInterval(() => void read(), 1000);
+        const late = window.setTimeout(() => setKeysLate(true), OTHER_DEVICE_LATE_MS);
+        return () => {
+            window.clearInterval(everySecond);
+            window.clearTimeout(late);
+        };
+    }, [awaitingKeys]);
 
     // The keys are here, from the other device or the recovery key: say "confirmed" only if this computer is signed.
     const finish = useCallback(async (): Promise<void> => {
@@ -510,6 +530,8 @@ function IdentityConfirmScreens({ onFinished }: Props): JSX.Element {
         setRequest(sent);
         setSendFailed(!sent);
         setSending(false);
+        setAwaitingKeys(false);
+        setKeysLate(false);
     };
 
     const cancelRequest = (): void => {
@@ -519,6 +541,8 @@ function IdentityConfirmScreens({ onFinished }: Props): JSX.Element {
         setSending(false);
         setSendFailed(false);
         setCancelled(false);
+        setAwaitingKeys(false);
+        setKeysLate(false);
     };
 
     const onUseKey = async (): Promise<void> => {
@@ -561,6 +585,7 @@ function IdentityConfirmScreens({ onFinished }: Props): JSX.Element {
 
     const sas = request && sasOf?.request === request ? sasOf.callbacks : null;
     const sasSent = !!request && sasSentFor === request;
+    const late = sasSent && lateFor === request;
     const silent = !!request && silentFor === request && requestPhase === VerificationPhase.Requested;
 
     // ── Recovery key ──
@@ -662,17 +687,46 @@ function IdentityConfirmScreens({ onFinished }: Props): JSX.Element {
         );
     }
 
+    // Cancels what is left of the current attempt, and sends a new request
+    const retryAction = (
+        <div className="mx_LeveragersIdentity_actions">
+            <button
+                type="button"
+                className="mx_LeveragersIdentity_button"
+                disabled={sending}
+                onClick={() => void sendRequest()}
+            >
+                {sending ? _t("leveragers_identity|sending") : _t("leveragers_identity|silent_resend")}
+            </button>
+        </div>
+    );
+
     // ── Symbols to compare ──
     if (request && sas?.sas.emoji) {
+        const symbols = (
+            <SasEmoji
+                className="mx_LeveragersIdentity_emoji"
+                emoji={sas.sas.emoji.map((e) => e[0]) as ComponentProps<typeof SasEmoji>["emoji"]}
+            />
+        );
+        // Confirmed here, but nothing from the other device: the symbols stay, to be compared there
+        if (late) {
+            return (
+                <Page footer onBack={cancelRequest}>
+                    <p className="mx_LeveragersIdentity_step">{_t("leveragers_identity|step", { n: 2 })}</p>
+                    <h1>{_t("leveragers_identity|late_title")}</h1>
+                    <p role="alert">{_t("leveragers_identity|late_description")}</p>
+                    {symbols}
+                    {retryAction}
+                </Page>
+            );
+        }
         return (
             <Page>
                 <p className="mx_LeveragersIdentity_step">{_t("leveragers_identity|step", { n: 2 })}</p>
                 <h1>{_t("leveragers_identity|sas_title")}</h1>
                 <p>{_t("leveragers_identity|sas_description")}</p>
-                <SasEmoji
-                    className="mx_LeveragersIdentity_emoji"
-                    emoji={sas.sas.emoji.map((e) => e[0]) as ComponentProps<typeof SasEmoji>["emoji"]}
-                />
+                {symbols}
                 <div className="mx_LeveragersIdentity_actions">
                     <button
                         type="button"
@@ -755,8 +809,22 @@ function IdentityConfirmScreens({ onFinished }: Props): JSX.Element {
         );
     }
 
+    // ── Confirmed on both sides, but the other device went to sleep before sending the keys ──
+    if (awaitingKeys && keysLate && !canFinish) {
+        return (
+            <Page footer onBack={cancelRequest}>
+                <div className="mx_LeveragersIdentity_icon">
+                    <DevicesIcon />
+                </div>
+                <h1>{_t("leveragers_identity|late_title")}</h1>
+                <p role="alert">{_t("leveragers_identity|keys_late_description")}</p>
+                {retryAction}
+            </Page>
+        );
+    }
+
     // ── Choice ──
-    if (phase === Phase.Intro && !usingKey && !canFinish && !finishing) {
+    if (phase === Phase.Intro && !usingKey && !canFinish && !finishing && !awaitingKeys) {
         const hasDevice = !!store.hasDevicesToVerifyAgainst;
         const hasKey = !!store.keyInfo;
         return (

@@ -24,7 +24,7 @@ import {
     VerificationRequestEvent,
 } from "matrix-js-sdk/src/crypto-api";
 
-import { IdentityConfirm, REQUEST_SILENCE_MS } from "./IdentityConfirm";
+import { IdentityConfirm, OTHER_DEVICE_LATE_MS, REQUEST_SILENCE_MS } from "./IdentityConfirm";
 import { type KeyParams } from "../dialogs/security/AccessSecretStorageDialog";
 import { Phase, SetupEncryptionStore } from "../../../stores/SetupEncryptionStore";
 import { getKeyPrompt } from "../../../utils/leveragers/keyPrompt";
@@ -237,6 +237,102 @@ describe("IdentityConfirm", () => {
             });
             await click("Try again");
             expect(heading("You're all set")).toBeInTheDocument();
+        });
+    });
+
+    describe("when the other device goes to sleep half way", () => {
+        const late = "Keep Agents open on your other device";
+        const matching = "Do the symbols match?";
+
+        /** A request whose symbols are on both screens. */
+        function withSymbols(): MockRequest {
+            const confirm = vi.fn().mockResolvedValue(undefined);
+            const callbacks = { sas: { emoji: Array.from({ length: 7 }, () => ["🐶", "dog"]) }, confirm };
+            const verifier = Object.assign(new EventEmitter(), {
+                getShowSasCallbacks: () => callbacks,
+                verify: () => new Promise(() => {}),
+            });
+            return Object.assign(makeRequest(), { phase: VerificationPhase.Started, verifier }) as MockRequest;
+        }
+
+        const press = (name: string | RegExp): Promise<void> =>
+            act(async () => {
+                fireEvent.click(screen.getByRole("button", { name }));
+            });
+        const wait = (ms: number): Promise<void> =>
+            act(async () => {
+                await vi.advanceTimersByTimeAsync(ms);
+            });
+        const end = (request: MockRequest): Promise<void> =>
+            act(async () => {
+                request.phase = VerificationPhase.Done;
+                request.emit(VerificationRequestEvent.Change);
+            });
+
+        async function confirmHere(): Promise<MockRequest> {
+            vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+            const request = withSymbols();
+            requestVerification.mockResolvedValueOnce(request);
+            await show();
+            await press(/With another device/);
+            expect(heading(matching)).toBeInTheDocument();
+            await press("Yes, they match");
+            return request;
+        }
+
+        it("says what to do once the symbols are confirmed here only, and can start again", async () => {
+            const request = await confirmHere();
+            await wait(OTHER_DEVICE_LATE_MS - 1);
+            expect(heading(late)).not.toBeInTheDocument();
+            await wait(1);
+            expect(heading(late)).toBeInTheDocument();
+            // To be compared again on the other device
+            expect(screen.getAllByText("🐶")).toHaveLength(7);
+            expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+
+            await press("Send the request again");
+            expect(request.cancel).toHaveBeenCalledTimes(1);
+            expect(requestVerification).toHaveBeenCalledTimes(2);
+            expect(heading("Accept the request on your other device")).toBeInTheDocument();
+        });
+
+        it("says nothing as long as the symbols are not confirmed here", async () => {
+            vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+            requestVerification.mockResolvedValueOnce(withSymbols());
+            await show();
+            await press(/With another device/);
+            await wait(OTHER_DEVICE_LATE_MS * 2);
+            expect(heading(matching)).toBeInTheDocument();
+        });
+
+        it("goes on by itself when the other device wakes up", async () => {
+            const request = await confirmHere();
+            await wait(OTHER_DEVICE_LATE_MS);
+            hasKeys = signed = true;
+            await end(request);
+            await wait(1000);
+            expect(heading("You're all set")).toBeInTheDocument();
+        });
+
+        it("keeps waiting for the keys, says so, and goes on when they come, even much later", async () => {
+            const request = await confirmHere();
+            await end(request);
+            await wait(OTHER_DEVICE_LATE_MS);
+            expect(heading(late)).toBeInTheDocument();
+            expect(screen.getByRole("button", { name: "Send the request again" })).toBeEnabled();
+
+            await wait(120_000);
+            expect(heading(late)).toBeInTheDocument();
+            hasKeys = signed = true;
+            await wait(1000);
+            expect(heading("You're all set")).toBeInTheDocument();
+        });
+
+        it("comes back to the choice on demand", async () => {
+            await end(await confirmHere());
+            await wait(OTHER_DEVICE_LATE_MS);
+            await press("Back");
+            expect(heading("Confirm it's you")).toBeInTheDocument();
         });
     });
 
