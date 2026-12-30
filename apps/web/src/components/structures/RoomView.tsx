@@ -66,6 +66,7 @@ import * as Rooms from "../../Rooms";
 import MainSplit from "./MainSplit";
 import RightPanel from "./RightPanel";
 import { type ScrollState } from "../../stores/RoomScrollStateStore";
+import { VoiceRecordingStore } from "../../stores/VoiceRecordingStore";
 import WidgetEchoStore from "../../stores/WidgetEchoStore";
 import SettingsStore from "../../settings/SettingsStore";
 import { Layout } from "../../settings/enums/Layout";
@@ -1179,6 +1180,9 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
             return (event.returnValue = _t("quit_warning|file_upload_in_progress"));
         } else if (this.getCallForRoom() && this.state.callState !== "ended") {
             return (event.returnValue = _t("quit_warning|call_in_progress"));
+        } else if (VoiceRecordingStore.instance.hasRecordings) {
+            // Leveragers: a voice message not sent yet only lives in this page. Browsers show their own text.
+            return (event.returnValue = _t("quit_warning|file_upload_in_progress"));
         }
     };
 

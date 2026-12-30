@@ -1983,6 +1983,12 @@
         "sas_timeout_description": "The two devices couldn't reach each other. Close this window, then start the verification again.",
         "sas_timeout_title": "The verification didn't go through"
     },
+    "leveragers_voice": {
+        "later": "Later",
+        "not_sent_description": "It is kept in “%(roomName)s”. Open the conversation to send it again.",
+        "not_sent_title": "Your voice message wasn't sent",
+        "open_room": "Open"
+    },
     "lightbox": {
         "rotate_left": "Rotate Left",
         "rotate_right": "Rotate Right",

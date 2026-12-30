@@ -316,7 +316,8 @@ export class VoiceRecording extends EventEmitter implements IDestroyable {
 
     public destroy(): void {
         this.destroyed = true;
-        void this.stop();
+        // Leveragers: nothing to stop when the microphone was still starting, stop() would reject unseen
+        if (this.recording) void this.stop();
         this.removeAllListeners();
         this.onDataAvailable = undefined;
         Singleflight.forgetAllFor(this);

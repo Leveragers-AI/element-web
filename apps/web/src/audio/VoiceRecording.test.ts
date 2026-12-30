@@ -196,5 +196,14 @@ describe("VoiceRecording", () => {
             simulateUpdate(901);
             itShouldNotCallStop();
         });
+
+        // stop() rejects then, and nothing would catch it
+        describe("and it is destroyed", () => {
+            beforeEach(() => {
+                recording.destroy();
+            });
+
+            itShouldNotCallStop();
+        });
     });
 });

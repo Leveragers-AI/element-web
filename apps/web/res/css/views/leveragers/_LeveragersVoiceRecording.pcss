@@ -36,6 +36,13 @@ Please see LICENSE files in the repository root for full details.
         margin-left: auto;
     }
 
+    /* "Failed to send" in a narrow conversation: two lines at most, the strip gives up its width first. */
+    .mx_VoiceRecordComposerTile_failedState {
+        min-width: 88px;
+        margin-right: 8px;
+        line-height: 1.25;
+    }
+
     /* Same height as the send button: the bar keeps its one-line height instead of growing
        by 26px (Element gives the strip a 6px margin and MediaBody padding around 32px). */
     .mx_VoiceMessagePrimaryContainer {

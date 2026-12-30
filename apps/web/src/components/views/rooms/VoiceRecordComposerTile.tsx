@@ -13,6 +13,15 @@ import { logger } from "matrix-js-sdk/src/logger";
 import { DeleteIcon, StopSolidIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 
 import { _t } from "../../../languageHandler";
+import {
+    hasVoiceFailed,
+    isRoomOnScreen,
+    isVoiceSending,
+    voiceComposerHidden,
+    voiceComposerShown,
+    voiceSendingFailed,
+    voiceSendingStarted,
+} from "../../../utils/leveragers/voiceSending";
 import { RecordingState } from "../../../audio/VoiceRecording";
 import { MatrixClientPeg } from "../../../MatrixClientPeg";
 import LiveRecordingWaveform from "../audio_messages/LiveRecordingWaveform";
@@ -56,6 +65,9 @@ export default class VoiceRecordComposerTile extends React.PureComponent<IProps,
     public static contextType = RoomContext;
     declare public context: React.ContextType<typeof RoomContext>;
     private voiceRecordingId: string;
+    // Leveragers: the microphone is starting, or this composer has been closed
+    private starting = false;
+    private unmounted = false;
 
     public constructor(props: IProps) {
         super(props);
@@ -66,17 +78,33 @@ export default class VoiceRecordComposerTile extends React.PureComponent<IProps,
     }
 
     public componentDidMount(): void {
+        voiceComposerShown(this.voiceRecordingId);
+        VoiceRecordingStore.instance.on(UPDATE_EVENT, this.onStoreUpdate);
         const recorder = VoiceRecordingStore.instance.getActiveRecording(this.voiceRecordingId);
         if (recorder) {
             if (recorder.isRecording || !recorder.hasRecording) {
                 logger.warn("Cached recording hasn't ended yet and might cause issues");
             }
             this.bindNewRecorder(recorder);
-            this.setState({ recorder, recordingPhase: RecordingState.Ended });
+            // Leveragers: it may have been sent from here before the conversation was closed, and still be on its way
+            this.setState({
+                recorder,
+                recordingPhase: isVoiceSending(recorder) ? RecordingState.Uploading : RecordingState.Ended,
+                didUploadFail: hasVoiceFailed(recorder),
+            });
         }
     }
 
     public async componentWillUnmount(): Promise<void> {
+        this.unmounted = true;
+        voiceComposerHidden(this.voiceRecordingId);
+        VoiceRecordingStore.instance.off(UPDATE_EVENT, this.onStoreUpdate);
+        if (this.starting) {
+            // Leveragers: nothing is recorded yet. Let go of the microphone, which would otherwise start unseen.
+            await VoiceRecordingStore.instance.disposeRecording(this.voiceRecordingId);
+            return;
+        }
+
         // Stop recording, but keep the recording memory (don't dispose it). This is to let the user
         // come back and finish working with it.
         const recording = VoiceRecordingStore.instance.getActiveRecording(this.voiceRecordingId);
@@ -86,24 +114,35 @@ export default class VoiceRecordComposerTile extends React.PureComponent<IProps,
         this.bindNewRecorder(null);
     }
 
+    // Leveragers: the composer which started sending disposes of the recording, even after it has been closed
+    private onStoreUpdate = (): void => {
+        const { recorder } = this.state;
+        if (!recorder || VoiceRecordingStore.instance.getActiveRecording(this.voiceRecordingId) === recorder) return;
+        this.setState({ recorder: undefined, recordingPhase: undefined, didUploadFail: false });
+    };
+
     // called by composer
     public async send(): Promise<void> {
         if (!this.state.recorder) {
             throw new Error("No recording started - cannot send anything");
         }
 
-        const { replyToEvent, relation } = this.props;
+        // Leveragers: sent once, whatever the number of clicks
+        if (isVoiceSending(this.state.recorder)) return;
+        voiceSendingStarted(this.state.recorder);
 
-        await this.state.recorder.stop();
+        const { replyToEvent, relation } = this.props;
 
         let upload: IUpload;
         try {
+            await this.state.recorder.stop();
             upload = await this.state.recorder.upload(this.voiceRecordingId);
         } catch (e) {
             logger.error("Error uploading voice message:", e);
 
             // Flag error and move on. The recording phase will be reset by the upload function.
             this.setState({ didUploadFail: true });
+            voiceSendingFailed(this.state.recorder, this.voiceRecordingId, this.props.room);
 
             return; // don't dispose the recording: the user has a chance to re-upload
         }
@@ -125,11 +164,14 @@ export default class VoiceRecordComposerTile extends React.PureComponent<IProps,
                 addReplyToMessageContent(content, replyToEvent);
                 // Clear reply_to_event as we put the message into the queue
                 // if the send fails, retry will handle resending.
-                defaultDispatcher.dispatch({
-                    action: "reply_to_event",
-                    event: null,
-                    context: this.context.timelineRenderingType,
-                });
+                // Leveragers: unless another conversation is open now, this would clear the reply being written there.
+                if (isRoomOnScreen(this.props.room)) {
+                    defaultDispatcher.dispatch({
+                        action: "reply_to_event",
+                        event: null,
+                        context: this.context.timelineRenderingType,
+                    });
+                }
             }
 
             // we don't care if it fails, it'll get queued.
@@ -156,6 +198,7 @@ export default class VoiceRecordComposerTile extends React.PureComponent<IProps,
     }
 
     private onCancel = async (): Promise<void> => {
+        if (this.state.recorder && isVoiceSending(this.state.recorder)) return; // Leveragers: too late
         await this.disposeRecording();
     };
 
@@ -165,6 +208,17 @@ export default class VoiceRecordComposerTile extends React.PureComponent<IProps,
             return;
         }
 
+        // Leveragers: a second click while the microphone starts does nothing
+        if (this.starting) return;
+        this.starting = true;
+        try {
+            await this.startRecording();
+        } finally {
+            this.starting = false;
+        }
+    };
+
+    private startRecording = async (): Promise<void> => {
         // The "microphone access error" dialogs are used a lot, so let's functionify them
         const accessError = (): void => {
             Modal.createDialog(ErrorDialog, {
@@ -191,17 +245,25 @@ export default class VoiceRecordComposerTile extends React.PureComponent<IProps,
             return;
         }
 
+        if (this.unmounted) return;
+
         try {
             // stop any noises which might be happening
             PlaybackManager.instance.pauseAllExcept();
             const recorder = VoiceRecordingStore.instance.startRecording(this.voiceRecordingId);
             await recorder.start();
+            if (this.unmounted) {
+                // Leveragers: see componentWillUnmount, it had just started
+                if (recorder.isRecording) await recorder.stop();
+                return;
+            }
 
             this.bindNewRecorder(recorder);
 
             this.setState({ recorder, recordingPhase: RecordingState.Started });
         } catch (e) {
             logger.error("Error starting recording: ", e);
+            if (this.unmounted) return;
             accessError();
 
             // if this goes wrong we don't want it to affect the call stack
@@ -220,7 +282,12 @@ export default class VoiceRecordComposerTile extends React.PureComponent<IProps,
 
     private onRecordingUpdate = (ev: RecordingState): void => {
         if (ev === RecordingState.EndingSoon) return; // ignore this state: it has no UI purpose here
-        this.setState({ recordingPhase: ev });
+        this.setState(({ recordingPhase, didUploadFail }) => ({
+            recordingPhase: ev,
+            // Leveragers: a composer opened while the message was being sent only learns the failure from here
+            didUploadFail:
+                didUploadFail || (ev === RecordingState.Ended && recordingPhase === RecordingState.Uploading),
+        }));
     };
 
     private renderWaveformArea(): ReactNode {

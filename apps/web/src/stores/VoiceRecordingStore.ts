@@ -56,6 +56,11 @@ export class VoiceRecordingStore extends AsyncStoreWithClient<IState> {
         return this.state[voiceRecordingId];
     }
 
+    /** Leveragers: whether a recording, in any room, would be lost by closing the app. */
+    public get hasRecordings(): boolean {
+        return Object.values(this.state).some(Boolean);
+    }
+
     /**
      * Starts a new recording if one isn't already in progress. Note that this simply
      * creates a recording instance - whether or not recording is actively in progress

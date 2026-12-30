@@ -9,17 +9,24 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import React, { createRef, type RefObject } from "react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render } from "test-utils-rtl";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { act, render, screen, waitFor } from "test-utils-rtl";
 import { type MatrixClient, MsgType, type Room } from "matrix-js-sdk/src/matrix";
 import { mkEvent } from "test-utils";
 
 import VoiceRecordComposerTile from "./VoiceRecordComposerTile";
+import { RecordingState } from "../../../audio/VoiceRecording";
+import { SDKContextClass } from "../../../contexts/SDKContextClass";
+import MediaDeviceHandler, { MediaDeviceKindEnum } from "../../../MediaDeviceHandler";
+import Modal from "../../../Modal";
+import ToastStore from "../../../stores/ToastStore";
+import { StaticNotificationState } from "../../../stores/notifications/StaticNotificationState";
 import { doMaybeLocalRoomAction } from "../../../utils/local-room";
 import { MatrixClientPeg } from "../../../MatrixClientPeg";
 import { type IUpload, type VoiceMessageRecording } from "../../../audio/VoiceMessageRecording";
 import { VoiceRecordingStore } from "../../../stores/VoiceRecordingStore";
 import { type PlaybackClock } from "../../../audio/PlaybackClock";
+import defaultDispatcher from "../../../dispatcher/dispatcher";
 
 vi.mock("../../../utils/local-room", () => ({
     doMaybeLocalRoomAction: vi.fn(),
@@ -31,6 +38,9 @@ vi.mock("../../../stores/VoiceRecordingStore", () => ({
         instance: {
             getActiveRecording: vi.fn(),
             disposeRecording: vi.fn(),
+            startRecording: vi.fn(),
+            on: vi.fn(),
+            off: vi.fn(),
         },
     },
 }));
@@ -176,6 +186,195 @@ describe("<VoiceRecordComposerTile/>", () => {
                     },
                 },
                 "m.mentions": { user_ids: ["@bob:test"] },
+            });
+        });
+    });
+
+    // Leveragers
+    describe("when the conversation is left", () => {
+        const room = { roomId, name: "Quotes" } as unknown as Room;
+        const store = VoiceRecordingStore.instance;
+        let endUpload: { resolve: () => void; reject: () => void };
+        let listeners: Set<(ev: RecordingState) => void>;
+        let ref: RefObject<VoiceRecordComposerTile | null>;
+        let badges: StaticNotificationState[];
+
+        const open = (props = {}): ReturnType<typeof render> => {
+            ref = createRef();
+            return render(<VoiceRecordComposerTile room={room} ref={ref} {...props} />);
+        };
+        const emit = (state: RecordingState): void => act(() => listeners.forEach((listener) => listener(state)));
+
+        beforeEach(() => {
+            listeners = new Set();
+            const storeListeners = new Set<() => void>();
+            vi.mocked(store.on).mockImplementation((_ev, fn) => {
+                storeListeners.add(fn as () => void);
+                return store;
+            });
+            vi.mocked(store.off).mockImplementation((_ev, fn) => {
+                storeListeners.delete(fn as () => void);
+                return store;
+            });
+            vi.mocked(store.disposeRecording).mockImplementation(async () => {
+                vi.mocked(store.getActiveRecording).mockReturnValue(undefined);
+                act(() => storeListeners.forEach((listener) => listener()));
+            });
+            vi.mocked(mockRecorder.on).mockImplementation((_ev, fn) => {
+                listeners.add(fn as (ev: RecordingState) => void);
+                return mockRecorder;
+            });
+            vi.mocked(mockRecorder.off).mockImplementation((_ev, fn) => {
+                listeners.delete(fn as (ev: RecordingState) => void);
+                return mockRecorder;
+            });
+            mockRecorder.upload = vi.fn().mockImplementation(async () => {
+                emit(RecordingState.Uploading);
+                try {
+                    await new Promise<void>((resolve, reject) => (endUpload = { resolve, reject }));
+                    emit(RecordingState.Uploaded);
+                } catch (e) {
+                    emit(RecordingState.Ended);
+                    throw e;
+                }
+                return mockUpload;
+            });
+            vi.spyOn(Modal, "createDialog").mockReturnValue({} as any);
+            // One per render of the failure, which nothing destroys
+            badges = [];
+            vi.spyOn(StaticNotificationState, "forSymbol").mockImplementation((symbol, level) => {
+                badges.push(new StaticNotificationState(symbol, 0, level));
+                return badges.at(-1)!;
+            });
+        });
+
+        afterEach(() => {
+            ToastStore.sharedInstance().reset();
+            badges.forEach((badge) => badge.destroy());
+            vi.restoreAllMocks();
+        });
+
+        it("still shows the message on its way, and sends it once", async () => {
+            const { unmount } = open();
+            const sent = ref.current!.send();
+            await waitFor(() => expect(mockRecorder.upload).toHaveBeenCalled());
+            unmount();
+
+            const { container } = open();
+            expect(container.querySelector(".mx_VoiceRecordComposerTile_uploadingState")).toBeInTheDocument();
+            expect(container.querySelector(".mx_VoiceRecordComposerTile_delete")).not.toBeInTheDocument();
+            await act(() => ref.current!.send());
+            expect(mockRecorder.upload).toHaveBeenCalledTimes(1);
+
+            endUpload.resolve();
+            await act(() => sent);
+            expect(mockClient.sendMessage).toHaveBeenCalledTimes(1);
+            expect(container.querySelector(".mx_VoiceMessagePrimaryContainer")).not.toBeInTheDocument();
+        });
+
+        it("says that the message was not sent, until its conversation is opened", async () => {
+            const { unmount } = open();
+            const sent = ref.current!.send();
+            await waitFor(() => expect(mockRecorder.upload).toHaveBeenCalled());
+            unmount();
+            endUpload.reject();
+            await sent;
+
+            const toasts = ToastStore.sharedInstance().getToasts();
+            expect(toasts).toHaveLength(1);
+            expect(toasts[0].props!.description).toContain("Quotes");
+
+            open();
+            expect(ToastStore.sharedInstance().getToasts()).toHaveLength(0);
+            expect(screen.getByText("Failed to send")).toBeInTheDocument();
+        });
+
+        it("shows the failure in the composer opened meanwhile, without a toast", async () => {
+            const { unmount } = open();
+            const sent = ref.current!.send();
+            await waitFor(() => expect(mockRecorder.upload).toHaveBeenCalled());
+            unmount();
+            open();
+            endUpload.reject();
+            await act(() => sent);
+
+            expect(screen.getByText("Failed to send")).toBeInTheDocument();
+            expect(ToastStore.sharedInstance().getToasts()).toHaveLength(0);
+        });
+
+        it("sends the message again after a failure", async () => {
+            open();
+            const first = ref.current!.send();
+            await waitFor(() => expect(mockRecorder.upload).toHaveBeenCalledTimes(1));
+            endUpload.reject();
+            await act(() => first);
+            const second = ref.current!.send();
+            await waitFor(() => expect(mockRecorder.upload).toHaveBeenCalledTimes(2));
+            endUpload.resolve();
+            await act(() => second);
+            expect(mockClient.sendMessage).toHaveBeenCalledTimes(1);
+        });
+
+        it.each([
+            ["clears the reply", roomId, 1],
+            ["keeps the reply being written in another conversation", "!other:example.com", 0],
+        ])("%s", async (_name, openRoomId, times) => {
+            vi.spyOn(SDKContextClass.instance.roomViewStore, "getRoomId").mockReturnValue(openRoomId);
+            const dispatch = vi.spyOn(defaultDispatcher, "dispatch");
+            const replyToEvent = mkEvent({
+                type: "m.room.message",
+                user: "@b:t",
+                room: roomId,
+                content: {},
+                event: true,
+            });
+            open({ replyToEvent });
+            const sent = ref.current!.send();
+            await waitFor(() => expect(mockRecorder.upload).toHaveBeenCalled());
+            endUpload.resolve();
+            await act(() => sent);
+            expect(dispatch.mock.calls.filter(([p]) => p.action === "reply_to_event")).toHaveLength(times);
+        });
+
+        describe("while the microphone starts", () => {
+            let started: () => void;
+
+            beforeEach(() => {
+                vi.mocked(store.getActiveRecording).mockReturnValue(undefined);
+                Object.assign(mockRecorder, { isRecording: true, liveData: { onUpdate: vi.fn() } });
+                mockRecorder.start = vi.fn().mockImplementation(() => new Promise<void>((r) => (started = r)));
+                vi.mocked(store.startRecording)
+                    .mockReset()
+                    .mockImplementationOnce(() => mockRecorder)
+                    .mockImplementation(() => {
+                        throw new Error("A recording is already in progress");
+                    });
+                vi.spyOn(MediaDeviceHandler, "getDevices").mockResolvedValue({
+                    [MediaDeviceKindEnum.AudioInput]: [{ deviceId: "mic" } as MediaDeviceInfo],
+                    [MediaDeviceKindEnum.VideoInput]: [],
+                    [MediaDeviceKindEnum.AudioOutput]: [],
+                });
+            });
+
+            it("ignores a second click", async () => {
+                open();
+                const clicks = [ref.current!.onRecordStartEndClick(), ref.current!.onRecordStartEndClick()];
+                await waitFor(() => expect(mockRecorder.start).toHaveBeenCalled());
+                started();
+                await act(() => Promise.all(clicks));
+                expect(Modal.createDialog).not.toHaveBeenCalled();
+                expect(store.disposeRecording).not.toHaveBeenCalled();
+            });
+
+            it("lets go of the microphone when the conversation is left", async () => {
+                const { unmount } = open();
+                const click = ref.current!.onRecordStartEndClick();
+                await waitFor(() => expect(mockRecorder.start).toHaveBeenCalled());
+                unmount();
+                expect(store.disposeRecording).toHaveBeenCalledTimes(1);
+                started();
+                await click;
+                expect(Modal.createDialog).not.toHaveBeenCalled();
             });
         });
     });

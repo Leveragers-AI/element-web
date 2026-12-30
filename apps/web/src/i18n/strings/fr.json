@@ -1992,6 +1992,12 @@
         "sas_timeout_description": "Les deux appareils n'ont pas réussi à échanger. Fermez cette fenêtre, puis relancez la vérification.",
         "sas_timeout_title": "La vérification n'a pas abouti"
     },
+    "leveragers_voice": {
+        "later": "Plus tard",
+        "not_sent_description": "Il est gardé dans « %(roomName)s ». Ouvrez la conversation pour le renvoyer.",
+        "not_sent_title": "Votre message vocal n'est pas parti",
+        "open_room": "Ouvrir"
+    },
     "lightbox": {
         "rotate_left": "Tourner à gauche",
         "rotate_right": "Tourner à droite",
