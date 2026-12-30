@@ -64,6 +64,7 @@ import { CommandPartCreator } from "../../../editor/parts";
 import SettingsStore from "../../../settings/SettingsStore";
 import { parseEvent } from "../../../editor/deserialize";
 import EditorModel from "../../../editor/model";
+import { withoutSecret } from "../../../utils/leveragers/platformNotice";
 
 const AVATAR_SIZE = 30;
 
@@ -206,7 +207,7 @@ const transformEvent = (event: MatrixEvent, cli: MatrixClient): { type: string; 
         "m.relates_to": _, // strip relations - in future we will attach a relation pointing at the original event
         // We're taking a shallow copy here to avoid https://github.com/vector-im/element-web/issues/10924
         ...content
-    } = event.getContent();
+    } = withoutSecret(event.getContent()); // Leveragers
 
     // beacon pulses get transformed into static locations on forward
     const type = M_BEACON.matches(event.getType()) ? EventType.RoomMessage : event.getType();

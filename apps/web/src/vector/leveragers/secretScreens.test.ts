@@ -60,6 +60,7 @@ describe("the screens a replay never shows", () => {
             ".mx_CreateSecretStorageDialog_primaryContainer",
             ".mx_CreateSecretStorageDialog_passPhraseContainer",
             ".mx_E2eKeysDialog_inputTable",
+            ".mx_LeveragersNotice_secret",
             ".mx_HelpUserSettingsTab_accessTokenDetails ~ *",
             ".mx_LoginWithQR",
             ".mx_QRCode",

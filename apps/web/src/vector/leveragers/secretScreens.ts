@@ -75,6 +75,8 @@ export const SECRET_SCREENS: readonly SecretScreen[] = [
             "async-components/views/dialogs/security/ImportE2eKeysDialog.tsx",
         ],
     },
+    // A secret an agent shows in a conversation.
+    { selector: ".mx_LeveragersNotice_secret", files: ["components/views/leveragers/PlatformNoticeBody.tsx"] },
     // The access token, in Settings > Help & About.
     {
         selector: ".mx_HelpUserSettingsTab_accessTokenDetails ~ *",

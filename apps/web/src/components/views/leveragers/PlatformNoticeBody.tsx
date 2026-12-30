@@ -5,10 +5,11 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type CSSProperties, type JSX, type ReactNode, useId } from "react";
+import React, { type CSSProperties, type JSX, type ReactNode, useEffect, useId, useState } from "react";
 import classNames from "classnames";
 import { type MatrixEvent, RoomStateEvent } from "matrix-js-sdk/src/matrix";
 import { KnownMembership } from "matrix-js-sdk/src/types";
+import { copyPlainTextToClipboard } from "@element-hq/element-web-shared-utils";
 
 import { type IBodyProps } from "../messages/IBodyProps";
 import { TextualBodyFactory } from "../messages/TextualBodyFactory";
@@ -30,12 +31,15 @@ interface CardProps {
     title: string;
     detail?: ReactNode;
     action?: { label: string; url: string };
+    /** Under the title, on the whole width. */
+    children?: ReactNode;
 }
 
-function Card({ icon, hue, tone, context, title, detail, action }: CardProps): JSX.Element {
+function Card({ icon, hue, tone, context, title, detail, action, children }: CardProps): JSX.Element {
     const titleId = useId();
+    const wide = !!action || !!children;
     return (
-        <div className={classNames("mx_LeveragersNotice mx_EventTile_content", { mx_LeveragersNotice_wide: !!action })}>
+        <div className={classNames("mx_LeveragersNotice mx_EventTile_content", { mx_LeveragersNotice_wide: wide })}>
             {context && <p className="mx_LeveragersNotice_context">{context}</p>}
             <div className="mx_LeveragersNotice_row">
                 <span
@@ -64,18 +68,23 @@ function Card({ icon, hue, tone, context, title, detail, action }: CardProps): J
                     </a>
                 )}
             </div>
+            {children}
         </div>
     );
 }
 
 const PRESENT: string[] = [KnownMembership.Join, KnownMembership.Invite];
 
+type SecretNotice = Extract<PlatformNotice, { kind: "secret" }>;
+/** The cards made of an icon and a few words. */
+type WordsNotice = Exclude<PlatformNotice, SecretNotice>;
+
 type Look = Pick<CardProps, "icon" | "hue" | "tone">;
 type Wording = Omit<CardProps, keyof Look>;
 
 const strong = (sub: string): JSX.Element => <strong>{sub}</strong>;
 
-function look(notice: PlatformNotice): Look {
+function look(notice: WordsNotice): Look {
     const icon = (name: NoticeIconName): JSX.Element => <NoticeIcon name={name} />;
     switch (notice.kind) {
         case "app_shared":
@@ -106,7 +115,7 @@ function look(notice: PlatformNotice): Look {
 }
 
 /** The card as the person it is about reads it. */
-function wording(notice: PlatformNotice, agent: string, resetsAt?: ResetTime): Wording {
+function wording(notice: WordsNotice, agent: string, resetsAt?: ResetTime): Wording {
     switch (notice.kind) {
         case "app_shared":
             return {
@@ -201,7 +210,7 @@ function wording(notice: PlatformNotice, agent: string, resetsAt?: ResetTime): W
 }
 
 /** The same card for the other people of the room: what happened to whom, and nothing for them to do. */
-function wordingForOthers(notice: PlatformNotice, agent: string, person: string | null, resetsAt?: ResetTime): Wording {
+function wordingForOthers(notice: WordsNotice, agent: string, person: string | null, resetsAt?: ResetTime): Wording {
     const name = person ?? _t("leveragers_notice|a_member");
     const of = whose(person);
     // "a member" may open the sentence; a name is kept as its owner writes it
@@ -291,7 +300,7 @@ interface ResetTime {
     day?: string;
 }
 
-function useResetTime(notice: PlatformNotice, sentAt: number): ResetTime | undefined {
+function useResetTime(notice: WordsNotice, sentAt: number): ResetTime | undefined {
     const twelveHour = useSettingValue("showTwelveHourTimestamps");
     if (notice.kind !== "usage_limit" || !notice.resetsAt) return undefined;
     const date = new Date(notice.resetsAt);
@@ -328,7 +337,7 @@ function withShortId(name: string, userId: string, ownServer: string | null): st
         : name;
 }
 
-function NoticeCard({ notice, mxEvent }: Pick<IBodyProps, "mxEvent"> & { notice: PlatformNotice }): JSX.Element {
+function NoticeCard({ notice, mxEvent }: Pick<IBodyProps, "mxEvent"> & { notice: WordsNotice }): JSX.Element {
     const { sender } = mxEvent;
     // Without a name, `name` is the Matrix id
     const agent = (sender?.name !== sender?.userId && sender?.name) || _t("leveragers_notice|your_agent");
@@ -339,6 +348,73 @@ function NoticeCard({ notice, mxEvent }: Pick<IBodyProps, "mxEvent"> & { notice:
     return <Card {...look(notice)} {...words} />;
 }
 
+/** Always as many, whatever the length of the secret. */
+const MASK = "•".repeat(12);
+/** How long « Copied » stays on the button. */
+const COPIED_MS = 2000;
+
+/** Whether this moment has passed; the component is drawn again when it does. */
+function useHasPassed(moment: number): boolean {
+    const [passed, setPassed] = useState(() => Date.now() >= moment);
+    useEffect(() => {
+        let timer: number | undefined;
+        // One long timer would stop while the computer sleeps, and fire at once beyond 24 days
+        const check = (): void => {
+            const left = moment - Date.now();
+            setPassed(left <= 0);
+            if (left > 0) timer = window.setTimeout(check, Math.min(left, 1000));
+        };
+        check();
+        return () => window.clearTimeout(timer);
+    }, [moment]);
+    return passed;
+}
+
+/**
+ * A secret the person asked to see. Until they show it, it is nowhere in the page, not even in a label: a screen
+ * reader, a browser extension or a replay would read it there. Whether it is shown is remembered nowhere.
+ */
+function SecretCard({ notice }: { notice: SecretNotice }): JSX.Element {
+    const twelveHour = useSettingValue("showTwelveHourTimestamps");
+    const expired = useHasPassed(notice.expiresAt);
+    const [shown, setShown] = useState(false);
+    const [copied, setCopied] = useState(false);
+    useEffect(() => {
+        if (!copied) return;
+        const timer = window.setTimeout(() => setCopied(false), COPIED_MS);
+        return () => window.clearTimeout(timer);
+    }, [copied]);
+
+    const card = { icon: <NoticeIcon name="key" />, title: notice.title };
+    if (expired) return <Card {...card} detail={_t("leveragers_notice|secret_gone")} />;
+
+    const copy = async (): Promise<void> => setCopied(await copyPlainTextToClipboard(notice.value));
+    return (
+        <Card {...card}>
+            <pre className="mx_LeveragersNotice_secret" aria-hidden={!shown || undefined}>
+                {shown ? notice.value : MASK}
+            </pre>
+            <div className="mx_LeveragersNotice_buttons" role="group" aria-label={notice.title}>
+                <button
+                    type="button"
+                    className="mx_LeveragersNotice_action mx_LeveragersNotice_action_quiet"
+                    onClick={() => setShown(!shown)}
+                >
+                    {shown ? _t("leveragers_notice|secret_hide") : _t("leveragers_notice|secret_show")}
+                </button>
+                <button type="button" className="mx_LeveragersNotice_action" onClick={copy}>
+                    <span aria-live="polite">
+                        {copied ? _t("leveragers_notice|secret_copied") : _t("leveragers_notice|secret_copy")}
+                    </span>
+                </button>
+            </div>
+            <div className="mx_LeveragersNotice_detail">
+                {_t("leveragers_notice|secret_expires", { time: formatTime(new Date(notice.expiresAt), twelveHour) })}
+            </div>
+        </Card>
+    );
+}
+
 /**
  * Leveragers: a message the platform posts in a conversation shows as a card saying where it comes from, when the
  * server attached its facts to it; any other message keeps Element's text body.
@@ -346,5 +422,6 @@ function NoticeCard({ notice, mxEvent }: Pick<IBodyProps, "mxEvent"> & { notice:
 export function PlatformNoticeBody(props: IBodyProps): JSX.Element {
     const plain = props.forExport || props.editState;
     const notice = plain ? null : readPlatformNotice(props.mxEvent.getContent());
+    if (notice?.kind === "secret") return <SecretCard notice={notice} />;
     return notice ? <NoticeCard mxEvent={props.mxEvent} notice={notice} /> : <TextualBodyFactory {...props} />;
 }

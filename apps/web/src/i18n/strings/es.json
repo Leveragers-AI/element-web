@@ -1302,6 +1302,14 @@
         "room_rejoin_warning": "Esta sala no es pública. No podrás volver a unirte sin una invitación.",
         "space_rejoin_warning": "Este espacio es privado. No podrás volverte a unir sin una invitación."
     },
+    "leveragers_notice": {
+        "secret_copied": "Copiado",
+        "secret_copy": "Copiar",
+        "secret_expires": "Desaparece a las %(time)s",
+        "secret_gone": "Este secreto ya no se muestra.",
+        "secret_hide": "Ocultar",
+        "secret_show": "Mostrar"
+    },
     "lightbox": {
         "rotate_left": "Girar a la izquierda",
         "rotate_right": "Girar a la derecha"
