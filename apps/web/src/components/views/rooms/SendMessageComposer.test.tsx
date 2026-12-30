@@ -281,6 +281,57 @@ describe("<SendMessageComposer/>", () => {
             });
         });
 
+        describe("a page that goes away without warning", () => {
+            const key = "mx_cider_state_myfakeroom";
+            const stored = () => JSON.parse(localStorage.getItem(key) ?? "{}").parts?.[0]?.text;
+
+            beforeEach(() => {
+                vi.useFakeTimers();
+                return () => {
+                    vi.useRealTimers();
+                    sessionStorage.clear();
+                };
+            });
+
+            it("saves the draft while it is being typed", () => {
+                const { container } = getComponent();
+                addTextToComposer(container, "Hello");
+                vi.advanceTimersByTime(1000);
+                expect(stored()).toBe("Hello");
+            });
+
+            it.each([
+                ["the page is hidden", () => document.dispatchEvent(new Event("visibilitychange"))],
+                ["the page is closed", () => window.dispatchEvent(new Event("pagehide"))],
+            ])("saves the draft as soon as %s", (_, leave) => {
+                const { container } = getComponent();
+                addTextToComposer(container, "Hello");
+                expect(stored()).toBeUndefined();
+                leave();
+                expect(stored()).toBe("Hello");
+            });
+
+            it("does not bring back a message that was sent", () => {
+                const { container } = getComponent();
+                addTextToComposer(container, "Hello");
+                fireEvent.keyDown(container.querySelector(".mx_SendMessageComposer")!, { key: "Enter" });
+                expect(container.textContent).toBe("");
+                vi.advanceTimersByTime(5000);
+                document.dispatchEvent(new Event("visibilitychange"));
+                expect(localStorage.getItem(key)).toBeNull();
+            });
+
+            it("saves the message being replied to, and forgets it when the reply is dropped", () => {
+                const { rerender } = getComponent();
+                rerender(getRawComponent({ replyToEvent: mockEvent }));
+                vi.advanceTimersByTime(1000);
+                expect(JSON.parse(localStorage.getItem(key)!).replyEventId).toBe(mockEvent.getId());
+                rerender(getRawComponent());
+                vi.advanceTimersByTime(1000);
+                expect(localStorage.getItem(key)).toBeNull();
+            });
+        });
+
         it("persists state correctly without replyToEvent onbeforeunload", () => {
             const { container } = getComponent();
 
@@ -496,6 +547,9 @@ describe("<SendMessageComposer/>", () => {
                 sendContentList.mockReset().mockResolvedValue(undefined);
             });
 
+            const lines = (container: HTMLElement) =>
+                [...container.querySelectorAll('[role="textbox"] > div')].map((line) => line.textContent);
+
             it("gives its text, empties itself, and puts the text back if the file is not sent", () => {
                 const { container } = getComponent();
                 addTextToComposer(container, "Summarise this");
@@ -504,41 +558,61 @@ describe("<SendMessageComposer/>", () => {
                 const draft = pasteFile(textbox(container))!;
                 expect(draft.getText()).toBe("Summarise this");
 
-                let restore!: () => void;
-                act(() => {
-                    restore = draft.clear();
-                });
+                const putBack = draft.getPutBack();
+                act(() => draft.clear());
                 expect(container.textContent).toBe("");
                 expect(localStorage.getItem("mx_cider_state_myfakeroom")).toBeNull();
                 expect(JSON.parse(sessionStorage.getItem("mx_cider_history_myfakeroom[0]")!)).toStrictEqual({
                     parts: [{ type: "plain", text: "Summarise this" }],
                 });
 
-                act(() => restore());
-                expect(container.textContent).toBe("Summarise this");
+                act(() => putBack("Summarise this 👍\npage by page"));
+                expect(lines(container)).toEqual(["Summarise this 👍", "page by page"]);
             });
 
-            it("does not put the text back over text typed since, nor into a composer that is gone", () => {
+            it("leaves the caret after the text when the dialog gives focus back", async () => {
+                const { container } = getComponent();
+                const editor = textbox(container) as HTMLElement;
+                const putBack = pasteFile(editor)!.getPutBack();
+                const dialogButton = document.body.appendChild(document.createElement("button"));
+                dialogButton.focus();
+                act(() => putBack("Summarise this"));
+
+                // As a browser does when a script focuses the field.
+                editor.focus();
+                document.getSelection()!.collapse(editor, 0);
+                await waitFor(() => expect(document.getSelection()!.anchorOffset).toBe("Summarise this".length));
+                dialogButton.remove();
+            });
+
+            it("puts the text back above what was typed since", () => {
+                const { container } = getComponent();
+                addTextToComposer(container, "First");
+                const draft = pasteFile(textbox(container))!;
+                const putBack = draft.getPutBack();
+                act(() => draft.clear());
+                addTextToComposer(container, "Second");
+
+                act(() => putBack("First"));
+                expect(lines(container)).toEqual(["First", "Second"]);
+            });
+
+            it("keeps the text for a conversation the user has left", () => {
                 const { container, unmount } = getComponent();
                 addTextToComposer(container, "First");
-                let draft = pasteFile(textbox(container))!;
-                let restore!: () => void;
-                act(() => {
-                    restore = draft.clear();
-                });
-                addTextToComposer(container, "Second");
-                act(() => restore());
-                expect(container.textContent).toBe("Second");
-
-                draft = pasteFile(textbox(container))!;
-                act(() => {
-                    restore = draft.clear();
-                });
+                const draft = pasteFile(textbox(container))!;
+                const putBack = draft.getPutBack();
+                act(() => draft.clear());
                 unmount();
-                restore();
-                expect(getComponent().container.textContent).toBe("");
-                // Still reachable from the send history.
-                expect(sessionStorage.getItem("mx_cider_history_myfakeroom[1]")).toContain("Second");
+
+                putBack("First");
+                const reopened = getComponent();
+                expect(reopened.container.textContent).toBe("First");
+
+                // Left with something else written: both are there on the way back.
+                reopened.unmount();
+                putBack("Before");
+                expect(lines(getComponent().container)).toEqual(["Before", "First"]);
             });
 
             it.each([

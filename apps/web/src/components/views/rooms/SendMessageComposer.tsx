@@ -67,6 +67,7 @@ import { getEmojiRegex } from "../../../HtmlUtils";
 import { attachMentions, attachRelation, attachUrlPreviews } from "../../../utils/messages";
 import { type RoomUploadViewModel, useRoomUploadViewModel } from "../../../viewmodels/room/RoomUploadViewModel";
 import { type ComposerDraft } from "../../../ContentMessages";
+import { DraftSaver, putTextBack, registerComposer } from "../../../utils/leveragers/composerText";
 import { type MessageComposerUrlPreviewViewModel } from "../../../viewmodels/composer/MessageComposerUrlPreviewViewModel";
 import { linksIn } from "../../../utils/UrlUtils";
 import { type MessageComposerUrlPreviewSnapshot } from "@element-hq/web-shared-components";
@@ -162,6 +163,8 @@ export class SendMessageComposer extends React.Component<ISendMessageComposerPro
     private currentlyComposedEditorState: SerializedPart[] | null = null;
     private dispatcherRef?: string;
     private sendHistoryManager: SendHistoryManager;
+    private readonly draftSaver = new DraftSaver(() => this.saveStoredEditorState());
+    private unregisterComposer?: () => void;
 
     public constructor(props: ISendMessageComposerProps, context: React.ContextType<typeof RoomContext>) {
         super(props, context);
@@ -185,6 +188,12 @@ export class SendMessageComposer extends React.Component<ISendMessageComposerPro
         window.addEventListener("beforeunload", this.saveStoredEditorState);
         this.dispatcherRef = dis.register(this.onAction);
         this.props.uploadVm.setComposerDraft(this.composerDraft);
+        this.draftSaver.start();
+        this.unregisterComposer = registerComposer({
+            getKey: () => this.editorStateKey,
+            getModel: () => this.model,
+            getEditor: () => this.editorRef.current?.editorRef.current,
+        });
 
         // Restore the draft here rather than in the constructor, as another composer for the same room
         // may be unmounting in this same render (e.g. the right panel timeline when a call ends), and it
@@ -207,6 +216,8 @@ export class SendMessageComposer extends React.Component<ISendMessageComposerPro
             this.model.reset(parts);
             this.editorRef.current?.focus();
         }
+        // The stored draft also says which message it replies to.
+        if (this.props.replyToEvent !== prevProps.replyToEvent) this.draftSaver.saveSoon();
     }
 
     private onKeyDown = (event: KeyboardEvent): void => {
@@ -529,6 +540,8 @@ export class SendMessageComposer extends React.Component<ISendMessageComposerPro
         dis.unregister(this.dispatcherRef);
         this.props.uploadVm.unsetComposerDraft(this.composerDraft);
         window.removeEventListener("beforeunload", this.saveStoredEditorState);
+        this.unregisterComposer?.();
+        this.draftSaver.stop();
         this.saveStoredEditorState();
     }
 
@@ -548,16 +561,15 @@ export class SendMessageComposer extends React.Component<ISendMessageComposerPro
                 ? ""
                 : textSerialize(this.model),
         clear: () => {
-            const parts = this.model.serializeParts();
-            // Kept in the send history, like a sent message, so Alt+Up finds it if it cannot be put back.
+            // Kept in the send history, like a sent message, so Alt+Up finds it.
             this.sendHistoryManager.save(this.model, this.props.replyToEvent);
             this.model.reset([]);
             this.editorRef.current?.clearUndoHistory();
             this.clearStoredEditorState();
-            return () => {
-                // Never into a composer that is gone or that the user has typed in since.
-                if (this.editorRef.current && this.model.isEmpty) this.model.reset(parts);
-            };
+        },
+        getPutBack: () => {
+            const key = this.editorStateKey;
+            return (text) => putTextBack(key, text, this.model.partCreator);
         },
     };
 
@@ -696,6 +708,7 @@ export class SendMessageComposer extends React.Component<ISendMessageComposerPro
         if (!!diff) {
             this.prepareToEncrypt?.();
         }
+        this.draftSaver.saveSoon();
 
         this.props.onChange?.(this.model);
     };
