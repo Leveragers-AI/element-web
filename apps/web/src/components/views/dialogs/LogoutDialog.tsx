@@ -32,6 +32,8 @@ import { EncryptionCardEmphasisedContent } from "../settings/encryption/Encrypti
 import { ChangeRecoveryKeyBody } from "../settings/encryption/ChangeRecoveryKeyBody";
 import { CheckRecoveryKey } from "../settings/encryption/CheckRecoveryKey";
 import MatrixClientContext from "../../../contexts/MatrixClientContext";
+import { getRecoveryKeyRecipient } from "../../../utils/crypto/recoveryKeyEscrow";
+import { LogoutConfirm } from "../leveragers/LogoutConfirm";
 
 interface IProps {
     onFinished: (success: boolean) => void;
@@ -81,6 +83,9 @@ export default function LogoutDialog(props: IProps): JSX.Element {
         // close dialog
         props.onFinished(true);
     };
+
+    // Leveragers: the recovery key is set up without the person, so signing out never asks about it
+    if (getRecoveryKeyRecipient()) return <LogoutConfirm client={client} onFinished={onFinished} />;
 
     // The card shown in the dialog; the plain confirmation and loading states use their own dialogs
     let card: JSX.Element;

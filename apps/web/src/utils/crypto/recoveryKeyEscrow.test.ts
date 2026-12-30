@@ -20,9 +20,11 @@ import {
     RECOVERY_KEY_ESCROW_PATH,
     RETRY_DELAYS_MS,
     type SealedRecoveryKey,
+    flushRecoveryKeyCopies,
     getRecoveryKeyRecipient,
     installRecoveryKeyEscrow,
     isRecoveryKeyCopyMissing,
+    isRecoveryKeyCopySafe,
     sealRecoveryKey,
     sendSealedRecoveryKey,
 } from "./recoveryKeyEscrow";
@@ -179,6 +181,17 @@ describe("isRecoveryKeyCopyMissing", () => {
     it("does not ask without an access token", async () => {
         client.getAccessToken.mockReturnValue(null);
         expect(await isRecoveryKeyCopyMissing(client)).toBe(false);
+        expect(await isRecoveryKeyCopySafe(client)).toBe(false);
+    });
+
+    it.each([
+        ["we have the copy", true, { kept: true }],
+        ["we do not have it", false, { kept: false }],
+        ["the answer says nothing", false, {}],
+        ["the service fails", false, { status: 500, body: { kept: true } }],
+    ])("when %s, the copy is safe: %s", async (_what, safe, answer) => {
+        fetchMock.get(ESCROW_URL, answer);
+        expect(await isRecoveryKeyCopySafe(client)).toBe(safe);
     });
 });
 
@@ -374,6 +387,40 @@ describe("installRecoveryKeyEscrow", () => {
             });
             await sleep(50);
             expect(fetchMock.callHistory.calls(ESCROW_URL)).toHaveLength(0);
+        });
+
+        it("sends a copy waiting for its next attempt at once when asked to, and waits for the answer", async () => {
+            const { promise: answer, resolve: answerNow } = Promise.withResolvers<number>();
+            fetchMock.removeRoutes();
+            fetchMock.postOnce(ESCROW_URL, 503).post(ESCROW_URL, answer);
+            await crypto.bootstrapSecretStorage({
+                setupNewSecretStorage: true,
+                createSecretStorageKey: async () => newKey,
+            });
+            await vi.waitFor(() => expect(fetchMock.callHistory.calls(ESCROW_URL)).toHaveLength(1));
+            await sleep(50);
+
+            const flushed = vi.fn();
+            const flushing = flushRecoveryKeyCopies().then(flushed);
+            // well before the 2 s of the next attempt
+            await sleep(50);
+            expect(fetchMock.callHistory.calls(ESCROW_URL)).toHaveLength(2);
+            expect(flushed).not.toHaveBeenCalled();
+
+            answerNow(201);
+            await flushing;
+            expect(fetchMock.callHistory.calls(ESCROW_URL)).toHaveLength(2);
+        });
+
+        it("has nothing to wait for once the copy is stored", async () => {
+            await crypto.bootstrapSecretStorage({
+                setupNewSecretStorage: true,
+                createSecretStorageKey: async () => newKey,
+            });
+            await flushRecoveryKeyCopies();
+            expect(fetchMock.callHistory.calls(ESCROW_URL)).toHaveLength(1);
+            await flushRecoveryKeyCopies();
+            expect(fetchMock.callHistory.calls(ESCROW_URL)).toHaveLength(1);
         });
 
         it("does not hold the caller back while sending", async () => {

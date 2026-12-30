@@ -35,6 +35,10 @@ export const RETRY_DELAYS_MS = [2_000, 5_000, 15_000, 30_000];
 export const LATER_RETRY_DELAY_MS = 60_000;
 const REQUEST_TIMEOUT_MS = 30_000;
 
+/** The copies on their way, and what sends again at once those waiting for their next attempt. */
+const copiesOnTheirWay = new Set<Promise<void>>();
+const waitingCopies = new Set<() => void>();
+
 /** `info` of the HKDF step of format v1, which also names the format. */
 const SEAL_INFO = "leveragers-recovery-key-v1";
 
@@ -122,13 +126,13 @@ export async function sealRecoveryKey(
 const escrowUrl = (cli: MatrixClient): string => cli.getHomeserverUrl().replace(/\/+$/, "") + RECOVERY_KEY_ESCROW_PATH;
 
 /**
- * Whether the homeserver says that we have no copy of the account's current recovery key. Asked once.
+ * Whether we have a copy of the account's current recovery key, asked once to the homeserver.
  *
- * @returns true only on a clear "no": any refusal, error or other answer is false. May throw on a network error.
+ * @returns undefined without a clear "yes" or "no": a refusal, an error or another answer. May throw on a network error.
  */
-export async function isRecoveryKeyCopyMissing(cli: MatrixClient): Promise<boolean> {
+async function isRecoveryKeyCopyKept(cli: MatrixClient): Promise<boolean | undefined> {
     const accessToken = cli.getAccessToken();
-    if (!accessToken) return false;
+    if (!accessToken) return undefined;
 
     const response = await fetch(escrowUrl(cli), {
         headers: { Authorization: `Bearer ${accessToken}` },
@@ -136,7 +140,18 @@ export async function isRecoveryKeyCopyMissing(cli: MatrixClient): Promise<boole
         cache: "no-store",
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
-    return response.status === 200 && (await response.json())?.kept === false;
+    const kept = response.status === 200 ? (await response.json())?.kept : undefined;
+    return typeof kept === "boolean" ? kept : undefined;
+}
+
+/** True only on a clear "no": when we cannot tell, the key must be left alone. May throw on a network error. */
+export async function isRecoveryKeyCopyMissing(cli: MatrixClient): Promise<boolean> {
+    return (await isRecoveryKeyCopyKept(cli)) === false;
+}
+
+/** True only on a clear "yes": when we cannot tell, the person must be warned. May throw on a network error. */
+export async function isRecoveryKeyCopySafe(cli: MatrixClient): Promise<boolean> {
+    return (await isRecoveryKeyCopyKept(cli)) === true;
 }
 
 /**
@@ -189,7 +204,15 @@ export async function sendSealedRecoveryKey(
             `recovery key copy not sent (${status === null ? "network error" : `HTTP ${status}`}), ` +
                 `next attempt in ${delay / 1000} s`,
         );
-        await new Promise((resolve) => setTimeout(resolve, delay));
+        await new Promise<void>((resolve) => {
+            const next = (): void => {
+                clearTimeout(timer);
+                waitingCopies.delete(next);
+                resolve();
+            };
+            const timer = setTimeout(next, delay);
+            waitingCopies.add(next);
+        });
     }
 }
 
@@ -241,6 +264,19 @@ export function installRecoveryKeyEscrow(cli: MatrixClient): void {
             ...opts,
             createSecretStorageKey: async () => (createdKey = await createSecretStorageKey()),
         });
-        if (createdKey) void escrowRecoveryKey(cli, createdKey, recipient);
+        if (createdKey) {
+            const copy = escrowRecoveryKey(cli, createdKey, recipient);
+            copiesOnTheirWay.add(copy);
+            void copy.finally(() => copiesOnTheirWay.delete(copy));
+        }
     };
+}
+
+/**
+ * Wait for the copies on their way, trying again at once those waiting for their next attempt. Signing out ends their
+ * access token, so it is the last moment to send them. Never ends while the service is out: bound it.
+ */
+export async function flushRecoveryKeyCopies(): Promise<void> {
+    waitingCopies.forEach((next) => next());
+    await Promise.all(copiesOnTheirWay);
 }

@@ -120,7 +120,7 @@ describe("CompleteSecurity", () => {
 
         await act(async () => screen.getByRole("button", { name: "Use a recovery key" }).click());
         expect(screen.getByRole("heading", { name: "Enter your recovery key" })).toBeInTheDocument();
-        expect(screen.getByText("Don't have your key? Ask the Leveragers team for it.")).toBeInTheDocument();
+        expect(screen.getByText("Don't have your key? Contact the Leveragers team.")).toBeInTheDocument();
 
         const field = screen.getByRole("textbox", { name: "Recovery key" });
         await act(async () => fireEvent.change(field, { target: { value: "bad key" } }));
