@@ -7,13 +7,14 @@ Please see LICENSE files in the repository root for full details.
 
 // @vitest-environment happy-dom
 
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { MatrixEvent, PendingEventOrdering, Room, type MatrixClient } from "matrix-js-sdk/src/matrix";
 import { stubClient } from "test-utils";
 
 import { determineUnreadState } from "../../RoomNotifs";
 import { NotificationLevel } from "../../stores/notifications/NotificationLevel";
 import {
+    clearUnreadFrom,
     endVisit,
     getUnreadFrom,
     getVisitUnreadFrom,
@@ -71,6 +72,16 @@ describe("unreadFrom", () => {
             "unread": true,
             "com.leveragers.from": "$2",
         });
+    });
+
+    it("clears a mark set from a message, and leaves Element's own mark alone", async () => {
+        setFlag({ unread: true });
+        await clearUnreadFrom(client, room);
+        expect(client.setRoomAccountData).not.toHaveBeenCalled();
+        setFlag({ "unread": true, "com.leveragers.from": "$2" });
+        vi.mocked(client.setRoomAccountData).mockRejectedValueOnce(new Error("offline"));
+        await clearUnreadFrom(client, room);
+        expect(client.setRoomAccountData).toHaveBeenCalledWith(room.roomId, "m.marked_unread", { unread: false });
     });
 
     it.each([
