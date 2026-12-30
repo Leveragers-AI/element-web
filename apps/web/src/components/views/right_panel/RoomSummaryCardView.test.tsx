@@ -171,6 +171,12 @@ describe("<RoomSummaryCard />", () => {
             expect(getByPlaceholderText("Search messages…")).toHaveFocus();
         });
 
+        it("tells the panel the search field had its focus", () => {
+            const searchFocused = vi.spyOn(SDKContextClass.instance.rightPanelStore, "searchFocused");
+            getComponent({ focusRoomSearch: true });
+            expect(searchFocused).toHaveBeenCalledOnce();
+        });
+
         it("should cancel search on escape", () => {
             const onSearchChange = vi.fn();
             const onSearchCancel = vi.fn();

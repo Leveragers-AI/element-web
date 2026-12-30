@@ -17,6 +17,7 @@ import {
     documentViewerForFile,
     openDocumentViewer,
     openDocumentViewerForFile,
+    renewViewer,
 } from "./documentViewer";
 import { type MediaEventHelper } from "./MediaEventHelper";
 import defaultDispatcher from "../dispatcher/dispatcher";
@@ -154,6 +155,21 @@ describe("documentMediaForFile", () => {
         expect(media).toEqual({ name: "spec.pdf", blob });
         // Not fetched until the viewer asks for it.
         expect(blob).not.toHaveBeenCalled();
+    });
+});
+
+describe("renewViewer", () => {
+    it("loads the viewer again, for every document of that kind", () => {
+        const viewer = documentViewerForFile({ mimetype: "text/markdown", name: "a.md" })!;
+        const failed = viewer.Component;
+
+        renewViewer(viewer);
+
+        const renewed = documentViewerForFile({ mimetype: "text/markdown", name: "b.md" })!.Component;
+        expect(renewed).not.toBe(failed);
+        // Renewed as often as needed.
+        renewViewer(viewer);
+        expect(viewer.Component).not.toBe(renewed);
     });
 });
 

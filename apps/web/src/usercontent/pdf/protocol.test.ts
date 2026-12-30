@@ -79,6 +79,7 @@ describe("parsePdfUsercontentMessage", () => {
             page: 4,
         });
         expect(parsePdfUsercontentMessage({ type: "page", page: 9 })).toEqual({ type: "page", page: 9 });
+        expect(parsePdfUsercontentMessage({ type: "escape", more: 1 })).toEqual({ type: "escape" });
         expect(parsePdfUsercontentMessage({ type: "scale", scale: 150 })).toEqual({ type: "scale", scale: 150 });
         expect(parsePdfUsercontentMessage({ type: "position", position })).toEqual({ type: "position", position });
         expect(parsePdfUsercontentMessage({ type: "error", message: "boom" })).toEqual({

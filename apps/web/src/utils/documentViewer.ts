@@ -47,7 +47,21 @@ export interface DocumentViewer {
 
 /** Code split a viewer component, typed against the props every viewer takes. */
 function lazyViewer(load: () => Promise<ComponentType<DocumentViewerProps>>): ComponentType<DocumentViewerProps> {
-    return lazy(() => load().then((Component) => ({ default: Component })));
+    const Viewer = lazy(() => load().then((Component) => ({ default: Component })));
+    viewerLoaders.set(Viewer, load);
+    return Viewer;
+}
+
+/** Leveragers: how each viewer is loaded, to load it again after a failure. */
+const viewerLoaders = new WeakMap<object, () => Promise<ComponentType<DocumentViewerProps>>>();
+
+/**
+ * Leveragers: load this viewer again the next time it is shown. `lazy` keeps a failed load for good, so without
+ * this one network cut leaves every document of that kind unreadable until the page is reloaded.
+ */
+export function renewViewer(viewer: DocumentViewer): void {
+    const load = viewerLoaders.get(viewer.Component);
+    if (load) viewer.Component = lazyViewer(load);
 }
 
 /**

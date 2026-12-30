@@ -217,6 +217,28 @@ describe("PdfViewer", () => {
             expect(screen.getByRole("alert")).toHaveTextContent("Unable to load this file.");
         });
 
+        it("gives up on an iframe that never answers, as it does without network (Leveragers)", () => {
+            vi.useFakeTimers();
+            try {
+                const onFailure = vi.fn();
+                render(<PdfViewer media={{ ...media(), onFailure }} />);
+                attachIframe();
+                act(() => void vi.advanceTimersByTime(29_000));
+                expect(onFailure).not.toHaveBeenCalled();
+                act(() => void vi.advanceTimersByTime(2_000));
+                expect(onFailure).toHaveBeenCalledOnce();
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
+        it("passes on Escape pressed inside the iframe (Leveragers)", async () => {
+            const onEscape = vi.fn();
+            const { iframe } = await renderLoaded({ ...media(), onEscape });
+            fromIframe(iframe, { type: "escape" } satisfies PdfUsercontentMessage);
+            expect(onEscape).toHaveBeenCalledOnce();
+        });
+
         it("closes the channel and stops listening once closed", async () => {
             const { iframe, unmount } = await renderLoaded();
             unmount();

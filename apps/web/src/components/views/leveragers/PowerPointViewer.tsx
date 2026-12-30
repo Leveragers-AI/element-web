@@ -128,6 +128,9 @@ export function PowerPointViewer({ media }: { media: DocumentMedia }): JSX.Eleme
                 case "scale":
                     setZoomPercent(message.scale);
                     break;
+                case "escape":
+                    media.onEscape?.();
+                    break;
                 case "partial":
                     setIsPartial(true);
                     break;
@@ -138,10 +141,10 @@ export function PowerPointViewer({ media }: { media: DocumentMedia }): JSX.Eleme
             }
         };
 
-        const timeout = window.setTimeout(
-            () => fail(new Error("The PowerPoint page did not answer")),
-            READY_TIMEOUT_MS,
-        );
+        const timeout = window.setTimeout(() => {
+            fail(new Error("The PowerPoint page did not answer"));
+            media.onFailure?.();
+        }, READY_TIMEOUT_MS);
 
         // The iframe posts `ready` to this window with its end of a MessageChannel; nothing else arrives here.
         const onWindowMessage = (event: MessageEvent): void => {

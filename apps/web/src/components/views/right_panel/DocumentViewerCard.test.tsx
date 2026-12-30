@@ -102,7 +102,7 @@ describe("DocumentViewerCard", () => {
             expect(blob).toHaveBeenCalledOnce();
         });
 
-        it("shows the viewer's load error when the file cannot be fetched", async () => {
+        it("offers to try again when the file cannot be fetched", async () => {
             const blob = vi.fn(() => Promise.reject(new Error("module could not fetch the file")));
 
             render(
@@ -110,9 +110,27 @@ describe("DocumentViewerCard", () => {
                 clientAndSDKContextRenderOptions(client, sdkContext),
             );
 
-            expect(await screen.findByRole("alert")).toHaveTextContent("Unable to load this file.");
+            expect(await screen.findByRole("alert")).toHaveTextContent("This document could not be opened.");
+            expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
             // Still named after the file: the viewer was found, only the contents failed.
             expect(screen.getByRole("heading", { name: "notes.md" })).toBeInTheDocument();
+        });
+
+        it("keeps the document being read when its download fails (Leveragers)", async () => {
+            const blob = vi
+                .fn<() => Promise<Blob>>()
+                .mockResolvedValueOnce(new Blob(["# Hello"]))
+                .mockRejectedValue(new Error("no network"));
+            render(
+                <DocumentViewerCard file={{ mimetype: "text/markdown", name: "notes.md", blob }} onClose={vi.fn()} />,
+                clientAndSDKContextRenderOptions(client, sdkContext),
+            );
+            await screen.findByRole("heading", { name: "Hello" });
+
+            await userEvent.click(screen.getByTestId("document-viewer-download"));
+            expect(blob).toHaveBeenCalledTimes(2);
+            expect(screen.getByRole("heading", { name: "Hello" })).toBeInTheDocument();
+            expect(screen.queryByRole("alert")).toBeNull();
         });
 
         it("shows an error for a file no viewer can open", () => {

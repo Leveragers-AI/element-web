@@ -55,6 +55,8 @@ export type PdfUsercontentMessage =
     /** The zoom level changed. `scale` is a percentage. */
     | { type: "scale"; scale: number }
     | { type: "position"; position: PdfPosition }
+    /** Leveragers: Escape was pressed in the iframe, which the app does not hear. */
+    | { type: "escape" }
     /** For the log, not the reader. */
     | { type: "error"; message: string };
 
@@ -109,6 +111,8 @@ export function parsePdfUsercontentMessage(data: unknown): PdfUsercontentMessage
     switch (data.type) {
         case "ready":
             return { type: "ready" };
+        case "escape":
+            return { type: "escape" };
         case "loaded":
             if (!isPositiveInteger(data.pageCount) || !isPositiveInteger(data.page) || data.page > data.pageCount)
                 return;

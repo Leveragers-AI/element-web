@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type JSX } from "react";
+import React, { type JSX, useContext, useEffect } from "react";
 import classNames from "classnames";
 import {
     MenuItem,
@@ -51,6 +51,7 @@ import { useRoomSummaryCardViewModel } from "../../viewmodels/right_panel/RoomSu
 import { useRoomTopicViewModel } from "../../viewmodels/right_panel/RoomSummaryCardTopicViewModel";
 import { useRoomName } from "../../../hooks/useRoomName.ts";
 import { useMatrixClientContext } from "../../../contexts/MatrixClientContext.tsx";
+import { SDKContext } from "../../../contexts/SDKContext.ts";
 import { RoomSearchResults, useRoomSearch } from "../leveragers/RoomSearchResults.tsx";
 
 interface IProps {
@@ -133,6 +134,12 @@ const RoomSummaryCardView: React.FC<IProps> = ({
     const vm = useRoomSummaryCardViewModel(room, permalinkCreator, onSearchCancel);
     // XXX: this name should be part of the view model
     const name = useRoomName(room);
+
+    // Leveragers: `autoFocus` below has done its work, see RightPanelStore.searchFocused
+    const { rightPanelStore } = useContext(SDKContext);
+    useEffect(() => {
+        if (focusRoomSearch) rightPanelStore.searchFocused();
+    }, [focusRoomSearch, rightPanelStore]);
 
     // Leveragers: the search and its results, kept while the room is on screen
     const [search, searchState] = useRoomSearch(useMatrixClientContext(), room);
