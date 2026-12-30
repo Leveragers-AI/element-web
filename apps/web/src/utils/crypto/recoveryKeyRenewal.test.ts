@@ -13,8 +13,9 @@ import { type CryptoApi } from "matrix-js-sdk/src/crypto-api";
 import { createTestClient } from "test-utils";
 
 import SdkConfig from "../../SdkConfig";
-import { flushRecoveryKeyCopies, isRecoveryKeyCopyMissing } from "./recoveryKeyEscrow";
+import { flushRecoveryKeyCopies, isRecoveryKeyCopyMissing, isRecoveryKeyCopySafe } from "./recoveryKeyEscrow";
 import {
+    KEYS_LEFT_POLL_MS,
     LEAVING_LIMIT_MS,
     OPENING_DELAY_MS,
     renewRecoveryKeyWithoutCopy,
@@ -26,6 +27,7 @@ vi.mock("./recoveryKeyEscrow", async (importOriginal) => ({
     ...(await importOriginal<typeof import("./recoveryKeyEscrow")>()),
     flushRecoveryKeyCopies: vi.fn(),
     isRecoveryKeyCopyMissing: vi.fn(),
+    isRecoveryKeyCopySafe: vi.fn(),
 }));
 vi.mock("./silentRecoverySetup", () => ({ setUpRecoverySilently: vi.fn() }));
 
@@ -42,6 +44,7 @@ describe("renewRecoveryKeyWithoutCopy", () => {
 
     let accountData: Record<string, any>;
     let backupAnswer: Mock<() => Promise<any>>;
+    let roomKeyCounts: Mock<() => Promise<{ total: number; backedUp: number }>>;
 
     const cached = { masterKey: true, selfSigningKey: true, userSigningKey: true };
     const holds = (privateKeysCachedLocally: typeof cached): void => {
@@ -65,8 +68,12 @@ describe("renewRecoveryKeyWithoutCopy", () => {
         Object.assign(client, { http: { authedRequest: backupAnswer } });
         crypto.getKeyBackupInfo.mockResolvedValue({ version: "1" } as any);
         crypto.isKeyBackupTrusted.mockResolvedValue({ trusted: true, matchesDecryptionKey: true });
+        crypto.getActiveSessionBackupVersion.mockResolvedValue("1");
+        roomKeyCounts = vi.fn().mockResolvedValue({ total: 12, backedUp: 12 });
+        Object.assign(crypto, { olmMachine: { roomKeyCounts } });
         vi.mocked(flushRecoveryKeyCopies).mockReset().mockResolvedValue();
         vi.mocked(isRecoveryKeyCopyMissing).mockReset().mockResolvedValue(true);
+        vi.mocked(isRecoveryKeyCopySafe).mockReset().mockResolvedValue(true);
         vi.mocked(setUpRecoverySilently).mockReset().mockResolvedValue(true);
         SdkConfig.put({ leveragers_recovery_key_recipient: "the-public-key" });
     });
@@ -158,7 +165,7 @@ describe("renewRecoveryKeyWithoutCopy", () => {
         });
 
         it("finishes it before signing out", async () => {
-            await secureRecoveryKeyBeforeLeaving(client);
+            expect(await secureRecoveryKeyBeforeLeaving(client)).toBe(true);
             expect(setUpRecoverySilently).toHaveBeenCalledExactlyOnceWith(client);
             // Once more after it, for the copy of the key just made
             expect(flushRecoveryKeyCopies).toHaveBeenCalledTimes(2);
@@ -202,21 +209,62 @@ describe("renewRecoveryKeyWithoutCopy", () => {
     });
 
     describe("secureRecoveryKeyBeforeLeaving", () => {
-        it("waits for the copy on its way, and leaves the key alone", async () => {
-            await secureRecoveryKeyBeforeLeaving(client);
+        beforeEach(() => vi.mocked(isRecoveryKeyCopyMissing).mockResolvedValue(false));
+
+        /** Whether everything is saved, and after how long we say so. */
+        async function leave(): Promise<{ saved: boolean; after: number }> {
+            const start = Date.now();
+            const done = secureRecoveryKeyBeforeLeaving(client).then((saved) => ({ saved, after: Date.now() - start }));
+            await vi.advanceTimersByTimeAsync(LEAVING_LIMIT_MS);
+            return done;
+        }
+
+        it("waits for the copy on its way, and leaves alone a key we have a copy of", async () => {
+            expect(await leave()).toEqual({ saved: true, after: 0 });
             expect(flushRecoveryKeyCopies).toHaveBeenCalled();
-            expect(isRecoveryKeyCopyMissing).not.toHaveBeenCalled();
             expect(setUpRecoverySilently).not.toHaveBeenCalled();
         });
 
-        it("never holds the sign-out back for longer than its limit", async () => {
-            vi.mocked(flushRecoveryKeyCopies).mockReturnValue(new Promise(() => {}));
-            const done = vi.fn();
-            void secureRecoveryKeyBeforeLeaving(client).then(done);
-            await vi.advanceTimersByTimeAsync(LEAVING_LIMIT_MS - 1);
-            expect(done).not.toHaveBeenCalled();
-            await vi.advanceTimersByTimeAsync(1);
-            expect(done).toHaveBeenCalled();
+        it("replaces a key whose copy never left", async () => {
+            vi.mocked(isRecoveryKeyCopyMissing).mockResolvedValue(true);
+            expect(await leave()).toEqual({ saved: true, after: 0 });
+            expect(setUpRecoverySilently).toHaveBeenCalledExactlyOnceWith(client);
+        });
+
+        it("waits for the message keys to reach the backup", async () => {
+            roomKeyCounts
+                .mockResolvedValueOnce({ total: 12, backedUp: 10 })
+                .mockResolvedValueOnce({ total: 13, backedUp: 12 });
+            expect(await leave()).toEqual({ saved: true, after: 2 * KEYS_LEFT_POLL_MS });
+        });
+
+        it.each<[string, number, () => void]>([
+            ["we have no copy of the key", 0, () => vi.mocked(isRecoveryKeyCopySafe).mockResolvedValue(false)],
+            ["we cannot ask", 0, () => vi.mocked(isRecoveryKeyCopySafe).mockRejectedValue(new TypeError("offline"))],
+            ["nothing is backed up", 0, () => crypto.getActiveSessionBackupVersion.mockResolvedValue(null)],
+            ["the message keys cannot be counted", 0, () => roomKeyCounts.mockRejectedValue(new Error("closed"))],
+            [
+                "message keys are still there at the limit",
+                LEAVING_LIMIT_MS,
+                () => roomKeyCounts.mockResolvedValue({ total: 12, backedUp: 11 }),
+            ],
+            [
+                "the copy is still on its way at the limit",
+                LEAVING_LIMIT_MS,
+                () => vi.mocked(flushRecoveryKeyCopies).mockReturnValue(new Promise(() => {})),
+            ],
+        ])("says that not everything is saved when %s", async (_what, after, given) => {
+            given();
+            expect(await leave()).toEqual({ saved: false, after });
+        });
+
+        it("stops counting after the limit", async () => {
+            roomKeyCounts.mockResolvedValue({ total: 12, backedUp: 11 });
+            await leave();
+            await vi.advanceTimersByTimeAsync(KEYS_LEFT_POLL_MS);
+            roomKeyCounts.mockClear();
+            await vi.advanceTimersByTimeAsync(LEAVING_LIMIT_MS);
+            expect(roomKeyCounts).not.toHaveBeenCalled();
         });
     });
 

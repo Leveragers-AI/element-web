@@ -84,7 +84,7 @@ describe("LogoutDialog", () => {
     describe("when Leveragers keeps the recovery key", () => {
         beforeEach(() => {
             SdkConfig.put({ leveragers_recovery_key_recipient: "the-public-key" });
-            vi.mocked(secureRecoveryKeyBeforeLeaving).mockReset().mockResolvedValue();
+            vi.mocked(secureRecoveryKeyBeforeLeaving).mockReset().mockResolvedValue(true);
             vi.spyOn(dispatch, "dispatch")
                 .mockReset()
                 .mockImplementation(() => {});
@@ -103,7 +103,7 @@ describe("LogoutDialog", () => {
         });
 
         it("saves what is left to save, then signs out, once", async () => {
-            const { promise, resolve } = Promise.withResolvers<void>();
+            const { promise, resolve } = Promise.withResolvers<boolean>();
             vi.mocked(secureRecoveryKeyBeforeLeaving).mockReturnValue(promise);
             const onFinished = vi.fn();
             renderComponent({ onFinished });
@@ -114,20 +114,40 @@ describe("LogoutDialog", () => {
             fireEvent.click(leaving);
             expect(dispatch.dispatch).not.toHaveBeenCalled();
 
-            resolve();
+            resolve(true);
             await waitFor(() => expect(onFinished).toHaveBeenCalledExactlyOnceWith(true));
             expect(secureRecoveryKeyBeforeLeaving).toHaveBeenCalledExactlyOnceWith(mockClient);
             expect(dispatch.dispatch).toHaveBeenCalledExactlyOnceWith({ action: "logout" });
         });
 
+        it.each([
+            ["Stay signed in", false],
+            ["Sign out anyway", true],
+        ])("warns when not everything is saved, and obeys: %s", async (name, leaves) => {
+            vi.mocked(secureRecoveryKeyBeforeLeaving).mockResolvedValue(false);
+            const onFinished = vi.fn();
+            renderComponent({ onFinished });
+            fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+
+            await screen.findByText("Your old messages may be lost");
+            expect(dispatch.dispatch).not.toHaveBeenCalled();
+            expect(onFinished).not.toHaveBeenCalled();
+            // A second Enter on the same spot must not sign out
+            expect(screen.getByRole("button", { name: "Sign out anyway" })).not.toHaveFocus();
+
+            fireEvent.click(screen.getByRole("button", { name }));
+            expect(onFinished).toHaveBeenCalledExactlyOnceWith(leaves);
+            expect(dispatch.dispatch).toHaveBeenCalledTimes(leaves ? 1 : 0);
+        });
+
         it("stays signed in when the person changes their mind meanwhile", async () => {
-            const { promise, resolve } = Promise.withResolvers<void>();
+            const { promise, resolve } = Promise.withResolvers<boolean>();
             vi.mocked(secureRecoveryKeyBeforeLeaving).mockReturnValue(promise);
             const onFinished = vi.fn();
             renderComponent({ onFinished });
             fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
             fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-            resolve();
+            resolve(true);
             await promise;
             await new Promise((done) => setTimeout(done, 0));
             expect(onFinished).toHaveBeenCalledExactlyOnceWith(false);

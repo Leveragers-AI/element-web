@@ -21,10 +21,11 @@ interface Props {
 /**
  * Leveragers: signing out is a plain confirmation. Element asks here whether the person still has their recovery key,
  * which they never saw. What is left to save is saved between the click and the sign-out, for a few seconds at most,
- * and the person can still change their mind meanwhile.
+ * and the person can still change their mind meanwhile. When it could not be saved, they are told before leaving.
  */
 export function LogoutConfirm({ client, onFinished }: Props): JSX.Element {
     const [leaving, setLeaving] = useState(false);
+    const [unsaved, setUnsaved] = useState(false);
     const closed = useRef(false);
     useEffect(() => {
         closed.current = false;
@@ -41,9 +42,27 @@ export function LogoutConfirm({ client, onFinished }: Props): JSX.Element {
         }
         if (leaving) return;
         setLeaving(true);
-        await secureRecoveryKeyBeforeLeaving(client);
-        if (!closed.current) onFinished(true);
+        const saved = await secureRecoveryKeyBeforeLeaving(client);
+        if (closed.current) return;
+        if (saved) onFinished(true);
+        else setUnsaved(true);
     };
+
+    if (unsaved) {
+        // Its own key: the focus must not stay on the button that now signs out for good
+        return (
+            <QuestionDialog
+                key="unsaved"
+                danger={true}
+                focus={false}
+                title={_t("leveragers_logout|unsaved_title")}
+                description={_t("leveragers_logout|unsaved_description")}
+                button={_t("leveragers_logout|sign_out_anyway")}
+                cancelButton={_t("leveragers_logout|stay")}
+                onFinished={(confirmed) => onFinished(!!confirmed)}
+            />
+        );
+    }
 
     return (
         <QuestionDialog

@@ -15,7 +15,12 @@ import {
     ACCOUNT_DATA_KEY_M_KEY_BACKUP_DISABLED_UNSTABLE,
     RECOVERY_ACCOUNT_DATA_KEY,
 } from "../../device-listener/DeviceListenerCurrentDevice";
-import { flushRecoveryKeyCopies, getRecoveryKeyRecipient, isRecoveryKeyCopyMissing } from "./recoveryKeyEscrow";
+import {
+    flushRecoveryKeyCopies,
+    getRecoveryKeyRecipient,
+    isRecoveryKeyCopyMissing,
+    isRecoveryKeyCopySafe,
+} from "./recoveryKeyEscrow";
 import { resetKeyBackupAndWait } from "./resetKeyBackup";
 import { setUpRecoverySilently } from "./silentRecoverySetup";
 
@@ -24,8 +29,11 @@ const logger = rootLogger.getChild("RecoveryKeyRenewal:");
 /** Left to the app to settle after opening: Element's own start-up checks would otherwise show notices for longer. */
 export const OPENING_DELAY_MS = 10_000;
 
-/** The longest we hold a sign-out back. */
-export const LEAVING_LIMIT_MS = 5_000;
+/** The longest we hold a sign-out back: the SDK waits up to 10 s before it sends new message keys to the backup. */
+export const LEAVING_LIMIT_MS = 15_000;
+
+/** While signing out, how often we look whether the message keys have all been sent. */
+export const KEYS_LEFT_POLL_MS = 500;
 
 const DEFAULT_KEY = "m.secret_storage.default_key";
 const LAST_SECRET = "m.megolm_backup.v1";
@@ -137,6 +145,30 @@ async function isSetupUnfinished(cli: MatrixClient, crypto: CryptoApi): Promise<
     return (await holdsBackupKey(crypto)) || (await hasNothingBackedUp(cli));
 }
 
+/**
+ * Whether the account needs a new recovery key: its first sign-in stopped halfway, or we have no copy of the current
+ * key and this computer can replace it.
+ */
+async function isNewKeyNeeded(cli: MatrixClient, crypto: CryptoApi): Promise<boolean> {
+    return (
+        (await isSetupUnfinished(cli, crypto)) ||
+        ((await holdsBackupKey(crypto)) && (await isRecoveryKeyCopyMissing(cli)))
+    );
+}
+
+/**
+ * Whether every message key of this computer is in the key backup. The SDK only tells when it has finished sending,
+ * not that it has yet to start, so ask the library under it, which marks each key once the server has it. This field
+ * is private to the SDK: should it go away, this throws, and the person is warned.
+ */
+async function areMessageKeysSaved(crypto: CryptoApi): Promise<boolean> {
+    const { olmMachine } = crypto as unknown as {
+        olmMachine: { roomKeyCounts(): Promise<{ total: number; backedUp: number }> };
+    };
+    const { total, backedUp } = await olmMachine.roomKeyCounts();
+    return backedUp >= total;
+}
+
 /** The change being made: two at once would mix their writes. */
 let running: Promise<void> | undefined;
 
@@ -169,26 +201,39 @@ export async function renewRecoveryKeyWithoutCopy(cli: MatrixClient): Promise<vo
     if (!getRecoveryKeyRecipient() || !cli.getCrypto()) return;
 
     await sleep(OPENING_DELAY_MS);
-    await setUpIf(
-        cli,
-        async (crypto) =>
-            (await isSetupUnfinished(cli, crypto)) ||
-            ((await holdsBackupKey(crypto)) && (await isRecoveryKeyCopyMissing(cli))),
-    );
+    await setUpIf(cli, (crypto) => isNewKeyNeeded(cli, crypto));
 }
 
 /**
- * Leveragers: before signing out, send the copy of the recovery key if it is still on its way, and finish a first
- * sign-in that stopped halfway: afterwards, this computer no longer has the keys nor the access token to do it.
- * Holds the sign-out back for {@link LEAVING_LIMIT_MS} at most, whatever happens. Never throws.
+ * Leveragers: before signing out, save what opens the messages again after the next sign-in: afterwards, this computer
+ * no longer has the keys nor the access token to do it. Sends the copy of the recovery key if it is still on its way,
+ * makes a new key if the account needs one, and waits for the message keys to reach the key backup.
+ * Takes {@link LEAVING_LIMIT_MS} at most, whatever happens. Never throws.
+ *
+ * @returns false unless all of it is known to be saved: the person must then be warned before signing out.
  */
-export async function secureRecoveryKeyBeforeLeaving(cli: MatrixClient): Promise<void> {
-    if (!getRecoveryKeyRecipient() || !cli.getCrypto()) return;
+export async function secureRecoveryKeyBeforeLeaving(cli: MatrixClient): Promise<boolean> {
+    const crypto = cli.getCrypto();
+    if (!getRecoveryKeyRecipient() || !crypto) return true;
 
-    const secure = async (): Promise<void> => {
+    const end = Date.now() + LEAVING_LIMIT_MS;
+    const secure = async (): Promise<boolean> => {
         await flushRecoveryKeyCopies();
-        await setUpIf(cli, (crypto) => isSetupUnfinished(cli, crypto));
+        await setUpIf(cli, () => isNewKeyNeeded(cli, crypto));
         await flushRecoveryKeyCopies();
+        if (!(await isRecoveryKeyCopySafe(cli))) return false;
+
+        while (Date.now() < end && (await crypto.getActiveSessionBackupVersion())) {
+            if (await areMessageKeysSaved(crypto)) return true;
+            await sleep(KEYS_LEFT_POLL_MS);
+        }
+        return false;
     };
-    await Promise.race([secure(), sleep(LEAVING_LIMIT_MS)]);
+    return Promise.race([
+        secure().catch((e) => {
+            logger.warn("could not check that the keys are saved", e);
+            return false;
+        }),
+        sleep(LEAVING_LIMIT_MS, false),
+    ]);
 }

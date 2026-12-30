@@ -24,6 +24,7 @@ import {
     getRecoveryKeyRecipient,
     installRecoveryKeyEscrow,
     isRecoveryKeyCopyMissing,
+    isRecoveryKeyCopySafe,
     sealRecoveryKey,
     sendSealedRecoveryKey,
 } from "./recoveryKeyEscrow";
@@ -180,6 +181,17 @@ describe("isRecoveryKeyCopyMissing", () => {
     it("does not ask without an access token", async () => {
         client.getAccessToken.mockReturnValue(null);
         expect(await isRecoveryKeyCopyMissing(client)).toBe(false);
+        expect(await isRecoveryKeyCopySafe(client)).toBe(false);
+    });
+
+    it.each([
+        ["we have the copy", true, { kept: true }],
+        ["we do not have it", false, { kept: false }],
+        ["the answer says nothing", false, {}],
+        ["the service fails", false, { status: 500, body: { kept: true } }],
+    ])("when %s, the copy is safe: %s", async (_what, safe, answer) => {
+        fetchMock.get(ESCROW_URL, answer);
+        expect(await isRecoveryKeyCopySafe(client)).toBe(safe);
     });
 });
 

@@ -1859,7 +1859,11 @@
     "leveragers_logout": {
         "leaving": "Déconnexion…",
         "sign_out": "Se déconnecter",
-        "title": "Se déconnecter de cet appareil ?"
+        "sign_out_anyway": "Se déconnecter quand même",
+        "stay": "Rester connecté",
+        "title": "Se déconnecter de cet appareil ?",
+        "unsaved_description": "Nous n'avons pas pu vérifier que tout est sauvegardé. Si vous vous déconnectez maintenant, vous risquez de ne plus pouvoir lire vos anciens messages. Vérifiez votre connexion à internet, puis réessayez dans quelques minutes.",
+        "unsaved_title": "Vos anciens messages risquent d'être perdus"
     },
     "leveragers_notice": {
         "a_member": "un membre",

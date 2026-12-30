@@ -126,13 +126,13 @@ export async function sealRecoveryKey(
 const escrowUrl = (cli: MatrixClient): string => cli.getHomeserverUrl().replace(/\/+$/, "") + RECOVERY_KEY_ESCROW_PATH;
 
 /**
- * Whether the homeserver says that we have no copy of the account's current recovery key. Asked once.
+ * Whether we have a copy of the account's current recovery key, asked once to the homeserver.
  *
- * @returns true only on a clear "no": any refusal, error or other answer is false. May throw on a network error.
+ * @returns undefined without a clear "yes" or "no": a refusal, an error or another answer. May throw on a network error.
  */
-export async function isRecoveryKeyCopyMissing(cli: MatrixClient): Promise<boolean> {
+async function isRecoveryKeyCopyKept(cli: MatrixClient): Promise<boolean | undefined> {
     const accessToken = cli.getAccessToken();
-    if (!accessToken) return false;
+    if (!accessToken) return undefined;
 
     const response = await fetch(escrowUrl(cli), {
         headers: { Authorization: `Bearer ${accessToken}` },
@@ -140,7 +140,18 @@ export async function isRecoveryKeyCopyMissing(cli: MatrixClient): Promise<boole
         cache: "no-store",
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
-    return response.status === 200 && (await response.json())?.kept === false;
+    const kept = response.status === 200 ? (await response.json())?.kept : undefined;
+    return typeof kept === "boolean" ? kept : undefined;
+}
+
+/** True only on a clear "no": when we cannot tell, the key must be left alone. May throw on a network error. */
+export async function isRecoveryKeyCopyMissing(cli: MatrixClient): Promise<boolean> {
+    return (await isRecoveryKeyCopyKept(cli)) === false;
+}
+
+/** True only on a clear "yes": when we cannot tell, the person must be warned. May throw on a network error. */
+export async function isRecoveryKeyCopySafe(cli: MatrixClient): Promise<boolean> {
+    return (await isRecoveryKeyCopyKept(cli)) === true;
 }
 
 /**

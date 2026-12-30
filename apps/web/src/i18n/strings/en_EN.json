@@ -1850,7 +1850,11 @@
     "leveragers_logout": {
         "leaving": "Signing out…",
         "sign_out": "Sign out",
-        "title": "Sign out of this device?"
+        "sign_out_anyway": "Sign out anyway",
+        "stay": "Stay signed in",
+        "title": "Sign out of this device?",
+        "unsaved_description": "We couldn't check that everything is saved. If you sign out now, you may no longer be able to read your old messages. Check your internet connection, then try again in a few minutes.",
+        "unsaved_title": "Your old messages may be lost"
     },
     "leveragers_notice": {
         "a_member": "a member",
