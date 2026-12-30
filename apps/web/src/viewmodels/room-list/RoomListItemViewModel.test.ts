@@ -37,6 +37,7 @@ import { Action } from "../../dispatcher/actions";
 import { CallStore } from "../../stores/CallStore";
 import { CallEvent, type Call } from "../../models/Call";
 import { RoomListItemViewModel } from "./RoomListItemViewModel";
+import { agentAtWorkIn } from "../../leveragers/steps/AgentAtWork";
 import * as tagRoomModule from "../../utils/room/tagRoom";
 import { CHATS_TAG } from "../../stores/room-list-v3/section";
 import { SDKContextClass } from "../../contexts/SDKContextClass.ts";
@@ -104,6 +105,35 @@ describe("RoomListItemViewModel", () => {
     afterEach(() => {
         viewModel?.dispose();
         vi.restoreAllMocks();
+    });
+
+    describe("Leveragers: the agent at work", () => {
+        it("puts the dots of the agent in place of the preview, and keeps them when the room changes", async () => {
+            const work = agentAtWorkIn(room);
+            let changed = (): void => {};
+            vi.spyOn(work, "watch").mockImplementation((listener) => {
+                changed = listener;
+                return () => {};
+            });
+            const shown = vi.spyOn(work, "getShown").mockReturnValue(undefined);
+            const previews = vi.spyOn(SettingsStore, "getValue").mockReturnValue(true as any);
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+                roomListStore: SDKContextClass.instance.roomListStore,
+            });
+            expect(viewModel.getSnapshot().typingPreview).toBeUndefined();
+            shown.mockReturnValue({ name: "Nova" } as RoomMember);
+            changed();
+            const dots = { prefix: "Nova:", label: "Nova is typing …" };
+            expect(viewModel.getSnapshot().typingPreview).toEqual(dots);
+            room.emit(RoomEvent.Name, room);
+            expect(viewModel.getSnapshot().typingPreview).toEqual(dots);
+            // No second line in a list without previews.
+            previews.mockReturnValue(false as any);
+            changed();
+            expect(viewModel.getSnapshot().typingPreview).toBeUndefined();
+        });
     });
 
     describe("Initialization", () => {

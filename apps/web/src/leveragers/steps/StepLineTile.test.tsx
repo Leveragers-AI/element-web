@@ -70,6 +70,22 @@ describe("<StepLineTile />", () => {
         expect(shown()).toBe(SHORT);
     });
 
+    it("keeps the same dots in front of the sentences, without reading them aloud", () => {
+        const dots = (): Element | null => document.querySelector(".mx_StepLineTile_dots + [role='status']");
+        const wave = (): Element | null => document.querySelector(".mx_StepLineTile_dots");
+        say(SHORT);
+        const before = wave();
+        expect(dots()).not.toBeNull();
+        expect(before).toHaveAttribute("aria-hidden", "true");
+        // Nothing to replace: the first sentence comes at once, beside them.
+        expect(leaving()).toBeNull();
+        say(LONG);
+        wait(10_000);
+        expect(shown()).toBe(LONG);
+        // Not drawn again: their wave goes on.
+        expect(wave()).toBe(before);
+    });
+
     it("shows the sentence of the moment from the first drawing of a room that is opened again", () => {
         say(SHORT);
         cleanup();
@@ -96,17 +112,6 @@ describe("<StepLineTile />", () => {
         expect(leaving()?.textContent).toBe(SHORT);
         expect(leaving()).toHaveAttribute("aria-hidden", "true");
         expect(screen.getByRole("status").textContent).not.toContain("J'ouvre");
-    });
-
-    it("ends the sentence with the dots, which never leave the last word", () => {
-        say(LONG);
-        const end = document.querySelector(".mx_StepLineTile_end");
-        expect(end?.textContent).toBe("dernier");
-        expect(end?.lastElementChild).toHaveClass("mx_StepLineTile_dots");
-        say(undefined);
-        say("Réflexion");
-        expect(shown()).toBe("Réflexion");
-        expect(document.querySelector(".mx_StepLineTile_end")?.textContent).toBe("Réflexion");
     });
 
     it("stands where the next message of the agent will come: without the avatar below its last one", () => {

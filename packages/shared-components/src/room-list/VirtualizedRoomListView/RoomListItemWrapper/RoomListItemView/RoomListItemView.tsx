@@ -73,6 +73,8 @@ export interface RoomListItemViewSnapshot {
     isBold: boolean;
     /** Optional message preview text */
     messagePreview?: string;
+    /** Leveragers: someone is writing the next message: moving dots after `prefix` in place of the preview; `label` is read aloud */
+    typingPreview?: { prefix: string; label: string };
     /** The MSC4426 user status of the other user in a DM room, if any */
     userStatus?: UserStatus;
     /** Notification decoration data */

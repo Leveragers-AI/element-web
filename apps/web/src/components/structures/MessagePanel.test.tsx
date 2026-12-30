@@ -15,7 +15,7 @@ import { EventEmitter } from "node:events";
 import { type MatrixEvent, Room, RoomMember, type Thread, ReceiptType } from "matrix-js-sdk/src/matrix";
 import { KnownMembership } from "matrix-js-sdk/src/types";
 import type { MatrixEvent as ModuleMatrixEvent } from "@element-hq/element-web-module-api";
-import { render, within } from "test-utils-rtl";
+import { act, render, within } from "test-utils-rtl";
 import * as TestUtilsMatrix from "test-utils";
 import {
     clientAndSDKContextRenderOptions,
@@ -41,6 +41,7 @@ import { ScopedRoomContextProvider } from "../../contexts/ScopedRoomContext.tsx"
 import { ModuleApi } from "../../modules/Api.ts";
 import { CustomComponentsApi } from "../../modules/customComponentApi.ts";
 import { getEventDisplayInfo } from "../../utils/EventRenderingUtils";
+import { agentAtWorkIn } from "../../leveragers/steps/AgentAtWork";
 import { stepLinesOf } from "../../leveragers/steps/StepLines";
 
 vi.mock("../../utils/beacon", () => ({
@@ -60,6 +61,7 @@ describe("MessagePanel", function () {
     const userId = "@me:here";
     const client = getMockClientWithEventEmitter({
         ...mockClientMethodsUser(userId),
+        getIgnoredUsers: vi.fn().mockReturnValue([]),
         ...mockClientMethodsEvents(),
         ...mockClientMethodsCrypto(),
         ...mockClientPushProcessor(),
@@ -396,6 +398,26 @@ describe("MessagePanel", function () {
             const { container } = render(getComponent(), clientAndSDKContextRenderOptions(client, sdkContext));
             expect(within(container).getByRole("status")).toHaveTextContent("Je relis le devis");
             expect(container.querySelector(".mx_WhoIsTypingTile + .mx_StepLineTile:last-child")).not.toBeNull();
+        });
+
+        it("brings the dots of the agent back when it goes on after a message, not when it is done", () => {
+            trackSpy(vi.spyOn(stepLinesOf(room), "getAgent")).mockReturnValue(bobMember.userId);
+            const work = agentAtWorkIn(room);
+            const mayBeDone = trackSpy(vi.spyOn(work, "mayBeDone")).mockReturnValue(false);
+            let changed = (): void => {};
+            trackSpy(vi.spyOn(work, "watch")).mockImplementation((listener) => {
+                changed = listener;
+                return () => {};
+            });
+            const { container } = render(getComponent(), clientAndSDKContextRenderOptions(client, sdkContext));
+            const dots = (): Element | null => container.querySelector(".mx_StepLineTile_waiting");
+            expect(dots()).not.toBeNull();
+            mayBeDone.mockReturnValue(true);
+            act(() => changed());
+            expect(dots()).toBeNull();
+            mayBeDone.mockReturnValue(false);
+            act(() => changed());
+            expect(dots()).not.toBeNull();
         });
     });
 

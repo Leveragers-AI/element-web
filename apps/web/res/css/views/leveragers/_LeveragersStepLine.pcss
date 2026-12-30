@@ -5,9 +5,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-/* Leveragers: what the agent is doing, in place of the typing dots (StepLineTile). The bubble stands where the agent's
-   next message will come: its margins, avatar, padding, corners and text are those of a message of someone else in the
-   theme of config.json, to be changed with them. */
+/* Leveragers: what the agent is doing, in place of the typing dots (StepLineTile): a line without a bubble, which nobody
+   takes for a message. It stands where the agent's next message will come: its margins, avatar, height and the edge of
+   its text are those of a message of one line in the theme of config.json, to be changed with them. */
 
 /* The tile with the dots stays there, hidden: put back, it would show them for a moment below the agent's last message.
    It comes first: ScrollPanel measures the list down to its last element, which must not be a hidden one.
@@ -33,135 +33,154 @@ Please see LICENSE files in the repository root for full details.
     left: -36px;
 }
 
-.mx_StepLineTile_space {
-    max-width: min(560px, 92%);
-}
+.mx_StepLineTile_line {
+    --mx-step-line-color: color-mix(in srgb, var(--cpd-color-text-primary) 66%, transparent);
+    --mx-step-line-shine: var(--cpd-color-text-primary);
 
-.mx_StepLineTile_bubble {
-    --mx-step-line-color: color-mix(in srgb, var(--cpd-color-text-primary) 62%, transparent);
-    --mx-step-line-shine: color-mix(in srgb, var(--cpd-color-text-primary) 95%, transparent);
-
-    display: grid;
-    align-content: start;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
     box-sizing: border-box;
-    /* The bubble of the dots alone, from which it grows. */
-    width: 48px;
-    height: 44px;
+    min-height: 44px;
     padding: 10px 15px;
-    overflow: hidden;
-    border-radius: 21px;
-    background: $eventbubble-others-bg;
-    transition:
-        width 0.28s cubic-bezier(0.3, 0.7, 0.3, 1),
-        height 0.28s cubic-bezier(0.3, 0.7, 0.3, 1);
-}
-
-.mx_StepLineTile_sentence {
-    grid-area: 1 / 1;
-    /* Its own height, not that of a longer sentence leaving in the same place. */
-    place-self: start;
     font: var(--cpd-font-body-md-regular);
     font-size: $font-16px;
     line-height: $font-24px;
     letter-spacing: -0.15px;
+}
+
+.mx_StepLineTile_sentences {
+    min-width: 0;
+}
+
+/* A wide, soft light, of the same width whatever the sentence, that rests before it comes back. `inline-block`: it crosses
+   a sentence of two lines at once, not one line after the other. */
+.mx_StepLineTile_sentence {
+    display: inline-block;
+    vertical-align: top;
     overflow-wrap: anywhere;
     color: transparent;
-    background-image: linear-gradient(
-        100deg,
-        var(--mx-step-line-color) 0 40%,
-        var(--mx-step-line-shine) 50%,
-        var(--mx-step-line-color) 60% 100%
-    );
-    background-size: 260% 100%;
+    background:
+        linear-gradient(
+                100deg,
+                transparent calc(50% - 88px),
+                color-mix(in srgb, var(--mx-step-line-shine) 12%, transparent) calc(50% - 66px),
+                color-mix(in srgb, var(--mx-step-line-shine) 50%, transparent) calc(50% - 40px),
+                color-mix(in srgb, var(--mx-step-line-shine) 88%, transparent) calc(50% - 16px),
+                var(--mx-step-line-shine) 50%,
+                color-mix(in srgb, var(--mx-step-line-shine) 88%, transparent) calc(50% + 16px),
+                color-mix(in srgb, var(--mx-step-line-shine) 50%, transparent) calc(50% + 40px),
+                color-mix(in srgb, var(--mx-step-line-shine) 12%, transparent) calc(50% + 66px),
+                transparent calc(50% + 88px)
+            )
+            100% 0 / calc(200% + 240px) 100% no-repeat,
+        linear-gradient(var(--mx-step-line-color), var(--mx-step-line-color));
     background-clip: text;
     animation:
-        mx_StepLineTile_enter 0.28s ease-out both,
-        mx_StepLineTile_shine 2.6s linear infinite;
+        mx_StepLineTile_enter 0.38s cubic-bezier(0.22, 1, 0.36, 1) both,
+        mx_StepLineTile_shine 2.8s cubic-bezier(0.4, 0.1, 0.6, 0.9) 0.25s infinite both;
+}
+
+/* One sentence at a time: the next one comes once the last one is gone. */
+.mx_StepLineTile_sentence_next {
+    animation-delay: 0.17s, 0.6s;
 }
 
 .mx_StepLineTile_sentence_leaving {
-    animation: mx_StepLineTile_leave 0.2s ease-in both;
+    position: absolute;
+    /* Where the sentence was: the padding of the line, then the dots and their gap. */
+    top: 10px;
+    left: 51px;
+    width: max-content;
+    max-width: calc(100% - 66px);
+    color: var(--mx-step-line-color);
+    background: none;
+    animation: mx_StepLineTile_leave 0.17s ease-in both;
 }
 
-.mx_StepLineTile_end {
-    white-space: nowrap;
-}
-
-/* On the line of the text, like the end of the sentence. */
+/* The dots stay in front of the sentences, on their first line, and never stop: they say that the agent works, the
+   sentence says on what. The wave of the typing dots in the theme of config.json (lv-frappe): each dot rises, grows and
+   darkens after the one before, without a pause. */
 .mx_StepLineTile_dots {
-    /* Set by the tile. */
-    --mx-step-line-phase: 0ms;
-
-    display: inline-flex;
-    gap: 3px;
-}
-
-.mx_StepLineTile_end .mx_StepLineTile_dots {
-    margin-left: 8px;
-}
-
-.mx_StepLineTile_waiting .mx_StepLineTile_bubble {
-    place-content: center;
+    display: flex;
+    flex: none;
+    align-items: center;
+    align-self: flex-start;
+    gap: 4px;
+    height: 24px;
 }
 
 .mx_StepLineTile_dots > span {
-    width: 4px;
-    height: 4px;
+    width: 6px;
+    height: 6px;
     border-radius: 50%;
     background: var(--mx-step-line-shine);
-    animation: mx_StepLineTile_dot 1.2s ease-in-out var(--mx-step-line-phase) infinite both;
+    animation: mx_StepLineTile_wave 1.333s var(--mx-step-line-clock, 0s) infinite both;
 }
 
 .mx_StepLineTile_dots > span:nth-child(2) {
-    animation-delay: calc(var(--mx-step-line-phase) + 0.16s);
+    animation-delay: calc(var(--mx-step-line-clock, 0s) + 0.222s);
 }
 
 .mx_StepLineTile_dots > span:nth-child(3) {
-    animation-delay: calc(var(--mx-step-line-phase) + 0.32s);
+    animation-delay: calc(var(--mx-step-line-clock, 0s) + 0.444s);
 }
 
-@keyframes mx_StepLineTile_dot {
+@keyframes mx_StepLineTile_wave {
     0%,
-    60%,
-    100% {
-        opacity: 0.35;
+    8% {
+        opacity: 0.45;
+        translate: 0 0.75px;
+        animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
     }
 
-    30% {
-        opacity: 0.8;
-        translate: 0 -2.5px;
+    52% {
+        opacity: 1;
+        translate: 0 -0.75px;
+        scale: 1.25;
+        animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+    }
+
+    96%,
+    100% {
+        opacity: 0.45;
+        translate: 0 0.75px;
     }
 }
 
 @keyframes mx_StepLineTile_enter {
     from {
         opacity: 0;
-        translate: 0 9px;
+        filter: blur(4px);
+        translate: 0 3px;
     }
 }
 
 @keyframes mx_StepLineTile_leave {
     to {
         opacity: 0;
-        translate: 0 -9px;
+        filter: blur(3px);
+        translate: 0 -2px;
     }
 }
 
 @keyframes mx_StepLineTile_shine {
     from {
-        background-position: 115% 0;
+        background-position:
+            100% 0,
+            0 0;
     }
 
+    72%,
     to {
-        background-position: -35% 0;
+        background-position:
+            0 0,
+            0 0;
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .mx_StepLineTile_bubble {
-        transition: none;
-    }
-
     .mx_StepLineTile_sentence {
         color: var(--mx-step-line-color);
         background: none;

@@ -9,9 +9,7 @@ import React, {
     type CSSProperties,
     type JSX,
     type PropsWithChildren,
-    useCallback,
     useEffect,
-    useLayoutEffect,
     useRef,
     useState,
     useSyncExternalStore,
@@ -36,7 +34,7 @@ interface Line {
  * and only the latest waits; no sentence at all takes effect at once.
  */
 function useReadableLines(text: string | undefined): Line[] {
-    // A room that is opened again shows the sentence it had at once, not the dots first.
+    // A room that is opened again shows the sentence it had at once, not the dots alone first.
     const [lines, setLines] = useState<Line[]>(() => (text ? [{ text, since: Date.now() }] : []));
     const current = lines.at(-1);
 
@@ -52,34 +50,13 @@ function useReadableLines(text: string | undefined): Line[] {
     return text ? lines : [];
 }
 
-/** They keep moving when the sentence does not: a step that lasts never looks frozen. */
 function Dots(): JSX.Element {
-    // Every set of dots is at the same point of the wave: it goes on from one sentence to the next.
-    const [phase] = useState(() => -(performance.now() % 1200));
     return (
-        <span
-            className="mx_StepLineTile_dots"
-            aria-hidden="true"
-            style={{ "--mx-step-line-phase": `${phase}ms` } as CSSProperties}
-        >
+        <span className="mx_StepLineTile_dots" aria-hidden="true">
             <span />
             <span />
             <span />
         </span>
-    );
-}
-
-/** The dots follow the last word, which never leaves them alone on a line. */
-function Sentence({ text }: { text: string }): JSX.Element {
-    const end = text.lastIndexOf(" ") + 1;
-    return (
-        <>
-            {text.slice(0, end)}
-            <span className="mx_StepLineTile_end">
-                {text.slice(end)}
-                <Dots />
-            </span>
-        </>
     );
 }
 
@@ -98,8 +75,17 @@ function AgentTile({
     className,
     children,
 }: PropsWithChildren<AgentProps & { className?: string }>): JSX.Element {
+    // The dots alone and the dots with a sentence are two tiles: on the clock of the page, the wave does not start over
+    // from one to the other.
+    const [clock] = useState(
+        () => ({ "--mx-step-line-clock": `${-Math.round(performance.now())}ms` }) as CSSProperties,
+    );
+
     return (
-        <li className={classNames("mx_StepLineTile", className, { mx_StepLineTile_continues: continues })}>
+        <li
+            className={classNames("mx_StepLineTile", className, { mx_StepLineTile_continues: continues })}
+            style={clock}
+        >
             {!continues && (
                 <div className="mx_StepLineTile_avatar">
                     <MemberAvatar
@@ -120,7 +106,7 @@ function AgentTile({
 export function StepLineWaitingTile({ label, ...agent }: AgentProps & { label: string }): JSX.Element {
     return (
         <AgentTile {...agent} className="mx_StepLineTile_waiting">
-            <div className="mx_StepLineTile_bubble" role="img" aria-label={label}>
+            <div className="mx_StepLineTile_line" role="img" aria-label={label}>
                 <Dots />
             </div>
         </AgentTile>
@@ -131,73 +117,50 @@ interface Props {
     room: Room;
     /** Asked again with each sentence: a message is not recent for long. */
     agentContinues: () => boolean;
-    /** The bubble came on screen, or its height changed. */
+    /** The line came on screen, or its height changed. */
     onShown: () => void;
     onHidden: () => void;
 }
 
-/** Leveragers: while the agent of the room works, one sentence about what it is doing, in place of the typing dots. */
+/** Leveragers: while the agent of the room works, the dots and one sentence about what it is doing. */
 export function StepLineTile({ room, agentContinues, onShown, onHidden }: Props): JSX.Element | null {
     const steps = stepLinesOf(room);
     const lines = useReadableLines(useSyncExternalStore(steps.watch, steps.getText));
     const current = lines.at(-1);
     const visible = !!current;
 
-    const space = useRef<HTMLDivElement>(null);
-    const bubble = useRef<HTMLDivElement>(null);
-    const sentence = useRef<HTMLSpanElement>(null);
-
-    // The sentence takes its final width at once and only the bubble around it moves: no word changes line on the way.
-    const layOut = useCallback((): void => {
-        if (!space.current || !bubble.current || !sentence.current) return;
-        const { paddingLeft, paddingRight, paddingTop, paddingBottom } = getComputedStyle(bubble.current);
-        const sides = parseFloat(paddingLeft) + parseFloat(paddingRight);
-        sentence.current.style.width = "max-content";
-        const natural = Math.ceil(sentence.current.getBoundingClientRect().width);
-        const width = Math.min(natural, space.current.clientWidth - sides);
-        sentence.current.style.width = `${width}px`;
-        const height = sentence.current.offsetHeight + parseFloat(paddingTop) + parseFloat(paddingBottom);
-        bubble.current.style.width = `${width + sides}px`;
-        bubble.current.style.height = `${height}px`;
-    }, []);
-
-    useLayoutEffect(layOut, [layOut, current]);
+    const line = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         if (!visible) return;
-        // Follows the column when it narrows, and the bubble while its height moves.
-        const observer = new ResizeObserver(() => {
-            layOut();
-            onShown();
-        });
-        observer.observe(space.current!);
+        // A long sentence takes two lines in a narrow window.
+        const observer = new ResizeObserver(onShown);
+        observer.observe(line.current!);
         return () => {
             observer.disconnect();
             onHidden();
         };
-    }, [visible, layOut, onShown, onHidden]);
+    }, [visible, onShown, onHidden]);
 
     if (!visible) return null;
 
     return (
         <AgentTile room={room} agent={steps.getAgent()} continues={agentContinues()}>
-            <div className="mx_StepLineTile_space" ref={space}>
-                <div className="mx_StepLineTile_bubble" role="status" ref={bubble}>
-                    {lines.map((line) =>
-                        line === current ? (
-                            <span key={line.since} className="mx_StepLineTile_sentence" ref={sentence}>
-                                <Sentence text={line.text} />
-                            </span>
-                        ) : (
-                            <span
-                                key={line.since}
-                                className="mx_StepLineTile_sentence mx_StepLineTile_sentence_leaving"
-                                aria-hidden="true"
-                            >
-                                <Sentence text={line.text} />
-                            </span>
-                        ),
-                    )}
+            <div className="mx_StepLineTile_line" ref={line}>
+                <Dots />
+                <div className="mx_StepLineTile_sentences" role="status">
+                    {lines.map(({ text, since }) => (
+                        <span
+                            key={since}
+                            className={classNames("mx_StepLineTile_sentence", {
+                                mx_StepLineTile_sentence_leaving: since !== current.since,
+                                mx_StepLineTile_sentence_next: since === current.since && lines.length > 1,
+                            })}
+                            aria-hidden={since !== current.since || undefined}
+                        >
+                            {text}
+                        </span>
+                    ))}
                 </div>
             </div>
         </AgentTile>

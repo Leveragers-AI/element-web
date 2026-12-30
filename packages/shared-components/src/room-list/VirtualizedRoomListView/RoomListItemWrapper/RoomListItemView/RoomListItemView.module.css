@@ -105,6 +105,75 @@
     color: var(--cpd-color-text-primary);
 }
 
+.typingPreview {
+    animation: typingPreviewEnter 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* The same wave as in the conversation: each dot rises, grows and darkens after the one before, without a pause. */
+.typingDots {
+    display: inline-flex;
+    gap: 3px;
+    margin-inline-start: var(--cpd-space-1-5x);
+    vertical-align: middle;
+}
+
+.typingDots > span {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: typingDot 1.333s infinite both;
+}
+
+.typingDots > span:nth-child(2) {
+    animation-delay: 0.222s;
+}
+
+.typingDots > span:nth-child(3) {
+    animation-delay: 0.444s;
+}
+
+@keyframes typingPreviewEnter {
+    from {
+        opacity: 0;
+        filter: blur(4px);
+        translate: 0 3px;
+    }
+}
+
+@keyframes typingDot {
+    0%,
+    8% {
+        opacity: 0.45;
+        translate: 0 0.75px;
+        animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+    }
+
+    52% {
+        opacity: 1;
+        translate: 0 -0.75px;
+        scale: 1.25;
+        animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+    }
+
+    96%,
+    100% {
+        opacity: 0.45;
+        translate: 0 0.75px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .typingPreview {
+        animation: none;
+    }
+
+    .typingDots > span {
+        opacity: 0.7;
+        animation: none;
+    }
+}
+
 .userStatusEmoji {
     padding-left: var(--cpd-space-1-5x);
 }
