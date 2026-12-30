@@ -26,6 +26,7 @@ describe("the first sign-in, when the server refuses to prepare the account", ()
     beforeEach(() => {
         crypto = stubClient().getCrypto()!;
         vi.mocked(crypto.isCrossSigningReady).mockResolvedValue(false);
+        crypto.userHasCrossSigningKeys = vi.fn().mockResolvedValue(false);
         store = new InitialCryptoSetupStore();
         vi.spyOn(InitialCryptoSetupStore, "sharedInstance").mockReturnValue(store);
         SdkConfig.put({ force_verification: true });
@@ -75,9 +76,29 @@ describe("the first sign-in, when the server refuses to prepare the account", ()
         expect(dispatch).toHaveBeenCalledWith({ action: "logout" });
     });
 
-    it("can go on when the identity is there, and only the rest failed", async () => {
-        vi.mocked(crypto.isCrossSigningReady).mockResolvedValue(true);
+    it("cannot sign out during a new attempt: it may be creating the identity", async () => {
+        vi.spyOn(store, "retry").mockReturnValue(true);
         await show();
+        fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+        await status("in_progress");
+        expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
+    });
+
+    it("cannot sign out when the server does not tell whether the identity is there", async () => {
+        vi.mocked(crypto.userHasCrossSigningKeys).mockRejectedValue(new Error("offline"));
+        await show();
+        expect(screen.getByRole("button", { name: "Retry" })).toBeEnabled();
+        expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
+    });
+
+    it("can only go on when the identity is there: signing out would lose its keys", async () => {
+        // Known once it has been read again from the server
+        vi.mocked(crypto.userHasCrossSigningKeys).mockImplementation(async () => {
+            vi.mocked(crypto.isCrossSigningReady).mockResolvedValue(true);
+            return true;
+        });
+        await show();
+        expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Continue" }));
         expect(onCancelled).toHaveBeenCalledTimes(1);
     });
