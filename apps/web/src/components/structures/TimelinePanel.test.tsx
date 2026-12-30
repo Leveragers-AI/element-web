@@ -56,6 +56,7 @@ import { Action } from "../../dispatcher/actions";
 import { SettingLevel } from "../../settings/SettingLevel";
 import MatrixClientBackedController from "../../settings/controllers/MatrixClientBackedController";
 import type Timer from "../../utils/Timer";
+import UserActivity from "../../UserActivity";
 
 // ScrollPanel calls this, but jsdom doesn't mock it for us
 HTMLDivElement.prototype.scrollBy = () => {};
@@ -237,6 +238,7 @@ describe("TimelinePanel", () => {
 
         afterEach(async () => {
             TimelinePanel.roomReadMarkerTsMap = {};
+            document.body.style.display = "";
             cleanup();
         });
 
@@ -306,6 +308,34 @@ describe("TimelinePanel", () => {
                 expect(client.setRoomAccountData).not.toHaveBeenCalled();
                 act(() => void client.emit(RoomEvent.LocalEchoUpdated, ...sent(mkMessage("$mine"))));
                 expect(client.setRoomAccountData).toHaveBeenLastCalledWith(...cleared);
+            });
+
+            it("leaves unread what arrives while a document hides the conversation, until it is back", async () => {
+                const activity = vi.spyOn(UserActivity.sharedInstance(), "userActiveRecently").mockReturnValue(true);
+                await renderTimelinePanel();
+                timelineSet.addLiveEvent(ev1, { addToState: true });
+                await flushPromises();
+                await timelinePanel!.updateReadMarker();
+                expect(client.sendReadReceipt).toHaveBeenCalledWith(ev1, ReceiptType.Read);
+                client.sendReadReceipt.mockClear();
+                client.setRoomReadMarkers.mockClear();
+                const line = (): string | null | undefined =>
+                    document.querySelector(".mx_MessagePanel_myReadMarker hr")?.closest("li")?.dataset.scrollTokens;
+                expect(line()).toBeUndefined();
+
+                document.body.style.display = "none";
+                timelineSet.addLiveEvent(ev2, { addToState: true });
+                await flushPromises();
+                await timelinePanel!.sendReadReceipts();
+                await timelinePanel!.updateReadMarker();
+                expect(client.sendReadReceipt).not.toHaveBeenCalled();
+                expect(client.setRoomReadMarkers).not.toHaveBeenCalled();
+                expect(line()).toBe("ev1");
+
+                document.body.style.display = "";
+                await timelinePanel!.sendReadReceipts();
+                expect(client.sendReadReceipt).toHaveBeenCalledWith(ev2, ReceiptType.Read);
+                activity.mockRestore();
             });
 
             describe("and reading the timeline", () => {

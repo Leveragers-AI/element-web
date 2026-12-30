@@ -69,6 +69,11 @@ export function useRoomListOpen(): boolean {
     return useSyncExternalStore(subscribeOpen, () => open);
 }
 
+/** Whether the room list covers the conversation right now. */
+export function isRoomListOver(): boolean {
+    return open && isNarrow();
+}
+
 export function toggleRoomList(): void {
     setOpen(!open);
 }

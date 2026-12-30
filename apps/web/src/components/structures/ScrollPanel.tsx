@@ -32,6 +32,9 @@ const PAGE_SIZE = 400;
 const REPLY_CONTEXT_RATIO = 0.25;
 const REPLY_MARGIN = 12;
 
+// Leveragers: size of the panel while something hides it (see panelSize)
+const HIDDEN_PANEL = "0x0";
+
 // Leveragers: whether this child of the list answers to that scroll token
 const hasToken = (child: Element, token: string): boolean =>
     !!(child as HTMLElement).dataset.scrollTokens?.split(",").includes(token);
@@ -194,6 +197,8 @@ export default class ScrollPanel extends React.Component<IProps> {
     // Leveragers: the message not to scroll past while following the bottom, see holdReplyStart
     private replyStart: ReplyStart | null = null;
     private replyPanelSize = "";
+    // Leveragers: scrollTop when last at the bottom, see isBottomMovedAway
+    private bottomScrollTop = Infinity;
     public divScroll: HTMLDivElement | null = null;
 
     public static contextType = SDKContext;
@@ -243,6 +248,10 @@ export default class ScrollPanel extends React.Component<IProps> {
         // skip scroll events caused by resizing
         if (this.context?.resizeNotifier && this.context.resizeNotifier.isResizing) return;
         debuglog("onScroll called past resize gate; scroll node top:", this.getScrollNode().scrollTop);
+        if (this.isBottomMovedAway()) {
+            this.checkScroll();
+            return;
+        }
         this.scrollTimeout?.restart();
         this.saveScrollState();
         this.updatePreventShrinking();
@@ -581,11 +590,25 @@ export default class ScrollPanel extends React.Component<IProps> {
         // saved is to do the scroll, then save the updated state. (Calculating
         // it ourselves is hard, and we can't rely on an onScroll callback
         // happening, since there may be no user-visible change here).
-        const sn = this.getScrollNode();
         this.replyStart = null;
-        sn.scrollTop = sn.scrollHeight;
+        this.goToBottom();
         this.saveScrollState();
     };
+
+    private goToBottom(): void {
+        const sn = this.getScrollNode();
+        sn.scrollTop = sn.scrollHeight;
+        this.bottomScrollTop = sn.clientHeight ? sn.scrollTop : Infinity;
+    }
+
+    /**
+     * Leveragers: we went to the bottom, and the panel got shorter before the browser reported it (the bar shown
+     * while a file uploads slides in). The reader did not scroll up: keep following the bottom.
+     */
+    private isBottomMovedAway(): boolean {
+        const { scrollTop } = this.getScrollNode();
+        return !!this.scrollState.stuckAtBottom && scrollTop >= this.bottomScrollTop && !this.isAtBottom();
+    }
 
     /* Leveragers: the message currently protected by holdReplyStart, if any. */
     public getReplyStart = (): ReplyStart | null => this.replyStart;
@@ -612,6 +635,8 @@ export default class ScrollPanel extends React.Component<IProps> {
         const itemlist = this.itemlist.current;
         const sn = this.getScrollNode();
         if (!itemlist || !sn.clientHeight) return;
+        // The reply came while the panel was hidden (a document in full screen): this is its first size
+        if (this.replyPanelSize === HIDDEN_PANEL) this.replyPanelSize = this.panelSize();
         if (this.replyPanelSize !== this.panelSize()) {
             this.replyStart = null;
             return;
@@ -717,6 +742,7 @@ export default class ScrollPanel extends React.Component<IProps> {
     private saveScrollState(): void {
         if (this.props.stickyBottom && this.isAtBottom()) {
             this.scrollState = { stuckAtBottom: true };
+            this.bottomScrollTop = this.getScrollNode().scrollTop;
             debuglog("saved stuckAtBottom state");
             return;
         }
@@ -770,7 +796,7 @@ export default class ScrollPanel extends React.Component<IProps> {
         if (scrollState.stuckAtBottom) {
             const sn = this.getScrollNode();
             if (sn.scrollTop !== sn.scrollHeight) {
-                sn.scrollTop = sn.scrollHeight;
+                this.goToBottom();
             }
         } else if (scrollState.trackedScrollToken) {
             const itemlist = this.itemlist.current;
@@ -835,7 +861,7 @@ export default class ScrollPanel extends React.Component<IProps> {
                 itemlist.style.height = newHeight;
             }
             if (sn.scrollTop !== sn.scrollHeight) {
-                sn.scrollTop = sn.scrollHeight;
+                this.goToBottom();
             }
             debuglog("updateHeight to", newHeight);
         } else if (scrollState.trackedScrollToken) {

@@ -50,6 +50,7 @@ import { BackgroundAudio } from "./audio/BackgroundAudio";
 import { type MatrixDispatcher } from "./dispatcher/dispatcher.ts";
 import { shouldShowComponent } from "./customisations/helpers/UIComponents";
 import { UIComponent } from "./settings/UIFeature";
+import { isConversationHidden } from "./utils/leveragers/conversationHidden";
 
 /*
  * Dispatches:
@@ -633,7 +634,12 @@ export default class Notifier extends TypedEventEmitter<keyof EmittedEvents, Emi
 
             const isViewingEventTimeline = isViewingRoom && (!threadId || isViewingThread);
 
-            if (isViewingEventTimeline && UserActivity.sharedInstance().userActiveRecently() && !Modal.hasDialogs()) {
+            if (
+                isViewingEventTimeline &&
+                UserActivity.sharedInstance().userActiveRecently() &&
+                !Modal.hasDialogs() &&
+                !isConversationHidden()
+            ) {
                 // don't bother notifying as user was recently active in this room
                 return;
             }

@@ -9,7 +9,7 @@ Please see LICENSE files in the repository root for full details.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import React, { createRef, type RefObject } from "react";
-import { act, render } from "test-utils-rtl";
+import { act, fireEvent, render } from "test-utils-rtl";
 
 import ScrollPanel from "./ScrollPanel";
 
@@ -24,6 +24,8 @@ describe("ScrollPanel, start of a long reply", () => {
     let rerender: (tiles: Tile[]) => Promise<void>;
     let width: number;
     let scrollTop: number;
+    let hidden: boolean;
+    let height: number;
 
     const isPanel = (el: HTMLElement): boolean => el.classList.contains("mx_ScrollPanel");
     const list = (): HTMLElement => document.querySelector("ol")!;
@@ -36,12 +38,14 @@ describe("ScrollPanel, start of a long reply", () => {
             parseInt(list().style.height || "0"),
             list().firstElementChild ? below(list().firstElementChild as HTMLElement) : 0,
         );
-    const max = (): number => Math.max(0, listHeight() - PANEL_HEIGHT);
+    const max = (): number => Math.max(0, listHeight() - height);
     const topOf = (index: number): number => (list().children[index] as HTMLElement).offsetTop - scrollTop;
 
     beforeEach(async () => {
         width = 800;
         scrollTop = 0;
+        hidden = false;
+        height = PANEL_HEIGHT;
         const define = (name: string, get: (this: HTMLElement) => number, set?: (value: number) => void): void => {
             vi.spyOn(HTMLElement.prototype, name as "scrollTop", "get").mockImplementation(get as () => number);
             if (set) vi.spyOn(HTMLElement.prototype, name as "scrollTop", "set").mockImplementation(set);
@@ -54,13 +58,14 @@ describe("ScrollPanel, start of a long reply", () => {
             () => scrollTop,
             (value) => (scrollTop = Math.min(max(), Math.max(0, value))),
         );
-        define("scrollHeight", () => Math.max(PANEL_HEIGHT, listHeight()));
+        define("scrollHeight", () => Math.max(height, listHeight()));
         define("clientHeight", function () {
-            if (isPanel(this)) return PANEL_HEIGHT;
+            if (hidden) return 0;
+            if (isPanel(this)) return height;
             return this === list() ? listHeight() : Number(this.dataset.height ?? 0);
         });
-        define("offsetHeight", () => PANEL_HEIGHT);
-        define("offsetWidth", () => width);
+        define("offsetHeight", () => (hidden ? 0 : height));
+        define("offsetWidth", () => (hidden ? 0 : width));
         define("offsetTop", function () {
             return this.parentElement === list() ? listHeight() - below(this) : 0;
         });
@@ -131,6 +136,41 @@ describe("ScrollPanel, start of a long reply", () => {
         ]);
         expect(panel.current!.getReplyStart()).toBeNull();
         expect(panel.current!.isAtBottom()).toBe(true);
+    });
+
+    it("stops at the first line of a reply that came while the panel was hidden", async () => {
+        await rerender([["$old", 900]]);
+        hidden = true;
+        hold("$reply");
+        await rerender([
+            ["$old", 900],
+            ["$reply", 1500],
+        ]);
+        hidden = false;
+        act(() => panel.current!.checkScroll());
+        expect(topOf(1)).toBeGreaterThanOrEqual(0);
+        expect(topOf(1)).toBeLessThan(PANEL_HEIGHT / 4);
+    });
+
+    it("keeps following the bottom when the panel gets shorter while going there, until the reader scrolls up", async () => {
+        const scrolled = (): boolean => fireEvent.scroll(document.querySelector(".mx_ScrollPanel")!);
+        const tiles: Tile[] = [
+            ["$old", 900],
+            ["$reply", 1500],
+        ];
+        await rerender(tiles);
+        act(() => panel.current!.scrollToBottom());
+        // The bar shown while a file uploads slides in before the browser reports the scroll
+        height = PANEL_HEIGHT - 50;
+        scrolled();
+        expect(panel.current!.isAtBottom()).toBe(true);
+        await rerender([...tiles, ["~file", 100]]);
+        expect(panel.current!.isAtBottom()).toBe(true);
+
+        scrollTop -= 30;
+        scrolled();
+        await rerender([...tiles, ["~file", 100], ["$next", 100]]);
+        expect(panel.current!.isAtBottom()).toBe(false);
     });
 
     it("jumps to the « new messages » line, not to the long message above it", async () => {

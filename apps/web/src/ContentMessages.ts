@@ -62,6 +62,7 @@ import { cacheUploadedMedia } from "./utils/UploadedMediaCache";
 import { getKeptCaption } from "./utils/leveragers/uploadDialog";
 import { stripFileMetadata } from "./utils/media/stripFileMetadata";
 import { MetadataStripError } from "./utils/media/MetadataStripError";
+import { scrollToSent } from "./utils/leveragers/scrollToSent";
 
 export class UploadCanceledError extends Error {}
 export class UploadFailedError extends Error {
@@ -565,6 +566,8 @@ export default class ContentMessages {
             );
         }
         if (sentFileTypes.length) {
+            // Leveragers: go down to where the files arrive, as for a written message
+            scrollToSent(context, roomId);
             // Find the most common type.
             const [type] = sentFileTypes.sort(
                 (a, b) => sentFileTypes.filter((v) => v === b).length - sentFileTypes.filter((v) => v === a).length,

@@ -46,6 +46,7 @@ import dis from "../../dispatcher/dispatcher";
 import { Action } from "../../dispatcher/actions";
 import Timer from "../../utils/Timer";
 import shouldHideEvent from "../../shouldHideEvent";
+import { isConversationHidden } from "../../utils/leveragers/conversationHidden";
 import { nextReplyStart, type ReplyStart, unreadReplyStart } from "../../utils/leveragers/replyStart";
 import MessagePanel from "./MessagePanel";
 import { type IScrollState } from "./ScrollPanel";
@@ -412,6 +413,11 @@ class TimelinePanel extends React.Component<IProps, IState> {
         return unreadLineEventId(this.state.events, this.state.unreadFrom);
     }
 
+    /** Leveragers: nothing is read while a document or the room list covers the conversation. */
+    private isHidden(): boolean {
+        return isConversationHidden(this.messagePanelDiv);
+    }
+
     private get messagePanelDiv(): HTMLDivElement | null {
         return this.messagePanel.current?.scrollPanel.current?.divScroll ?? null;
     }
@@ -755,7 +761,8 @@ class TimelinePanel extends React.Component<IProps, IState> {
                 //
                 const myUserId = MatrixClientPeg.safeGet().credentials.userId;
                 callRMUpdated = false;
-                if (ev.getSender() !== myUserId && !UserActivity.sharedInstance().userActiveRecently()) {
+                const watching = UserActivity.sharedInstance().userActiveRecently() && !this.isHidden();
+                if (ev.getSender() !== myUserId && !watching) {
                     updatedState.readMarkerVisible = true;
                 } else if (lastLiveEvent && this.getReadMarkerPosition() === 0) {
                     // we know we're stuckAtBottom, so we can advance the RM
@@ -796,7 +803,8 @@ class TimelinePanel extends React.Component<IProps, IState> {
         }
         const isRead = (eventId: string): boolean => !!this.props.timelineSet.room?.hasUserReadEvent(myUserId, eventId);
         if (isRead(ev.getId()!)) return;
-        const missed = !!held && !UserActivity.sharedInstance().userActiveRecently() && !isRead(held.eventId);
+        const watching = UserActivity.sharedInstance().userActiveRecently() && !this.isHidden();
+        const missed = !!held && !watching && !isRead(held.eventId);
         const next = nextReplyStart(held, ev, myUserId, missed);
         if (next !== held) messagePanel.setReplyStart(next);
     }
@@ -1001,6 +1009,7 @@ class TimelinePanel extends React.Component<IProps, IState> {
     private async updateReadMarkerOnUserActivity(): Promise<void> {
         const initialTimeout = this.readMarkerTimeout(this.getReadMarkerPosition());
         this.readMarkerActivityTimer = new Timer(initialTimeout);
+        let wasHidden = false;
 
         while (this.readMarkerActivityTimer) {
             //unset on unmount
@@ -1010,6 +1019,10 @@ class TimelinePanel extends React.Component<IProps, IState> {
             } catch {
                 continue; /* aborted */
             }
+            // Leveragers: once the conversation is back on screen, the « new messages » line stays for a full turn
+            const justBack = wasHidden;
+            wasHidden = this.isHidden();
+            if (justBack && !wasHidden) continue;
             // outside of try/catch to not swallow errors
             await this.updateReadMarker();
         }
@@ -1134,6 +1147,7 @@ class TimelinePanel extends React.Component<IProps, IState> {
         if (SettingsStore.getValue("lowBandwidth")) return;
         if (!this.messagePanel.current) return;
         if (!this.props.manageReadReceipts) return;
+        if (this.isHidden()) return;
 
         // This happens on user_activity_end which is delayed, and it's
         // very possible have logged out within that timeframe, so check
@@ -1243,6 +1257,7 @@ class TimelinePanel extends React.Component<IProps, IState> {
      */
     public updateReadMarker = async (): Promise<void> => {
         if (!this.props.manageReadMarkers) return;
+        if (this.isHidden()) return;
         if (this.getReadMarkerPosition() === 1) {
             // the read marker is at an event below the viewport,
             // we don't want to rewind it.

@@ -45,6 +45,7 @@ import RoomContext from "../../../contexts/RoomContext";
 import { type IUpload, type VoiceMessageRecording } from "../../../audio/VoiceMessageRecording";
 import { createVoiceMessageContent } from "../../../utils/createVoiceMessageContent";
 import AccessibleButton from "../elements/AccessibleButton";
+import { scrollToSent } from "../../../utils/leveragers/scrollToSent";
 
 interface IProps {
     room: Room;
@@ -180,6 +181,8 @@ export default class VoiceRecordComposerTile extends React.PureComponent<IProps,
                 (actualRoomId: string) => MatrixClientPeg.safeGet().sendMessage(actualRoomId, content),
                 this.props.room.client,
             );
+            // Leveragers: show it, as for a written message, even when the view is held at the start of a long reply
+            scrollToSent(this.context.timelineRenderingType, this.props.room.roomId);
         } catch (e) {
             logger.error("Error sending voice message:", e);
 

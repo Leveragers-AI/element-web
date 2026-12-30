@@ -136,6 +136,18 @@ describe("<VoiceRecordComposerTile/>", () => {
             });
         });
 
+        it("goes down to the voice message once sent, not when its upload fails", async () => {
+            const dispatch = vi.spyOn(defaultDispatcher, "dispatch");
+            const down = expect.objectContaining({ action: "scroll_to_bottom" });
+            mockRecorder.upload = () => Promise.reject(new Error("offline"));
+            await voiceRecordComposerTile.current!.send();
+            expect(dispatch).not.toHaveBeenCalledWith(down);
+
+            mockRecorder.upload = () => Promise.resolve(mockUpload);
+            await voiceRecordComposerTile.current!.send();
+            expect(dispatch).toHaveBeenCalledWith(down);
+        });
+
         it("reply with voice recording", async () => {
             const room = {
                 roomId,
