@@ -14,11 +14,24 @@ import { useSyncExternalStore } from "react";
  * and the column width chosen by the person are left alone: the column is only hidden.
  */
 
-/** Same width as in _LeveragersDrawer.pcss. iPads in portrait are 744 to 834px wide, the 13 inch one 1024. */
+/** iPads in portrait are 744 to 834px wide, the 13 inch one 1024. */
 const NARROW = "(max-width: 899.98px)";
+/** Same width as in _LeveragersDrawer.pcss. Room for the list and the conversation, not for a panel on the right too. */
+const NARROW_WITH_PANEL = "(max-width: 1099.98px)";
 
 const listeners = new Set<() => void>();
 let open = false;
+let sidePanels = 0;
+
+/** Called when a panel opens on the right of the conversation; returns what to call when it closes. */
+export function sidePanelOpened(): () => void {
+    sidePanels++;
+    listeners.forEach((listener) => listener());
+    return () => {
+        sidePanels--;
+        listeners.forEach((listener) => listener());
+    };
+}
 
 function setOpen(value: boolean): void {
     if (open === value) return;
@@ -27,7 +40,8 @@ function setOpen(value: boolean): void {
 }
 
 function isNarrow(): boolean {
-    return window.matchMedia?.(NARROW).matches ?? false;
+    const query = sidePanels > 0 ? NARROW_WITH_PANEL : NARROW;
+    return window.matchMedia?.(query).matches ?? false;
 }
 
 function subscribeOpen(listener: () => void): () => void {
@@ -36,12 +50,16 @@ function subscribeOpen(listener: () => void): () => void {
 }
 
 function subscribeNarrow(listener: () => void): () => void {
-    const query = window.matchMedia?.(NARROW);
-    query?.addEventListener("change", listener);
-    return () => query?.removeEventListener("change", listener);
+    const queries = [NARROW, NARROW_WITH_PANEL].map((query) => window.matchMedia?.(query));
+    queries.forEach((query) => query?.addEventListener("change", listener));
+    const unsubscribe = subscribeOpen(listener);
+    return () => {
+        queries.forEach((query) => query?.removeEventListener("change", listener));
+        unsubscribe();
+    };
 }
 
-/** Whether the window is too narrow for a room list column. */
+/** Whether the window is too narrow for a room list column, beside the conversation and the panel open on its right. */
 export function useNarrowWindow(): boolean {
     return useSyncExternalStore(subscribeNarrow, isNarrow);
 }

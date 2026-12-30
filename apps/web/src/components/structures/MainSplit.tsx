@@ -14,6 +14,7 @@ import { type WebPanelResize } from "@matrix-org/analytics-events/types/typescri
 
 import { PosthogAnalytics } from "../../PosthogAnalytics.ts";
 import { SDKContext } from "../../contexts/SDKContext.ts";
+import { SidePanelOpen } from "../views/leveragers/RoomListDrawer";
 
 interface IProps {
     collapsedRhs?: boolean;
@@ -132,6 +133,7 @@ export default class MainSplit extends React.Component<IProps> {
             <div className="mx_MainSplit">
                 {bodyView}
                 {children}
+                {hasResizer && <SidePanelOpen />}
             </div>
         );
     }
