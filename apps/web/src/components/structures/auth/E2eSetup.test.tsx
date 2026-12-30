@@ -13,11 +13,17 @@ import { render } from "test-utils-rtl";
 
 import E2eSetup from "./E2eSetup.tsx";
 import { InitialCryptoSetupStore } from "../../../stores/InitialCryptoSetupStore.ts";
+import SdkConfig from "../../../SdkConfig.ts";
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+    vi.restoreAllMocks();
+    SdkConfig.reset();
+});
 
 describe("E2eSetup", () => {
     it("should call `onCancelled` when the user clicks the cancel button", () => {
+        // Leveragers: where confirming is required, SetupFailure takes over (its own test)
+        SdkConfig.put({ force_verification: false });
         const mockInitialCryptoSetupStore = {
             getStatus: vi.fn(),
             on: vi.fn(),
