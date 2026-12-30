@@ -1664,6 +1664,7 @@
         "fit_percent": "Fit · %(percent)s%",
         "full_screen": "Full screen",
         "invalid_json": "This file is not valid JSON: it is shown as is.",
+        "markdown_table_too_large": "A table in this document is too large, so it is shown as text.",
         "more_items": {
             "one": "… and %(count)s more",
             "other": "… and %(count)s more"
@@ -1699,6 +1700,7 @@
         "powerpoint_protected": "This presentation is protected by a password, or saved in an older format. Download it to open it in PowerPoint.",
         "powerpoint_unreadable": "This presentation cannot be shown here. Download it to open it in PowerPoint.",
         "preview": "Preview",
+        "preview_refused": "This document cannot be shown safely in the app. If you trust its source, download it and open it in your browser.",
         "raw": "Raw",
         "reopen_held": "This document did not finish showing the last time it was opened, and the app may have stopped responding. You can open it again, or download it.",
         "resize": "Resize the conversation and the document",

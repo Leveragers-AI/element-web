@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial
 Please see LICENSE in the repository root for full details.
 */
 
-import React, { type JSX, type MouseEvent, useCallback, useEffect, useState } from "react";
+import React, { type JSX, type MouseEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { logger } from "matrix-js-sdk/src/logger";
 import { MarkdownViewerView, type MarkdownViewerStatus } from "@element-hq/web-shared-components";
 
@@ -16,6 +16,7 @@ import { _t } from "../../../languageHandler";
 import { MAX_MARKDOWN_BYTES } from "../../../utils/markdownViewer";
 import { CopyBar, type CopyAll, type CopySelection } from "../leveragers/DocumentCopy";
 import { CodeView } from "../leveragers/TextDocumentViewer";
+import { hasOversizedTable } from "../../../utils/leveragers/markdownTables";
 
 const loggerMarkdown = logger.getChild("MarkdownViewer");
 
@@ -80,6 +81,9 @@ export function MarkdownViewer({ media }: { media: DocumentMedia }): JSX.Element
         };
     }, [media]);
 
+    // Leveragers: a table too large to draw is shown as text, and the reader is told.
+    const oversized = useMemo(() => hasOversizedTable(source), [source]);
+
     const onContentClick = useCallback((event: MouseEvent<HTMLDivElement>): void => {
         const link = (event.target as HTMLElement).closest("a");
         if (!link) return;
@@ -105,6 +109,11 @@ export function MarkdownViewer({ media }: { media: DocumentMedia }): JSX.Element
                     <MarkdownSourceToggle showSource={showSource} onChange={setShowSource} />
                     <CopyBar all={copyAll} selection={selection} />
                 </div>
+            )}
+            {status === "ready" && !showSource && oversized && (
+                <p className="mx_LeveragersTextViewer_notice">
+                    {_t("leveragers_document_viewer|markdown_table_too_large")}
+                </p>
             )}
             {status === "ready" && showSource ? (
                 <div className="mx_LeveragersTextViewer_scroll">

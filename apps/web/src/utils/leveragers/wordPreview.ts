@@ -391,9 +391,12 @@ export async function wordPreview(data: Uint8Array<ArrayBuffer>): Promise<WordPr
     styles.textContent = PAGE_STYLES;
     doc.body.append(styles);
 
+    const page = htmlPreviewSource(`<!DOCTYPE html>${doc.documentElement.outerHTML}`);
+    if (!page) throw new WordPreviewError("unreadable");
+
     const widest = Math.max(...pages.map((page) => toPixels(page.style.width) || DEFAULT_PAGE_WIDTH));
     return {
-        srcdoc: htmlPreviewSource(`<!DOCTYPE html>${doc.documentElement.outerHTML}`).srcdoc,
+        srcdoc: page.srcdoc,
         width: Math.ceil(widest + 2 * PAGE_MARGIN),
     };
 }

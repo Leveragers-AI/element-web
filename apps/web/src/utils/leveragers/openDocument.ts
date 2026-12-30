@@ -9,7 +9,14 @@ import { type MatrixEvent } from "matrix-js-sdk/src/matrix";
 import { type FileContent, type MediaEventContent } from "matrix-js-sdk/src/types";
 
 import { type MediaEventHelper } from "../MediaEventHelper";
-import { decodeText, htmlHasScripts, htmlTooHeavy, maxTextBytes, textDocumentKind } from "./textDocuments";
+import {
+    decodeText,
+    htmlHasScripts,
+    htmlPreviewSource,
+    htmlTooHeavy,
+    maxTextBytes,
+    textDocumentKind,
+} from "./textDocuments";
 
 /** Whether a file has to be read before knowing if the viewer can show it: an HTML page, which may hold code. */
 export function mustReadBeforeOpening(mxEvent: MatrixEvent): boolean {
@@ -19,13 +26,13 @@ export function mustReadBeforeOpening(mxEvent: MatrixEvent): boolean {
 
 /**
  * Whether the viewer would show this HTML page, rather than a message saying why it cannot: a page with
- * code never runs here (see `TextDocumentViewer`), and one that is too heavy is not laid out, whatever size
- * its sender declared. Such a page is downloaded instead of opening a panel with nothing to read.
+ * code never runs here (see `TextDocumentViewer`), one that is too heavy is not laid out, whatever size its
+ * sender declared, and one that could reach the internet is refused. Such a page is downloaded instead of opening a panel with nothing to read.
  */
 export async function viewerShowsHtml(blob: Blob): Promise<boolean> {
     if (blob.size > maxTextBytes("html")) return false;
     const text = decodeText(new Uint8Array(await blob.arrayBuffer()));
-    return text !== null && !htmlTooHeavy(text) && !htmlHasScripts(text);
+    return text !== null && !htmlTooHeavy(text) && !htmlHasScripts(text) && htmlPreviewSource(text) !== null;
 }
 
 let lastRead: { mxEvent: MatrixEvent; helper: MediaEventHelper } | undefined;
