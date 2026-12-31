@@ -51,7 +51,8 @@ class MxVoiceWorklet extends AudioWorkletProcessor {
         if (currentSecond === this.nextAmplitudeSecond || this.nextAmplitudeSecond === 0) {
             // We're expecting exactly one mono input source, so just grab the very first frame of
             // samples for the analysis.
-            const monoChan = inputs[0][0];
+            // Leveragers: there is none between two microphones, when a recording is paused then resumed
+            const monoChan = inputs[0][0] ?? [0];
 
             // The amplitude of the frame's samples is effectively the loudness of the frame. This
             // translates into a bar which can be rendered as part of the whole recording clip's

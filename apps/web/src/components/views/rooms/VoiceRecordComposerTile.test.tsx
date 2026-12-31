@@ -20,12 +20,10 @@ import { SDKContextClass } from "../../../contexts/SDKContextClass";
 import MediaDeviceHandler, { MediaDeviceKindEnum } from "../../../MediaDeviceHandler";
 import Modal from "../../../Modal";
 import ToastStore from "../../../stores/ToastStore";
-import { StaticNotificationState } from "../../../stores/notifications/StaticNotificationState";
 import { doMaybeLocalRoomAction } from "../../../utils/local-room";
 import { MatrixClientPeg } from "../../../MatrixClientPeg";
 import { type IUpload, type VoiceMessageRecording } from "../../../audio/VoiceMessageRecording";
 import { VoiceRecordingStore } from "../../../stores/VoiceRecordingStore";
-import { type PlaybackClock } from "../../../audio/PlaybackClock";
 import defaultDispatcher from "../../../dispatcher/dispatcher";
 
 vi.mock("../../../utils/local-room", () => ({
@@ -76,6 +74,8 @@ describe("<VoiceRecordComposerTile/>", () => {
             on: vi.fn(),
             off: vi.fn(),
             stop: vi.fn(),
+            pause: vi.fn().mockResolvedValue(undefined),
+            amplitudes: [],
             upload: () => Promise.resolve(mockUpload),
             durationSeconds: 1337,
             contentType: "audio/ogg",
@@ -83,12 +83,10 @@ describe("<VoiceRecordComposerTile/>", () => {
                 on: vi.fn(),
                 off: vi.fn(),
                 prepare: vi.fn().mockResolvedValue(void 0),
-                clockInfo: {
-                    timeSeconds: 0,
-                    liveData: {
-                        onUpdate: vi.fn(),
-                    },
-                } as unknown as PlaybackClock,
+                timeSeconds: 0,
+                liveData: {
+                    onUpdate: vi.fn(),
+                },
                 waveform: [1.4, 2.5, 3.6],
                 waveformData: {
                     onUpdate: vi.fn(),
@@ -146,6 +144,11 @@ describe("<VoiceRecordComposerTile/>", () => {
             mockRecorder.upload = () => Promise.resolve(mockUpload);
             await voiceRecordComposerTile.current!.send();
             expect(dispatch).toHaveBeenCalledWith(down);
+        });
+
+        it("sends it once, whatever the number of clicks", async () => {
+            await Promise.all([voiceRecordComposerTile.current!.send(), voiceRecordComposerTile.current!.send()]);
+            expect(mockClient.sendMessage).toHaveBeenCalledTimes(1);
         });
 
         it("reply with voice recording", async () => {
@@ -209,7 +212,6 @@ describe("<VoiceRecordComposerTile/>", () => {
         let endUpload: { resolve: () => void; reject: () => void };
         let listeners: Set<(ev: RecordingState) => void>;
         let ref: RefObject<VoiceRecordComposerTile | null>;
-        let badges: StaticNotificationState[];
 
         const open = (props = {}): ReturnType<typeof render> => {
             ref = createRef();
@@ -252,17 +254,10 @@ describe("<VoiceRecordComposerTile/>", () => {
                 return mockUpload;
             });
             vi.spyOn(Modal, "createDialog").mockReturnValue({} as any);
-            // One per render of the failure, which nothing destroys
-            badges = [];
-            vi.spyOn(StaticNotificationState, "forSymbol").mockImplementation((symbol, level) => {
-                badges.push(new StaticNotificationState(symbol, 0, level));
-                return badges.at(-1)!;
-            });
         });
 
         afterEach(() => {
             ToastStore.sharedInstance().reset();
-            badges.forEach((badge) => badge.destroy());
             vi.restoreAllMocks();
         });
 
@@ -273,15 +268,15 @@ describe("<VoiceRecordComposerTile/>", () => {
             unmount();
 
             const { container } = open();
-            expect(container.querySelector(".mx_VoiceRecordComposerTile_uploadingState")).toBeInTheDocument();
-            expect(container.querySelector(".mx_VoiceRecordComposerTile_delete")).not.toBeInTheDocument();
+            expect(container.querySelector(".mx_VoiceBar_sending")).toBeInTheDocument();
+            expect(container.querySelector('[aria-label="Delete"]')).not.toBeInTheDocument();
             await act(() => ref.current!.send());
             expect(mockRecorder.upload).toHaveBeenCalledTimes(1);
 
             endUpload.resolve();
             await act(() => sent);
             expect(mockClient.sendMessage).toHaveBeenCalledTimes(1);
-            expect(container.querySelector(".mx_VoiceMessagePrimaryContainer")).not.toBeInTheDocument();
+            expect(container.querySelector(".mx_VoiceBar")).not.toBeInTheDocument();
         });
 
         it("says that the message was not sent, until its conversation is opened", async () => {
@@ -298,7 +293,7 @@ describe("<VoiceRecordComposerTile/>", () => {
 
             open();
             expect(ToastStore.sharedInstance().getToasts()).toHaveLength(0);
-            expect(screen.getByText("Failed to send")).toBeInTheDocument();
+            expect(await screen.findByText("Not sent. Try again.")).toBeInTheDocument();
         });
 
         it("shows the failure in the composer opened meanwhile, without a toast", async () => {
@@ -310,7 +305,7 @@ describe("<VoiceRecordComposerTile/>", () => {
             endUpload.reject();
             await act(() => sent);
 
-            expect(screen.getByText("Failed to send")).toBeInTheDocument();
+            expect(screen.getByText("Not sent. Try again.")).toBeInTheDocument();
             expect(ToastStore.sharedInstance().getToasts()).toHaveLength(0);
         });
 

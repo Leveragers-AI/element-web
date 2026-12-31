@@ -59,6 +59,26 @@ describe("VoiceMessageRecording", () => {
         expect(voiceMessageRecording.hasRecording).toBe(false);
     });
 
+    it("plays the recording as it is after each pause", async () => {
+        const [first, second] = [{ destroy: vi.fn() }, { destroy: vi.fn() }] as unknown as Playback[];
+        vi.mocked(Playback)
+            .mockImplementationOnce(function () {
+                return first;
+            })
+            .mockImplementationOnce(function () {
+                return second;
+            });
+        voiceRecording.pause = vi.fn().mockResolvedValue(undefined);
+        voiceRecording.resume = vi.fn().mockResolvedValue(undefined);
+
+        await voiceMessageRecording.pause();
+        expect(voiceMessageRecording.getPlayback()).toBe(first);
+        await voiceMessageRecording.resume();
+        expect(first.destroy).toHaveBeenCalled();
+        await voiceMessageRecording.pause();
+        expect(voiceMessageRecording.getPlayback()).toBe(second);
+    });
+
     it("createVoiceMessageRecording should return a VoiceMessageRecording", () => {
         expect(createVoiceMessageRecording(client)).toBeInstanceOf(VoiceMessageRecording);
     });

@@ -82,6 +82,8 @@ function SendButton(props: ISendButtonProps): JSX.Element {
             className="mx_MessageComposer_sendMessage"
             onClick={props.onClick}
             title={props.title ?? _t("composer|send_button_title")}
+            // Leveragers: on a side, it hides the button of the voice message
+            placement="top"
             data-testid="sendmessagebtn"
         >
             <SendSolidIcon />

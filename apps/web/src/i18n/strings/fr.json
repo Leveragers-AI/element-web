@@ -2011,10 +2011,19 @@
         "sas_timeout_title": "La vérification n'a pas abouti"
     },
     "leveragers_voice": {
+        "failed": "Non envoyé. Réessayez.",
         "later": "Plus tard",
+        "listen": "Écouter",
         "not_sent_description": "Il est gardé dans « %(roomName)s ». Ouvrez la conversation pour le renvoyer.",
         "not_sent_title": "Votre message vocal n'est pas parti",
-        "open_room": "Ouvrir"
+        "open_room": "Ouvrir",
+        "pause": "Mettre en pause",
+        "position": "%(seconds)s secondes sur %(total)s",
+        "recorded": "Message vocal enregistré",
+        "recording": "Enregistrement en cours",
+        "resume": "Reprendre l’enregistrement",
+        "sending": "Envoi en cours",
+        "stop_listening": "Arrêter l’écoute"
     },
     "lightbox": {
         "rotate_left": "Tourner à gauche",

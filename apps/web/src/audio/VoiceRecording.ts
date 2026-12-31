@@ -52,6 +52,7 @@ export interface IRecordingUpdate {
 
 export enum RecordingState {
     Started = "started",
+    Paused = "paused", // Leveragers: can go on from there
     EndingSoon = "ending_soon", // emits an object with a single numerical value: secondsLeft
     Ended = "ended",
     Uploading = "uploading",
@@ -62,10 +63,17 @@ export class VoiceRecording extends EventEmitter implements IDestroyable {
     private recorder?: Recorder;
     private recorderContext?: AudioContext;
     private recorderSource?: MediaStreamAudioSourceNode;
+    /** Leveragers: what the recorder listens to, whichever microphone feeds it: a new one after each pause */
+    private recorderInput?: GainNode;
     private recorderStream?: MediaStream;
     private recorderWorklet?: AudioWorkletNode;
     private recorderProcessor?: ScriptProcessorNode;
     private recording = false;
+    // Leveragers: see pause() and resume()
+    private paused = false;
+    private pausing?: Promise<void>;
+    private resuming?: Promise<void>;
+    private resumeAttempt = 0;
     private destroyed = false;
     private observable?: SimpleObservable<IRecordingUpdate>;
     private targetMaxLength: number | null = TARGET_MAX_LENGTH;
@@ -86,6 +94,11 @@ export class VoiceRecording extends EventEmitter implements IDestroyable {
         return this.recording;
     }
 
+    /** Leveragers: whether it can go on. True as soon as a pause is asked, see pause() for when all of it is there. */
+    public get isPaused(): boolean {
+        return this.paused;
+    }
+
     public emit(event: string, ...args: any[]): boolean {
         super.emit(event, ...args);
         super.emit(UPDATE_EVENT, event, ...args);
@@ -103,26 +116,32 @@ export class VoiceRecording extends EventEmitter implements IDestroyable {
         return !MediaDeviceHandler.getAudioNoiseSuppression();
     }
 
+    private openMicrophone(): Promise<MediaStream> {
+        const requestedDeviceId = MediaDeviceHandler.getAudioInput();
+        const deviceIdConstraint =
+            requestedDeviceId && requestedDeviceId !== "default" ? { deviceId: { exact: requestedDeviceId } } : {};
+
+        return navigator.mediaDevices.getUserMedia({
+            audio: {
+                channelCount: CHANNELS,
+                ...deviceIdConstraint,
+                autoGainControl: { ideal: MediaDeviceHandler.getAudioAutoGainControl() },
+                echoCancellation: { ideal: MediaDeviceHandler.getAudioEchoCancellation() },
+                noiseSuppression: { ideal: MediaDeviceHandler.getAudioNoiseSuppression() },
+            },
+        });
+    }
+
     private async makeRecorder(): Promise<void> {
         try {
-            const requestedDeviceId = MediaDeviceHandler.getAudioInput();
-            const deviceIdConstraint =
-                requestedDeviceId && requestedDeviceId !== "default" ? { deviceId: { exact: requestedDeviceId } } : {};
-
-            this.recorderStream = await navigator.mediaDevices.getUserMedia({
-                audio: {
-                    channelCount: CHANNELS,
-                    ...deviceIdConstraint,
-                    autoGainControl: { ideal: MediaDeviceHandler.getAudioAutoGainControl() },
-                    echoCancellation: { ideal: MediaDeviceHandler.getAudioEchoCancellation() },
-                    noiseSuppression: { ideal: MediaDeviceHandler.getAudioNoiseSuppression() },
-                },
-            });
+            this.recorderStream = await this.openMicrophone();
             if (this.destroyed) return this.releaseMedia();
             this.recorderContext = createAudioContext({
                 // latencyHint: "interactive", // we don't want a latency hint (this causes data smoothing)
             });
             this.recorderSource = this.recorderContext.createMediaStreamSource(this.recorderStream);
+            this.recorderInput = this.recorderContext.createGain();
+            this.recorderSource.connect(this.recorderInput);
 
             // Connect our inputs and outputs
             if (this.recorderContext.audioWorklet) {
@@ -132,7 +151,7 @@ export class VoiceRecording extends EventEmitter implements IDestroyable {
                 if (this.destroyed) return this.releaseMedia();
 
                 this.recorderWorklet = new AudioWorkletNode(this.recorderContext, WORKLET_NAME);
-                this.recorderSource.connect(this.recorderWorklet);
+                this.recorderInput.connect(this.recorderWorklet);
                 this.recorderWorklet.connect(this.recorderContext.destination);
 
                 // Dev note: we can't use `addEventListener` for some reason. It just doesn't work.
@@ -154,7 +173,7 @@ export class VoiceRecording extends EventEmitter implements IDestroyable {
                 // Safari fallback: use a processor node instead, buffered to 1024 bytes of data
                 // like the worklet is.
                 this.recorderProcessor = this.recorderContext.createScriptProcessor(1024, CHANNELS, CHANNELS);
-                this.recorderSource.connect(this.recorderProcessor);
+                this.recorderInput.connect(this.recorderProcessor);
                 this.recorderProcessor.connect(this.recorderContext.destination);
                 this.recorderProcessor.addEventListener("audioprocess", this.onAudioProcess);
             }
@@ -171,7 +190,7 @@ export class VoiceRecording extends EventEmitter implements IDestroyable {
                 streamPages: true, // this speeds up the encoding process by using CPU over time
                 encoderFrameSize: 20, // ms, arbitrary frame size we send to the encoder
                 numberOfChannels: CHANNELS,
-                sourceNode: this.recorderSource,
+                sourceNode: this.recorderInput,
                 encoderBitRate: bitrate,
 
                 // We use low values for the following to ease CPU usage - the resulting waveform
@@ -285,15 +304,95 @@ export class VoiceRecording extends EventEmitter implements IDestroyable {
         this.recorderStream?.getTracks().forEach((t) => t.stop());
     }
 
+    private releaseMicrophone(): void {
+        this.recorderSource?.disconnect();
+        this.recorderStream?.getTracks().forEach((t) => t.stop());
+    }
+
+    /**
+     * Leveragers: stops listening, for now. Resolves once all that was said is in the data given to `onDataAvailable`,
+     * which can be played like a finished recording. The microphone is released: the browser no longer shows it in use.
+     */
+    public async pause(): Promise<void> {
+        this.resumeAttempt++; // whatever was about to resume does not
+        this.resuming = undefined;
+        if (!this.recording) return this.pausing;
+        this.recording = false;
+        this.paused = true;
+        this.pausing = (async (): Promise<void> => {
+            try {
+                await this.recorder!.pause(true);
+                await this.recorderContext!.suspend(); // the time of the recording is the one of its context
+            } catch (e) {
+                logger.error("Error pausing recording: ", e);
+            }
+            this.releaseMicrophone();
+            // Sent or deleted in the meantime: it is over, not paused
+            if (this.paused) this.emit(RecordingState.Paused);
+        })();
+        return this.pausing;
+    }
+
+    /**
+     * Leveragers: goes on after a pause, in the same recording. Rejects without a microphone, and the recording is still
+     * paused. Does nothing when it is paused again, sent or deleted before the microphone is there.
+     */
+    public async resume(): Promise<void> {
+        if (!this.paused) return;
+        if (this.resuming) return this.resuming;
+        const resuming = this.reopenMicrophone().finally(() => {
+            if (this.resuming === resuming) this.resuming = undefined;
+        });
+        this.resuming = resuming;
+        return resuming;
+    }
+
+    private async reopenMicrophone(): Promise<void> {
+        const attempt = ++this.resumeAttempt;
+        const isWanted = (): boolean => this.paused && attempt === this.resumeAttempt;
+
+        await this.pausing;
+        const stream = await this.openMicrophone();
+        const release = (): void => stream.getTracks().forEach((t) => t.stop());
+        if (!isWanted()) return release();
+
+        const source = this.recorderContext!.createMediaStreamSource(stream);
+        source.connect(this.recorderInput!);
+        await this.recorderContext!.resume();
+        if (!isWanted()) {
+            source.disconnect();
+            release();
+            if (this.paused && !this.resuming) await this.recorderContext!.suspend();
+            return;
+        }
+
+        this.recorderStream = stream;
+        this.recorderSource = source;
+        this.observable?.close();
+        this.observable = new SimpleObservable<IRecordingUpdate>();
+        this.recorder!.resume();
+        this.paused = false;
+        this.recording = true;
+        this.emit(RecordingState.Started);
+    }
+
     public async stop(): Promise<void> {
         return Singleflight.for(this, "stop").do(async (): Promise<void> => {
-            if (!this.recording) {
+            if (!this.recording && !this.paused) {
                 throw new Error("No recording to stop");
+            }
+
+            // Leveragers: the end of a paused recording still has to be written, which a suspended context does not do
+            if (this.paused) {
+                this.paused = false;
+                await this.pausing;
+                await this.recorderContext!.resume();
             }
 
             // Disconnect the source early to start shutting down resources
             await this.recorder!.stop(); // stop first to flush the last frame
             this.recorderSource!.disconnect();
+            this.recorderInput!.disconnect();
             if (this.recorderWorklet) this.recorderWorklet.disconnect();
             if (this.recorderProcessor) {
                 this.recorderProcessor.disconnect();
@@ -317,7 +416,7 @@ export class VoiceRecording extends EventEmitter implements IDestroyable {
     public destroy(): void {
         this.destroyed = true;
         // Leveragers: nothing to stop when the microphone was still starting, stop() would reject unseen
-        if (this.recording) void this.stop();
+        if (this.recording || this.paused) void this.stop();
         this.removeAllListeners();
         this.onDataAvailable = undefined;
         Singleflight.forgetAllFor(this);
