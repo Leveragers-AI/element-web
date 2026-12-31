@@ -225,6 +225,43 @@ describe("WebPlatform", () => {
             expect(notSemverVersion).toEqual(`version not like semver`);
         });
 
+        // Leveragers
+        describe("an app left open", () => {
+            const toast = (): any =>
+                ToastStore.sharedInstance()
+                    .getToasts()
+                    .find(({ key }) => key === "update");
+            const check = async (href: string): Promise<{ href: string }> => {
+                // @ts-ignore
+                WebPlatform.VERSION = "0.0.0";
+                const location = { href };
+                Object.defineProperty(window, "location", { value: location, writable: true });
+                fetchMock.getOnce("end:/version", prodVersion);
+                const platform = tearDownAfterTest(new WebPlatform());
+                platform.startUpdateCheck();
+                await vi.waitFor(() => expect(toast()).toBeDefined());
+                return location;
+            };
+
+            beforeEach(() => ToastStore.sharedInstance().reset());
+
+            it("loads the new version from its toast, with the text of the message boxes saved", async () => {
+                const save = vi.fn();
+                window.addEventListener("beforeunload", save, { once: true });
+                const location = await check("https://agents.example.com/#/room/!a:b");
+
+                expect(toast().props.secondaryLabel).toBeUndefined();
+                toast().props.onPrimaryClick();
+                expect(save).toHaveBeenCalled();
+                expect(location.href).toBe(`https://agents.example.com/?updated=${prodVersion}#/room/!a:b`);
+            });
+
+            it("shows the toast of Element when that reload did not bring the new version", async () => {
+                await check(`https://agents.example.com/?updated=${prodVersion}`);
+                expect(toast().props.secondaryLabel).toBeDefined();
+            });
+        });
+
         describe("pollForUpdate()", () => {
             it("should return not available and call showNoUpdate when current version matches most recent version", async () => {
                 // @ts-ignore
@@ -272,7 +309,7 @@ describe("WebPlatform", () => {
                 expect(showNoUpdate).not.toHaveBeenCalled();
             });
 
-            it("should return ready without showing update when user registered in last 24", async () => {
+            it("should also show the update to a user registered in the last 24 hours", async () => {
                 // @ts-ignore
                 WebPlatform.VERSION = "0.0.0"; // old version
                 vi.spyOn(MatrixClientPeg, "userRegisteredWithinLastHours").mockReturnValue(true);
@@ -284,7 +321,7 @@ describe("WebPlatform", () => {
                 const result = await platform.pollForUpdate(showUpdate, showNoUpdate);
 
                 expect(result).toEqual({ status: UpdateCheckStatus.Ready });
-                expect(showUpdate).not.toHaveBeenCalled();
+                expect(showUpdate).toHaveBeenCalledWith("0.0.0", prodVersion);
                 expect(showNoUpdate).not.toHaveBeenCalled();
             });
 

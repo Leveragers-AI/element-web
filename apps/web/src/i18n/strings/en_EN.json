@@ -1989,6 +1989,10 @@
     "leveragers_unread": {
         "mark_from_here": "Mark as unread from here"
     },
+    "leveragers_update": {
+        "description": "The app will update by itself as soon as you stop using it.",
+        "title": "New version available"
+    },
     "leveragers_upload": {
         "add_files": "Add files",
         "drop_hint": "Drop to add the files",
