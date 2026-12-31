@@ -35,6 +35,12 @@ Please see LICENSE files in the repository root for full details.
     }
 }
 
+/* The settings scroll in this box, which cuts what goes past it: room for the focus outlines, the content stays put. */
+.mx_TabbedView_tabPanelContent:has(> .mx_LeveragersAudio) {
+    margin-inline-start: calc(-1 * var(--cpd-space-1x));
+    padding-inline-start: var(--cpd-space-1x);
+}
+
 .mx_LeveragersAudio_line {
     display: flex;
     align-items: center;
