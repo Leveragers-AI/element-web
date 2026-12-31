@@ -10,12 +10,12 @@ Please see LICENSE files in the repository root for full details.
 
 import React from "react";
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, waitFor } from "test-utils-rtl";
+import { fireEvent, render, screen, waitFor } from "test-utils-rtl";
 import { createTestClient, getRoomContext, mkStubRoom } from "test-utils";
 
 import MatrixClientContext from "../../../contexts/MatrixClientContext";
 import { MatrixClientPeg } from "../../../MatrixClientPeg";
-import MessageComposerButtons from "./MessageComposerButtons";
+import MessageComposerButtons, { VoiceMessageButton } from "./MessageComposerButtons";
 import { ScopedRoomContextProvider } from "../../../contexts/ScopedRoomContext.tsx";
 import { type RoomContextType } from "../../../contexts/RoomContext.ts";
 import { RoomUploadContextProvider } from "../../../viewmodels/room/RoomUploadViewModel.tsx";
@@ -28,7 +28,6 @@ describe("MessageComposerButtons", () => {
         haveRecording: false,
         isStickerPickerOpen: false,
         menuPosition: undefined,
-        onRecordStartEndClick: () => {},
         setStickerPickerOpen: () => {},
         toggleButtonMenu: () => {},
     };
@@ -52,9 +51,9 @@ describe("MessageComposerButtons", () => {
         return mainLabels;
     }
 
-    function wrapAndRender(component: React.ReactElement, narrow: boolean) {
+    function wrapAndRender(component: React.ReactElement) {
         const mockRoom = mkStubRoom("myfakeroom", "myfakeroom", mockClient) as any;
-        const defaultRoomContext: RoomContextType = getRoomContext(mockRoom, { narrow });
+        const defaultRoomContext: RoomContextType = getRoomContext(mockRoom, {});
 
         return render(
             <MatrixClientContext.Provider value={mockClient}>
@@ -65,138 +64,57 @@ describe("MessageComposerButtons", () => {
         );
     }
 
-    it("Renders emoji and upload buttons in wide mode", () => {
-        wrapAndRender(
-            <MessageComposerButtons
-                {...mockProps}
-                isMenuOpen={false}
-                showLocationButton={true}
-                showPollsButton={true}
-                showStickersButton={true}
-            />,
-            false,
-        );
+    const allOptions = { showLocationButton: true, showPollsButton: true, showStickersButton: true };
 
-        expect(getButtonLabels()).toEqual(["Emoji", "Attachment", "Voice Message", "More options"]);
+    it('shows only the "+" in the bar', () => {
+        wrapAndRender(<MessageComposerButtons {...mockProps} {...allOptions} isMenuOpen={false} />);
+        expect(getButtonLabels()).toEqual(["Add"]);
+        expect(screen.getByRole("button", { name: "Add" })).toHaveAttribute("aria-expanded", "false");
     });
 
-    it("Renders no menu in wide mode when only the voice message would be in it", () => {
+    it('has everything else in the menu of the "+"', async () => {
+        wrapAndRender(<MessageComposerButtons {...mockProps} {...allOptions} isMenuOpen={true} />);
+        // The location code is lazy loaded, so the button will take a little while
+        // to appear, so we need to wait.
+        await waitFor(() =>
+            expect(getButtonLabels()).toEqual(["Add", ["Attachment", "Emoji", "Sticker", "Poll", "Location"]]),
+        );
+    });
+
+    it("leaves out of the menu what the settings leave out", () => {
         wrapAndRender(
             <MessageComposerButtons
                 {...mockProps}
-                isMenuOpen={false}
+                isMenuOpen={true}
                 showLocationButton={false}
                 showPollsButton={false}
                 showStickersButton={false}
             />,
-            false,
         );
-
-        expect(getButtonLabels()).toEqual(["Emoji", "Attachment", "Voice Message"]);
+        expect(getButtonLabels()).toEqual(["Add", ["Attachment", "Emoji"]]);
     });
 
-    it("Renders other buttons in menu in wide mode", async () => {
+    it("closes the menu once a file is asked", () => {
+        const toggleButtonMenu = vi.fn();
         wrapAndRender(
             <MessageComposerButtons
                 {...mockProps}
+                {...allOptions}
                 isMenuOpen={true}
-                showLocationButton={true}
-                showPollsButton={true}
-                showStickersButton={true}
+                toggleButtonMenu={toggleButtonMenu}
             />,
-            false,
         );
-
-        // The location code is lazy loaded, so the button will take a little while
-        // to appear, so we need to wait.
-        await waitFor(() => {
-            expect(getButtonLabels()).toEqual([
-                "Emoji",
-                "Attachment",
-                "Voice Message",
-                "More options",
-                ["Sticker", "Poll", "Location"],
-            ]);
-        });
+        fireEvent.click(screen.getByRole("menuitem", { name: "Attachment" }));
+        expect(toggleButtonMenu).toHaveBeenCalledOnce();
     });
 
-    it("Renders only the voice message button in narrow mode", () => {
-        wrapAndRender(
-            <MessageComposerButtons
-                {...mockProps}
-                isMenuOpen={false}
-                showLocationButton={true}
-                showPollsButton={true}
-                showStickersButton={true}
-            />,
-            true,
-        );
-
-        expect(getButtonLabels()).toEqual(["Voice Message", "More options"]);
-    });
-
-    it("Renders other buttons in menu (including emoji) in narrow mode", () => {
-        wrapAndRender(
-            <MessageComposerButtons
-                {...mockProps}
-                isMenuOpen={true}
-                showLocationButton={true}
-                showPollsButton={true}
-                showStickersButton={true}
-            />,
-            true,
-        );
-
-        expect(getButtonLabels()).toEqual([
-            "Voice Message",
-            "More options",
-            ["Attachment", "Emoji", "Sticker", "Poll", "Location"],
-        ]);
-    });
-
-    describe("polls button", () => {
-        it("should render when asked to", () => {
-            wrapAndRender(
-                <MessageComposerButtons
-                    {...mockProps}
-                    isMenuOpen={true}
-                    showLocationButton={true}
-                    showPollsButton={true}
-                    showStickersButton={true}
-                />,
-                true,
-            );
-
-            expect(getButtonLabels()).toEqual([
-                "Voice Message",
-                "More options",
-                ["Attachment", "Emoji", "Sticker", "Poll", "Location"],
-            ]);
-        });
-
-        it("should not render when asked not to", () => {
-            wrapAndRender(
-                <MessageComposerButtons
-                    {...mockProps}
-                    isMenuOpen={true}
-                    showLocationButton={true}
-                    showPollsButton={false} // !! the change from the alternate test
-                    showStickersButton={true}
-                />,
-                true,
-            );
-
-            expect(getButtonLabels()).toEqual([
-                "Voice Message",
-                "More options",
-                [
-                    "Attachment",
-                    "Emoji",
-                    "Sticker",
-                    // "Poll", // should be hidden
-                    "Location",
-                ],
-            ]);
-        });
+    it("does not record a voice message on the second click of a double click", () => {
+        const onClick = vi.fn();
+        render(<VoiceMessageButton onClick={onClick} />);
+        const button = screen.getByRole("button", { name: "Voice Message" });
+        fireEvent.click(button, { detail: 2 });
+        expect(onClick).not.toHaveBeenCalled();
+        fireEvent.click(button, { detail: 1 });
+        expect(onClick).toHaveBeenCalledOnce();
     });
 });

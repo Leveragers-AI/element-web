@@ -1,0 +1,233 @@
+/*
+Copyright 2026 Leveragers.
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/*
+ * The message box, the same in every app: "+", the text, the buttons (ComposerRow.tsx). `!important` on purpose, as in
+ * _LeveragersNotice.pcss: the theme injected by the config styles this box too.
+ */
+.mx_MessageComposer_row.mx_ComposerRow {
+    display: grid;
+    grid-template:
+        "reply reply reply reply" auto
+        "files files files files" auto
+        "add text model actions" auto / auto minmax(0, 1fr) minmax(0, auto) auto;
+    align-items: end;
+    column-gap: 4px;
+    box-sizing: border-box;
+    min-height: 0 !important;
+    padding: 6px !important;
+    border: 1px solid var(--cpd-color-border-interactive-secondary) !important;
+    border-radius: 24px !important;
+    background: var(--cpd-color-bg-canvas-default);
+    box-shadow:
+        0 1px 2px rgb(15 22 39 / 4%),
+        0 6px 20px rgb(15 22 39 / 5%);
+    cursor: text;
+    transition: border-color 120ms;
+
+    &:focus-within {
+        border-color: var(--cpd-color-border-interactive-hovered) !important;
+    }
+
+    > .mx_SendMessageComposer,
+    > .mx_SendWysiwygComposer {
+        grid-area: text;
+        box-sizing: border-box;
+        min-width: 0;
+        margin: 0;
+        padding-inline: 4px;
+    }
+
+    .mx_BasicMessageComposer {
+        min-height: 0 !important;
+    }
+
+    .mx_BasicMessageComposer_input {
+        padding-block: 6px !important;
+        line-height: 1.375rem;
+    }
+
+    > .mx_MessageComposer_add {
+        grid-area: add;
+    }
+
+    > .mx_MessageComposer_actions {
+        grid-area: actions;
+        gap: 4px;
+    }
+
+    .mx_MessageComposer_button {
+        margin: 0;
+        padding: 7px;
+        color: var(--cpd-color-icon-secondary);
+        transition: background-color 120ms;
+    }
+
+    .mx_MessageComposer_sendMessage {
+        box-sizing: content-box;
+        width: 18px !important;
+        height: 18px !important;
+        padding: 8px !important;
+    }
+
+    .mx_MessageComposer_button,
+    .mx_MessageComposer_sendMessage {
+        flex-shrink: 0;
+
+        &:focus-visible {
+            outline: 2px solid var(--cpd-color-border-focused);
+            outline-offset: 2px;
+        }
+    }
+
+    &[data-two-rows] {
+        grid-template:
+            "reply reply reply reply" auto
+            "files files files files" auto
+            "text text text text" auto
+            "add . model actions" auto / auto minmax(0, 1fr) minmax(0, auto) auto;
+
+        > .mx_SendMessageComposer,
+        > .mx_SendWysiwygComposer {
+            padding-inline: 10px;
+        }
+    }
+}
+
+/* ---- The message replied to: one line, in the box ---- */
+
+.mx_ComposerRow > .mx_ReplyPreview {
+    grid-area: reply;
+    box-sizing: border-box;
+    height: 34px;
+    margin: 0 0 4px;
+    padding: 0 !important;
+    border: 1px solid var(--cpd-color-border-interactive-secondary) !important;
+    border-radius: 17px !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    overflow: hidden !important;
+    cursor: default;
+
+    .mx_ReplyPreview_section {
+        display: flex;
+        flex-direction: row-reverse;
+        align-items: center;
+        gap: 8px !important;
+        height: 100%;
+        padding: 0 5px 0 12px !important;
+        border: none !important;
+        background: transparent !important;
+        box-shadow: none !important;
+
+        /* The quoted message: its author, then what fits of its text */
+        > :not(.mx_ReplyPreview_header) {
+            flex: 1;
+            min-width: 0;
+            padding: 0 !important;
+            border: none !important;
+
+            a {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                white-space: nowrap;
+
+                > * {
+                    flex-shrink: 0;
+                    max-width: 50%;
+                    font-size: inherit !important;
+                    line-height: inherit !important;
+                }
+
+                /* The author, told apart from what they said */
+                > :not(:last-child) * {
+                    color: var(--cpd-color-text-primary) !important;
+                    font-weight: var(--cpd-font-weight-semibold) !important;
+                }
+
+                > :last-child {
+                    display: block;
+                    flex: 1;
+                    min-width: 0;
+                    max-width: none;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+
+                    /* Its start, on that line: paragraphs, titles and lists follow each other */
+                    *:not([data-textual-body-edited-marker], [data-event-tile-line-numbers]) {
+                        display: inline !important;
+                        margin: 0 !important;
+                        font-size: inherit !important;
+                        line-height: inherit !important;
+                        white-space: nowrap !important;
+                    }
+
+                    :is(p, li, h1, h2, h3, h4, h5, h6, pre, td, th)::after {
+                        content: " ";
+                    }
+
+                    br {
+                        display: none !important;
+                    }
+
+                    img {
+                        max-height: 20px;
+                        vertical-align: middle;
+                    }
+                }
+            }
+        }
+    }
+
+    .mx_ReplyPreview_header {
+        position: static !important;
+        flex: none;
+        transform: none !important;
+
+        > span {
+            display: none;
+        }
+    }
+
+    .mx_ReplyPreview_header_cancel {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        cursor: pointer;
+
+        &:hover {
+            background: var(--cpd-color-bg-subtle-primary);
+        }
+
+        svg {
+            width: 16px !important;
+            height: 16px !important;
+        }
+    }
+}
+
+/* ---- A voice message takes the line of the buttons ---- */
+
+.mx_MessageComposer--leveragersRecording .mx_MessageComposer_row.mx_ComposerRow {
+    grid-template: "reply" auto "actions" auto / minmax(0, 1fr);
+
+    .mx_VoiceMessagePrimaryContainer {
+        margin-inline-end: auto;
+    }
+}
+
+/* ---- The menu of the "+" ---- */
+
+.mx_MessageComposer_Menu .mx_IconizedContextMenu {
+    min-width: 220px;
+}
