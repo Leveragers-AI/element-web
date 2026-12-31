@@ -13,16 +13,10 @@ import { type MatrixEvent, type Room, type MatrixClient } from "matrix-js-sdk/sr
 import { ReplyTileView, useCreateAutoDisposedViewModel, useEventPresentation } from "@element-hq/web-shared-components";
 
 import { _t } from "../../../languageHandler";
-import dis from "../../../dispatcher/dispatcher";
-import { makeUserPermalink, type RoomPermalinkCreator } from "../../../utils/permalinks/Permalinks";
-import SettingsStore from "../../../settings/SettingsStore";
+import { type RoomPermalinkCreator } from "../../../utils/permalinks/Permalinks";
 import { getUserNameColorClass } from "../../../utils/FormattingUtils";
-import { Action } from "../../../dispatcher/actions";
 import Spinner from "./Spinner";
-import { Pill } from "./Pill";
-import { PillType } from "./PillType";
-import AccessibleButton from "./AccessibleButton";
-import { getParentEventId, shouldDisplayReply } from "../../../utils/Reply";
+import { getParentEventId } from "../../../utils/Reply";
 import RoomContext from "../../../contexts/RoomContext";
 import { MatrixClientPeg } from "../../../MatrixClientPeg";
 import { useMatrixClientContext } from "../../../contexts/MatrixClientContext";
@@ -72,8 +66,6 @@ interface IProps {
 interface IState {
     // The loaded events to be rendered as linear-replies
     events: MatrixEvent[];
-    // The latest loaded event which has not yet been shown
-    loadedEv: MatrixEvent | null;
     // Whether the component is still loading more events
     loading: boolean;
     // Whether as error was encountered fetching a replied to event.
@@ -152,7 +144,6 @@ export default class ReplyChain extends React.Component<IProps, IState> {
 
         this.state = {
             events: initialEvents,
-            loadedEv: null,
             loading,
             err: false,
         };
@@ -166,23 +157,8 @@ export default class ReplyChain extends React.Component<IProps, IState> {
         this.unmounted = false;
         if (this.state.loading) {
             void this.initialize();
-        } else if (this.state.events.length > 0) {
-            // The constructor already found the quoted message, so only the
-            // "In reply to" header above it is left to fetch.
-            void this.loadHeaderEvent(this.state.events[0]);
         }
         this.trySetExpandableQuotes();
-    }
-
-    /**
-     * Fetches the message the quoted one was itself replying to, which puts the
-     * "In reply to" header above the preview. Usually it is already loaded and
-     * the header appears a frame after the preview, before the row is on screen.
-     */
-    private async loadHeaderEvent(quotedEvent: MatrixEvent): Promise<void> {
-        const loadedEv = await this.getNextEvent(quotedEvent);
-        if (this.unmounted || !loadedEv) return;
-        this.setState({ loadedEv });
     }
 
     public componentDidUpdate(): void {
@@ -221,24 +197,12 @@ export default class ReplyChain extends React.Component<IProps, IState> {
         if (this.unmounted) return;
 
         if (ev) {
-            const loadedEv = await this.getNextEvent(ev);
             this.setState({
                 events: [ev],
-                loadedEv,
                 loading: false,
             });
         } else {
             this.setState({ err: true });
-        }
-    }
-
-    private async getNextEvent(ev: MatrixEvent): Promise<MatrixEvent | null> {
-        try {
-            const inReplyToEventId = getParentEventId(ev);
-            if (!inReplyToEventId) return null;
-            return await this.getEvent(inReplyToEventId);
-        } catch {
-            return null;
         }
     }
 
@@ -267,23 +231,6 @@ export default class ReplyChain extends React.Component<IProps, IState> {
         void this.initialize();
     };
 
-    private onQuoteClick = async (): Promise<void> => {
-        if (!this.state.loadedEv) return;
-        const events = [this.state.loadedEv, ...this.state.events];
-
-        let loadedEv: MatrixEvent | null = null;
-        if (events.length > 0) {
-            loadedEv = await this.getNextEvent(events[0]);
-        }
-
-        this.setState({
-            loadedEv,
-            events,
-        });
-
-        dis.fire(Action.FocusSendMessageComposer);
-    };
-
     private getReplyChainColorClass(ev: MatrixEvent): string {
         return getUserNameColorClass(ev.getSender()!).replace("Username", "ReplyChain");
     }
@@ -294,36 +241,6 @@ export default class ReplyChain extends React.Component<IProps, IState> {
             header = (
                 <blockquote className="mx_ReplyChain mx_ReplyChain_error">
                     {_t("timeline|reply|error_loading")}
-                </blockquote>
-            );
-        } else if (this.state.loadedEv && shouldDisplayReply(this.state.events[0])) {
-            const ev = this.state.loadedEv;
-            const room = this.matrixClient.getRoom(ev.getRoomId());
-            header = (
-                <blockquote className={`mx_ReplyChain ${this.getReplyChainColorClass(ev)}`}>
-                    {_t(
-                        "timeline|reply|in_reply_to",
-                        {},
-                        {
-                            a: (sub) => (
-                                <AccessibleButton
-                                    kind="link_inline"
-                                    className="mx_ReplyChain_show"
-                                    onClick={this.onQuoteClick}
-                                >
-                                    {sub}
-                                </AccessibleButton>
-                            ),
-                            pill: (
-                                <Pill
-                                    type={PillType.UserMention}
-                                    room={room ?? undefined}
-                                    url={makeUserPermalink(ev.getSender()!)}
-                                    shouldShowPillAvatar={SettingsStore.getValue("Pill.shouldShowPillAvatar")}
-                                />
-                            ),
-                        },
-                    )}
                 </blockquote>
             );
         } else if (this.props.forExport) {

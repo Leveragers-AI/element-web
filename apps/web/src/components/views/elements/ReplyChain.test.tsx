@@ -246,11 +246,11 @@ describe("ReplyChain", () => {
             await waitFor(() => expect(container.querySelector(".mx_ReplyChain_error")).not.toBeNull());
         });
 
-        it("still shows who a nested reply was answering", async () => {
+        it("does not say who a nested reply was answering", async () => {
             const cli = stubClient();
             const { room_id: roomId } = await cli.createRoom({});
             const room = cli.getRoom(roomId)!;
-            // The quoted message is itself a reply, so a header names whoever it answered.
+            // The quoted message is itself a reply: Element names whoever it answered above the quote, we don't.
             const grandparent = mkEvent({
                 event: true,
                 type: "m.room.message",
@@ -287,12 +287,14 @@ describe("ReplyChain", () => {
                 },
             });
 
-            render(
+            const { container } = render(
                 <ReplyChain parentEv={parentEv} setQuoteExpanded={vi.fn()} compactPreview={true} />,
                 withClientContextRenderOptions(cli),
             );
 
-            await waitFor(() => expect(screen.getByText("In reply to", { exact: false })).toBeInTheDocument());
+            expect(await screen.findByText("Quoted")).toBeInTheDocument();
+            expect(container.querySelectorAll("blockquote")).toHaveLength(1);
+            expect(container.querySelector(".mx_Pill")).toBeNull();
         });
     });
 });

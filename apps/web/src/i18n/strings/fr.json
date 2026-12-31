@@ -3991,7 +3991,6 @@
         "redaction": "Message supprimé par %(name)s",
         "reply": {
             "error_loading": "Impossible de charger le message auquel il a été répondu, soit il n’existe pas, soit vous n'avez pas l’autorisation de le voir.",
-            "in_reply_to": "<a>En réponse à</a> <pill>",
             "in_reply_to_for_export": "En réponse à <a>ce message</a>"
         },
         "self_redaction": "Message supprimé",
