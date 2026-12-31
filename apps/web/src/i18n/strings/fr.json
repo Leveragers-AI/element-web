@@ -1998,6 +1998,10 @@
     "leveragers_unread": {
         "mark_from_here": "Marquer comme non lu à partir d'ici"
     },
+    "leveragers_update": {
+        "description": "L’application se mettra à jour toute seule dès que vous ne l’utiliserez plus.",
+        "title": "Nouvelle version disponible"
+    },
     "leveragers_upload": {
         "add_files": "Ajouter des fichiers",
         "drop_hint": "Déposez pour ajouter les fichiers",

@@ -22,6 +22,7 @@ import { GenericToast } from "@element-hq/web-shared-components";
 import SdkConfig from "../../SdkConfig.ts";
 import type { ActionPayload } from "../../dispatcher/payloads.ts";
 import * as SessionLock from "../../utils/SessionLock.ts";
+import { AutoUpdate } from "../leveragers/autoUpdate";
 
 const POKE_RATE_MS = 10 * 60 * 1000; // 10 min
 
@@ -39,6 +40,16 @@ export default class WebPlatform extends BasePlatform {
     private static readonly VERSION = process.env.VERSION!; // baked in by Webpack
     private readonly registerServiceWorkerPromise: Promise<void>;
     private updateCheckInterval?: number;
+    // Leveragers: an app left open updates by itself
+    private readonly autoUpdate = new AutoUpdate({
+        check: () => void this.pollForUpdate(this.offerUpdate, this.withdrawUpdate),
+        isServed: (version) =>
+            this.getMostRecentVersion().then(
+                (served) => served === version,
+                () => false,
+            ),
+        install: (version) => this.loadVersion(version),
+    });
 
     public constructor() {
         super();
@@ -173,7 +184,36 @@ export default class WebPlatform extends BasePlatform {
         return Promise.resolve(getNormalizedAppVersion(WebPlatform.VERSION));
     }
 
+    /** Leveragers: our toast, and the reload by itself; Element's toast if that reload has just failed to update. */
+    private readonly offerUpdate = (version: string, newVersion: string): void => {
+        if (new URL(window.location.href).searchParams.get("updated") === newVersion) {
+            this.autoUpdate.withdraw();
+            showUpdateToast(version, newVersion);
+        } else {
+            this.autoUpdate.offer(newVersion);
+        }
+    };
+
+    private readonly withdrawUpdate = (): void => {
+        this.autoUpdate.withdraw();
+        hideUpdateToast();
+    };
+
+    private loadVersion(version: string): void {
+        // Safari on iPad does not fire it when it leaves a page: this is when the message boxes save their text
+        window.dispatchEvent(new Event("beforeunload"));
+        const url = new URL(window.location.href);
+        url.searchParams.set("updated", version);
+        window.location.href = url.toString();
+    }
+
+    /** Leveragers: no "Dismiss" until the next day, nor a day without updates for a new account. */
+    protected shouldShowUpdate(_newVersion: string): boolean {
+        return true;
+    }
+
     public startUpdater(): void {
+        this.autoUpdate.start();
         // Poll for an update immediately, and reload the page now if we're out of date
         // already as we've just initialised an old version of the app somehow.
         //
@@ -189,7 +229,7 @@ export default class WebPlatform extends BasePlatform {
                 console.log("Update reloaded but still on an old version, stopping");
                 // We just reloaded already and are still on the old version!
                 // Show the toast rather than reload in a loop.
-                showUpdateToast(version, newVersion);
+                this.offerUpdate(version, newVersion);
                 return;
             }
 
@@ -199,7 +239,7 @@ export default class WebPlatform extends BasePlatform {
             window.location.href = url.toString();
         });
         this.updateCheckInterval = setInterval(
-            () => this.pollForUpdate(showUpdateToast, hideUpdateToast),
+            () => this.pollForUpdate(this.offerUpdate, this.withdrawUpdate),
             POKE_RATE_MS,
         );
     }
@@ -207,6 +247,7 @@ export default class WebPlatform extends BasePlatform {
     public destroy(): void {
         super.destroy();
         clearInterval(this.updateCheckInterval);
+        this.autoUpdate.stop();
     }
 
     public async canSelfUpdate(): Promise<boolean> {
@@ -249,7 +290,7 @@ export default class WebPlatform extends BasePlatform {
 
     public startUpdateCheck(): void {
         super.startUpdateCheck();
-        void this.pollForUpdate(showUpdateToast, hideUpdateToast).then((updateState) => {
+        void this.pollForUpdate(this.offerUpdate, this.withdrawUpdate).then((updateState) => {
             dis.dispatch<CheckUpdatesPayload>({
                 action: Action.CheckUpdates,
                 ...updateState,
