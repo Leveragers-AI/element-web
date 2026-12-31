@@ -29,7 +29,7 @@ import Stickerpicker from "./Stickerpicker";
 import { makeRoomPermalink, type RoomPermalinkCreator } from "../../../utils/permalinks/Permalinks";
 import E2EIcon from "./E2EIcon";
 import SettingsStore from "../../../settings/SettingsStore";
-import { aboveLeftOf, type MenuProps } from "../../structures/ContextMenu";
+import { aboveRightOf, type MenuProps } from "../../structures/ContextMenu";
 import ReplyPreview from "./ReplyPreview";
 import { UserIdentityWarning } from "./UserIdentityWarning";
 import { UPDATE_EVENT } from "../../../stores/AsyncStore";
@@ -45,7 +45,8 @@ import type EditorModel from "../../../editor/model";
 import UIStore, { UI_EVENTS } from "../../../stores/UIStore";
 import RoomContext from "../../../contexts/RoomContext";
 import { type SettingUpdatedPayload } from "../../../dispatcher/payloads/SettingUpdatedPayload";
-import MessageComposerButtons from "./MessageComposerButtons";
+import { ComposerRow } from "../leveragers/ComposerRow";
+import MessageComposerButtons, { VoiceMessageButton } from "./MessageComposerButtons";
 import AccessibleButton, { type ButtonEvent } from "../elements/AccessibleButton";
 import { type ViewRoomPayload } from "../../../dispatcher/payloads/ViewRoomPayload";
 import { isLocalRoom } from "../../../utils/localRoom/isLocalRoom";
@@ -521,9 +522,11 @@ export class MessageComposer extends React.Component<IProps, IState> {
     }
 
     private getMenuPosition(): MenuProps | undefined {
-        if (this.ref.current) {
+        // Leveragers: the menus open above the "+", at the start of the box
+        const row = this.ref.current?.querySelector(".mx_MessageComposer_row");
+        if (row) {
             const hasFormattingButtons = this.state.isWysiwygLabEnabled && this.state.isRichTextEnabled;
-            const contentRect = this.ref.current.getBoundingClientRect();
+            const contentRect = row.getBoundingClientRect();
             // Here we need to remove the all the extra space above the editor
             // Instead of doing a querySelector or pass a ref to find the compute the height formatting buttons
             // We are using an arbitrary value, the formatting buttons height doesn't change during the lifecycle of the component
@@ -535,17 +538,12 @@ export class MessageComposer extends React.Component<IProps, IState> {
                 contentRect.width,
                 contentRect.height - heightToRemove,
             );
-            return aboveLeftOf(fixedRect);
+            return aboveRightOf(fixedRect, undefined, 8);
         }
     }
 
     private onRecordStartEndClick = (): void => {
         void this.voiceRecordingButton.current?.onRecordStartEndClick();
-
-        // Leveragers: the button now sits in the bar in narrow mode, so only close the "..." menu if it is open.
-        if (this.context.narrow && this.state.isMenuOpen) {
-            this.toggleButtonMenu();
-        }
     };
 
     public render(): React.ReactNode {
@@ -703,47 +701,57 @@ export class MessageComposer extends React.Component<IProps, IState> {
                 <div className="mx_MessageComposer_wrapper">
                     <MessageComposerUrlPreviewWrapper urlPreviewVm={this.props.urlPreviewVm} />
                     <UserIdentityWarning room={this.props.room} key={this.props.room.roomId} />
-                    <ReplyPreview
-                        replyToEvent={this.props.replyToEvent}
-                        permalinkCreator={this.props.permalinkCreator}
-                    />
-                    <div className="mx_MessageComposer_row">
-                        {leftIcon}
-                        {composer}
-                        <div className="mx_MessageComposer_actions">
-                            {controls}
-                            {canSendMessages && (
-                                <MessageComposerButtons
-                                    addEmoji={this.addEmoji}
-                                    haveRecording={this.state.haveRecording}
-                                    isMenuOpen={this.state.isMenuOpen}
-                                    isStickerPickerOpen={this.state.isStickerPickerOpen}
-                                    menuPosition={menuPosition}
-                                    relation={this.props.relation}
-                                    replyToEvent={this.props.replyToEvent}
-                                    onRecordStartEndClick={this.onRecordStartEndClick}
-                                    setStickerPickerOpen={this.setStickerPickerOpen}
-                                    showLocationButton={
-                                        !window.electron && SettingsStore.getValue(UIFeature.LocationSharing)
-                                    }
-                                    showPollsButton={this.state.showPollsButton}
-                                    showStickersButton={this.showStickersButton}
-                                    isRichTextEnabled={this.state.isRichTextEnabled}
-                                    onComposerModeClick={this.onRichTextToggle}
-                                    toggleButtonMenu={this.toggleButtonMenu}
-                                />
-                            )}
-                            {showSendButton && (
-                                <SendButton
-                                    key="controls_send"
-                                    onClick={this.sendMessage}
-                                    title={
-                                        this.state.haveRecording ? _t("composer|send_button_voice_message") : undefined
-                                    }
-                                />
-                            )}
+                    {canSendMessages ? (
+                        // Leveragers: "+", the text, the buttons, as in our iPhone and Android apps
+                        <ComposerRow>
+                            {leftIcon}
+                            <ReplyPreview
+                                replyToEvent={this.props.replyToEvent}
+                                permalinkCreator={this.props.permalinkCreator}
+                            />
+                            <MessageComposerButtons
+                                addEmoji={this.addEmoji}
+                                haveRecording={this.state.haveRecording}
+                                isMenuOpen={this.state.isMenuOpen}
+                                isStickerPickerOpen={this.state.isStickerPickerOpen}
+                                menuPosition={menuPosition}
+                                relation={this.props.relation}
+                                replyToEvent={this.props.replyToEvent}
+                                setStickerPickerOpen={this.setStickerPickerOpen}
+                                showLocationButton={
+                                    !window.electron && SettingsStore.getValue(UIFeature.LocationSharing)
+                                }
+                                showPollsButton={this.state.showPollsButton}
+                                showStickersButton={this.showStickersButton}
+                                isRichTextEnabled={this.state.isRichTextEnabled}
+                                onComposerModeClick={this.onRichTextToggle}
+                                toggleButtonMenu={this.toggleButtonMenu}
+                            />
+                            {composer}
+                            <div className="mx_MessageComposer_actions" data-beside-text>
+                                {controls}
+                                {!this.state.haveRecording && (
+                                    <VoiceMessageButton onClick={this.onRecordStartEndClick} />
+                                )}
+                                {showSendButton && (
+                                    <SendButton
+                                        key="controls_send"
+                                        onClick={this.sendMessage}
+                                        title={
+                                            this.state.haveRecording
+                                                ? _t("composer|send_button_voice_message")
+                                                : undefined
+                                        }
+                                    />
+                                )}
+                            </div>
+                        </ComposerRow>
+                    ) : (
+                        <div className="mx_MessageComposer_row">
+                            {leftIcon}
+                            <div className="mx_MessageComposer_actions">{controls}</div>
                         </div>
-                    </div>
+                    )}
                 </div>
             </div>
         );

@@ -46,12 +46,11 @@ import { VoiceRecordingStore } from "../../../stores/VoiceRecordingStore";
 import { type VoiceMessageRecording } from "../../../audio/VoiceMessageRecording";
 
 const openStickerPicker = async (): Promise<void> => {
-    await userEvent.click(screen.getByLabelText("More options"));
+    await userEvent.click(screen.getByLabelText("Add"));
     await userEvent.click(screen.getByLabelText("Sticker"));
 };
 
 const startVoiceMessage = async (): Promise<void> => {
-    await userEvent.click(screen.getByLabelText("More options"));
     await userEvent.click(screen.getByLabelText("Voice Message"));
 };
 
@@ -216,7 +215,7 @@ describe("MessageComposer", () => {
                     beforeEach(async () => {
                         await act(() => SettingsStore.setValue(setting, null, SettingLevel.DEVICE, value));
                         wrapAndRender({ room });
-                        await userEvent.click(screen.getByLabelText("More options"));
+                        await userEvent.click(screen.getByLabelText("Add"));
                     });
 
                     it(`should${value ? "" : " not"} display the button`, () => {
@@ -325,10 +324,6 @@ describe("MessageComposer", () => {
 
                 it("should close the menu", () => {
                     expect(screen.queryByLabelText("Sticker")).not.toBeInTheDocument();
-                });
-
-                it("should show the attachment button", () => {
-                    expect(screen.getByLabelText("Attachment")).toBeInTheDocument();
                 });
 
                 it("should close the sticker picker", () => {
@@ -486,7 +481,7 @@ describe("MessageComposer", () => {
         it("should not show the stickers button", async () => {
             wrapAndRender({ room: localRoom });
             await act(async () => {
-                await userEvent.click(screen.getByLabelText("More options"));
+                await userEvent.click(screen.getByLabelText("Add"));
             });
             expect(screen.queryByLabelText("Sticker")).not.toBeInTheDocument();
         });

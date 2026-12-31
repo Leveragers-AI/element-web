@@ -7,7 +7,6 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import classNames from "classnames";
 import {
     type IEventRelation,
     type MatrixEvent,
@@ -16,15 +15,15 @@ import {
     THREAD_RELATION_TYPE,
     M_POLL_START,
 } from "matrix-js-sdk/src/matrix";
-import React, { type JSX, type ReactElement, type ReactNode, useContext } from "react";
+import React, { type JSX, type ReactElement, useContext } from "react";
 import {
     MicOnIcon,
-    OverflowHorizontalIcon,
+    PlusIcon,
     PollsIcon,
     StickerIcon,
     TextFormattingIcon,
 } from "@vector-im/compound-design-tokens/assets/web/icons";
-import { UploadButton, useViewModel } from "@element-hq/web-shared-components";
+import { useViewModel } from "@element-hq/web-shared-components";
 
 import { _t } from "../../../languageHandler";
 import { CollapsibleButton, OverflowMenuContext } from "./CollapsibleButton";
@@ -52,7 +51,6 @@ interface IProps {
     isMenuOpen: boolean;
     isStickerPickerOpen: boolean;
     menuPosition?: MenuProps;
-    onRecordStartEndClick: () => void;
     relation?: IEventRelation;
     /** The event the composer is replying to, if any */
     replyToEvent?: MatrixEvent;
@@ -65,11 +63,15 @@ interface IProps {
     onComposerModeClick: () => void;
 }
 
+/**
+ * Leveragers: the "+" at the start of the message box, as in our iPhone and Android apps. Its menu has all that Element
+ * spreads over the bar and a "..." menu; only the voice message stays in the bar (VoiceMessageButton).
+ */
 const MessageComposerButtons: React.FC<IProps> = (props: IProps) => {
     const matrixClient = useContext(MatrixClientContext);
     const roomUploadVM = useRoomUploadViewModel();
     const roomUploadSnapshot = useViewModel(roomUploadVM);
-    const { room, narrow } = useScopedRoomContext("room", "narrow");
+    const { room } = useScopedRoomContext("room");
 
     const isWysiwygLabEnabled = useSettingValue("feature_wysiwyg_composer");
 
@@ -77,78 +79,44 @@ const MessageComposerButtons: React.FC<IProps> = (props: IProps) => {
         return null;
     }
 
-    let mainButtons: ReactNode[];
-    let moreButtons: ReactNode[];
-    if (narrow) {
-        // Leveragers: in a narrow conversation the bar keeps only the voice message button,
-        // everything else (attachments, emoji) moves to the "..." menu.
-        mainButtons = [voiceRecordingButton(props)];
-        moreButtons = [
-            // This a textual list of buttons, so we can't use the UploadButton here.
-            roomUploadSnapshot.options.map(({ type, icon: Icon, label }) => (
-                <IconizedContextMenuOption
-                    onClick={() => roomUploadVM.onUploadOptionSelected(type)}
-                    icon={Icon && <Icon />}
-                    label={label}
-                    key={type}
-                />
-            )),
-            isWysiwygLabEnabled ? (
-                <ComposerModeButton
-                    key="composerModeButton"
-                    isRichTextEnabled={props.isRichTextEnabled}
-                    onClick={props.onComposerModeClick}
-                />
-            ) : (
-                emojiButton(props)
-            ),
-            showStickersButton(props),
-            props.showPollsButton ? pollButton(room, props.relation) : null,
-            showLocationButton(props, room, matrixClient),
-        ];
-    } else {
-        mainButtons = [
-            isWysiwygLabEnabled ? (
-                <ComposerModeButton
-                    key="composerModeButton"
-                    isRichTextEnabled={props.isRichTextEnabled}
-                    onClick={props.onComposerModeClick}
-                />
-            ) : (
-                emojiButton(props)
-            ),
-            <UploadButton key="upload" vm={roomUploadVM} />,
-            // Leveragers: voice message always visible in the bar, not in the "..." menu.
-            voiceRecordingButton(props),
-        ];
-        moreButtons = [
-            showStickersButton(props),
-            props.showPollsButton ? pollButton(room, props.relation) : null,
-            showLocationButton(props, room, matrixClient),
-        ];
-    }
-
-    mainButtons = filterBoolean(mainButtons);
-    moreButtons = filterBoolean(moreButtons);
-
-    const moreOptionsClasses = classNames({
-        mx_MessageComposer_button: true,
-        mx_MessageComposer_buttonMenu: true,
-        mx_MessageComposer_closeButtonMenu: props.isMenuOpen,
-    });
+    const options = filterBoolean([
+        // This a textual list of buttons, so we can't use the UploadButton here.
+        ...roomUploadSnapshot.options.map(({ type, icon: Icon, label }) => (
+            <IconizedContextMenuOption
+                onClick={() => {
+                    props.toggleButtonMenu();
+                    roomUploadVM.onUploadOptionSelected(type);
+                }}
+                icon={Icon && <Icon />}
+                label={label}
+                key={type}
+            />
+        )),
+        isWysiwygLabEnabled ? (
+            <ComposerModeButton
+                key="composerModeButton"
+                isRichTextEnabled={props.isRichTextEnabled}
+                onClick={props.onComposerModeClick}
+            />
+        ) : (
+            emojiButton(props)
+        ),
+        showStickersButton(props),
+        props.showPollsButton ? pollButton(room, props.relation) : null,
+        showLocationButton(props, room, matrixClient),
+    ]);
 
     return (
-        <>
-            {mainButtons}
-            {moreButtons.length > 0 && (
-                <AccessibleButton
-                    className={moreOptionsClasses}
-                    onClick={props.toggleButtonMenu}
-                    title={_t("quick_settings|sidebar_settings")}
-                >
-                    <OverflowHorizontalIcon />
-                </AccessibleButton>
-            )}
+        <div className="mx_MessageComposer_add" data-beside-text>
+            <AccessibleButton
+                className="mx_MessageComposer_button"
+                onClick={props.toggleButtonMenu}
+                title={_t("action|add")}
+                aria-haspopup="menu"
+                aria-expanded={props.isMenuOpen}
+            >
+                <PlusIcon />
+            </AccessibleButton>
             {props.isMenuOpen && (
                 <IconizedContextMenu
                     onFinished={props.toggleButtonMenu}
@@ -157,13 +125,30 @@ const MessageComposerButtons: React.FC<IProps> = (props: IProps) => {
                     compact={true}
                 >
                     <OverflowMenuContext.Provider value={props.toggleButtonMenu}>
-                        <IconizedContextMenuOptionList>{moreButtons}</IconizedContextMenuOptionList>
+                        <IconizedContextMenuOptionList>{options}</IconizedContextMenuOptionList>
                     </OverflowMenuContext.Provider>
                 </IconizedContextMenu>
             )}
-        </>
+        </div>
     );
 };
+
+/** Leveragers: always in the bar, also with a text, talking to agents is the main use. */
+export function VoiceMessageButton({ onClick }: { onClick: () => void }): JSX.Element {
+    return (
+        <AccessibleButton
+            className="mx_MessageComposer_button"
+            // It takes the place of the send button that goes: the second click of a double click is not for it
+            onClick={(ev) => {
+                if ((ev as React.MouseEvent).detail > 1) return;
+                onClick();
+            }}
+            title={_t("composer|voice_message_button")}
+        >
+            <MicOnIcon />
+        </AccessibleButton>
+    );
+}
 
 function emojiButton(props: IProps): ReactElement {
     return (
@@ -188,20 +173,6 @@ function showStickersButton(props: IProps): ReactElement | null {
             <StickerIcon />
         </CollapsibleButton>
     ) : null;
-}
-
-function voiceRecordingButton(props: IProps): ReactElement {
-    // Leveragers: shown in narrow mode too (Element hid it there), talking to agents is the main use.
-    return (
-        <CollapsibleButton
-            key="voice_message_send"
-            className="mx_MessageComposer_button"
-            onClick={props.onRecordStartEndClick}
-            title={_t("composer|voice_message_button")}
-        >
-            <MicOnIcon />
-        </CollapsibleButton>
-    );
 }
 
 function pollButton(room: Room, relation?: IEventRelation): ReactElement {
