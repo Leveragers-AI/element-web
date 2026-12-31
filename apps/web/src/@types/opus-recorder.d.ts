@@ -25,7 +25,7 @@ declare module "opus-recorder/dist/recorder.min.js" {
             resampleQuality?: number;
             streamPages?: boolean;
             wavBitDepth?: number;
-            sourceNode?: MediaStreamAudioSourceNode;
+            sourceNode?: AudioNode;
             encoderComplexity?: number;
         });
 
@@ -34,6 +34,11 @@ declare module "opus-recorder/dist/recorder.min.js" {
         public readonly encodedSamplePosition: number;
 
         public start(): Promise<void>;
+
+        /** With `flush` and `streamPages`, resolves once `ondataavailable` had all that was recorded */
+        public pause(flush?: boolean): Promise<void>;
+
+        public resume(): void;
 
         public stop(): Promise<void>;
 

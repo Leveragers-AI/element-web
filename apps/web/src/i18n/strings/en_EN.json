@@ -2002,10 +2002,19 @@
         "sas_timeout_title": "The verification didn't go through"
     },
     "leveragers_voice": {
+        "failed": "Not sent. Try again.",
         "later": "Later",
+        "listen": "Listen",
         "not_sent_description": "It is kept in “%(roomName)s”. Open the conversation to send it again.",
         "not_sent_title": "Your voice message wasn't sent",
-        "open_room": "Open"
+        "open_room": "Open",
+        "pause": "Pause",
+        "position": "%(seconds)s seconds of %(total)s",
+        "recorded": "Voice message recorded",
+        "recording": "Recording",
+        "resume": "Resume recording",
+        "sending": "Sending",
+        "stop_listening": "Stop listening"
     },
     "lightbox": {
         "rotate_left": "Rotate Left",

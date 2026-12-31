@@ -50,6 +50,23 @@ export class VoiceMessageRecording implements IDestroyable {
         return this.audioBuffer;
     }
 
+    /** Leveragers: see VoiceRecording.pause. What it plays then is all that was said so far. */
+    public async pause(): Promise<void> {
+        await this.voiceRecording.pause();
+    }
+
+    /** Leveragers: see VoiceRecording.resume */
+    public async resume(): Promise<void> {
+        // The microphone would hear it
+        if (this.playback?.isPlaying) await this.playback.pause();
+        await this.voiceRecording.resume();
+        if (!this.isRecording) return;
+        // It plays the recording as it was
+        this.playback?.destroy();
+        this.playback = undefined;
+        Singleflight.forgetAllFor(this);
+    }
+
     public on(event: string | symbol, listener: (...args: any[]) => void): this {
         this.voiceRecording.on(event, listener);
         return this;
@@ -70,6 +87,15 @@ export class VoiceMessageRecording implements IDestroyable {
 
     public get isRecording(): boolean {
         return this.voiceRecording.isRecording;
+    }
+
+    public get isPaused(): boolean {
+        return this.voiceRecording.isPaused;
+    }
+
+    /** Leveragers: how loud it is, 16 times a second, from its start */
+    public get amplitudes(): number[] {
+        return this.voiceRecording.amplitudes;
     }
 
     /**

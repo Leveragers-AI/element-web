@@ -79,6 +79,7 @@ describe("VoiceRecording", () => {
                     addEventListener: vi.fn(),
                     removeEventListener: vi.fn(),
                 }),
+                createGain: vi.fn().mockReturnValue({ connect: vi.fn(), disconnect: vi.fn() }),
                 destination: {},
                 close: vi.fn(),
             };
@@ -144,6 +145,107 @@ describe("VoiceRecording", () => {
                     deviceId: expect.anything(),
                 }),
             );
+        });
+    });
+
+    describe("when pausing a recording", () => {
+        let context: {
+            suspend: MockInstance;
+            resume: MockInstance;
+            close: MockInstance;
+            createMediaStreamSource: MockInstance;
+        };
+        let microphones: { stop: MockInstance }[];
+        const events: string[] = [];
+        const getUserMedia = (): MockInstance => vi.mocked(navigator.mediaDevices.getUserMedia);
+
+        beforeEach(async () => {
+            vi.mocked(recording.stop).mockRestore();
+            recorderSecondsSpy.mockReturnValue(1);
+            events.length = 0;
+            microphones = [];
+            const node = (): object => ({ connect: vi.fn(), disconnect: vi.fn() });
+            context = {
+                createMediaStreamSource: vi.fn(node),
+                createGain: vi.fn(node),
+                createScriptProcessor: () => ({
+                    ...node(),
+                    addEventListener: vi.fn(),
+                    removeEventListener: vi.fn(),
+                }),
+                suspend: vi.fn().mockResolvedValue(undefined),
+                resume: vi.fn().mockResolvedValue(undefined),
+                close: vi.fn(),
+            } as unknown as typeof context;
+            createAudioContextMock.mockReturnValue(context as unknown as AudioContext);
+            getUserMedia().mockImplementation(async () => {
+                const track = { stop: vi.fn() };
+                microphones.push(track);
+                return { getTracks: () => [track] };
+            });
+            recording.on("update", (event: string) => events.push(event));
+            await recording.start();
+        });
+
+        it("releases the microphone, then goes on with another one in the same recording", async () => {
+            await recording.pause();
+            expect(recording.isPaused).toBe(true);
+            expect(recording.isRecording).toBe(false);
+            expect(RecorderMock.mock.instances[0].pause).toHaveBeenCalledWith(true);
+            expect(context.suspend).toHaveBeenCalled();
+            expect(microphones[0].stop).toHaveBeenCalled();
+
+            await recording.resume();
+            expect(recording.isPaused).toBe(false);
+            expect(recording.isRecording).toBe(true);
+            expect(RecorderMock.mock.instances).toHaveLength(1);
+            expect(RecorderMock.mock.instances[0].resume).toHaveBeenCalled();
+            expect(microphones).toHaveLength(2);
+            expect(microphones[1].stop).not.toHaveBeenCalled();
+
+            await recording.stop();
+            expect(microphones[1].stop).toHaveBeenCalled();
+            expect(events).toEqual(["started", "paused", "started", "ended"]);
+        });
+
+        it("can be sent while it is paused", async () => {
+            await recording.pause();
+            await recording.stop();
+            expect(context.resume).toHaveBeenCalled();
+            expect(RecorderMock.mock.instances[0].stop).toHaveBeenCalled();
+            expect(events).toEqual(["started", "paused", "ended"]);
+        });
+
+        it("closes everything when it is deleted while it is paused", async () => {
+            await recording.pause();
+            recording.destroy();
+            await vi.waitFor(() => expect(context.close).toHaveBeenCalled());
+        });
+
+        it("stays paused without a microphone", async () => {
+            await recording.pause();
+            getUserMedia().mockRejectedValueOnce(new Error("no"));
+            await expect(recording.resume()).rejects.toThrow("no");
+            expect(recording.isPaused).toBe(true);
+            await recording.resume();
+            expect(recording.isRecording).toBe(true);
+        });
+
+        it.each(["stop", "pause"] as const)("lets go of a microphone which comes after %s", async (action) => {
+            await recording.pause();
+            const resuming = recording.resume();
+            await recording[action]();
+            await resuming;
+            expect(recording.isRecording).toBe(false);
+            expect(microphones[1].stop).toHaveBeenCalled();
+        });
+
+        it("does nothing when there is nothing to pause or to resume", async () => {
+            await recording.resume();
+            await recording.stop();
+            await recording.pause();
+            await recording.resume();
+            expect(events).toEqual(["started", "ended"]);
         });
     });
 
