@@ -56,7 +56,7 @@ const startVoiceMessage = async (): Promise<void> => {
 };
 
 const expectVoiceMessageRecordingTriggered = (): void => {
-    // Checking for the voice message dialog text, if no mic can be found.
+    // Checking for the voice message notice, if no mic can be found (Leveragers: above the bar, not in a dialog).
     // By this we know at least that starting a voice message was triggered.
     expect(screen.getByText("No microphone found")).toBeInTheDocument();
 };

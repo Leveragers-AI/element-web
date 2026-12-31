@@ -22,6 +22,7 @@ import { UPDATE_EVENT } from "../stores/AsyncStore";
 import { createAudioContext } from "./compat";
 import { FixedRollingArray } from "../utils/FixedRollingArray";
 import recorderWorkletFactory from "./recorderWorkletFactory";
+import { openMicrophone } from "../utils/leveragers/audioDevices";
 
 const CHANNELS = 1; // stereo isn't important
 export const SAMPLE_RATE = 48000; // 48khz is what WebRTC uses. 12khz is where we lose quality.
@@ -105,18 +106,12 @@ export class VoiceRecording extends EventEmitter implements IDestroyable {
 
     private async makeRecorder(): Promise<void> {
         try {
-            const requestedDeviceId = MediaDeviceHandler.getAudioInput();
-            const deviceIdConstraint =
-                requestedDeviceId && requestedDeviceId !== "default" ? { deviceId: { exact: requestedDeviceId } } : {};
-
-            this.recorderStream = await navigator.mediaDevices.getUserMedia({
-                audio: {
-                    channelCount: CHANNELS,
-                    ...deviceIdConstraint,
-                    autoGainControl: { ideal: MediaDeviceHandler.getAudioAutoGainControl() },
-                    echoCancellation: { ideal: MediaDeviceHandler.getAudioEchoCancellation() },
-                    noiseSuppression: { ideal: MediaDeviceHandler.getAudioNoiseSuppression() },
-                },
+            // Leveragers: the chosen microphone, or the default one while it is unplugged
+            this.recorderStream = await openMicrophone({
+                channelCount: CHANNELS,
+                autoGainControl: { ideal: MediaDeviceHandler.getAudioAutoGainControl() },
+                echoCancellation: { ideal: MediaDeviceHandler.getAudioEchoCancellation() },
+                noiseSuppression: { ideal: MediaDeviceHandler.getAudioNoiseSuppression() },
             });
             if (this.destroyed) return this.releaseMedia();
             this.recorderContext = createAudioContext({

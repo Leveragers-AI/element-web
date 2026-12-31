@@ -11,6 +11,7 @@ Please see LICENSE files in the repository root for full details.
 import React, { createRef, type RefObject } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen, waitFor } from "test-utils-rtl";
+import userEvent from "@testing-library/user-event";
 import { type MatrixClient, MsgType, type Room } from "matrix-js-sdk/src/matrix";
 import { mkEvent } from "test-utils";
 
@@ -346,6 +347,118 @@ describe("<VoiceRecordComposerTile/>", () => {
             endUpload.resolve();
             await act(() => sent);
             expect(dispatch.mock.calls.filter(([p]) => p.action === "reply_to_event")).toHaveLength(times);
+        });
+
+        describe("the microphone", () => {
+            const HEADSET = { id: "headset", name: "Casque Jabra" };
+            let place: RefObject<HTMLDivElement | null>;
+            let next: VoiceMessageRecording;
+
+            const device = (deviceId: string, label: string): MediaDeviceInfo =>
+                ({ deviceId, label, groupId: deviceId, kind: "audioinput" }) as MediaDeviceInfo;
+            const plug = (...devices: MediaDeviceInfo[]): void => {
+                Object.defineProperties(navigator, {
+                    mediaDevices: { configurable: true, value: { enumerateDevices: async () => devices } },
+                    permissions: { configurable: true, value: { query: async () => ({ state: "granted" }) } },
+                });
+            };
+            const recorder = (amplitudes: number[]): VoiceMessageRecording =>
+                ({
+                    ...mockRecorder,
+                    isRecording: true,
+                    amplitudes,
+                    start: vi.fn().mockResolvedValue(undefined),
+                    stop: vi.fn(),
+                    liveData: { onUpdate: vi.fn() },
+                }) as unknown as VoiceMessageRecording;
+            const record = async (): Promise<void> => {
+                place = createRef();
+                ref = createRef();
+                render(
+                    <>
+                        <div ref={place} />
+                        <VoiceRecordComposerTile room={room} ref={ref} noticeRef={place} />
+                    </>,
+                );
+                await act(() => ref.current!.onRecordStartEndClick());
+            };
+            const startWith = (...recorders: VoiceMessageRecording[]): void => {
+                vi.mocked(store.getActiveRecording).mockReturnValue(undefined);
+                vi.mocked(store.startRecording)
+                    .mockReset()
+                    .mockImplementation(() => {
+                        const started = recorders.shift()!;
+                        vi.mocked(store.getActiveRecording).mockReturnValue(started);
+                        return started;
+                    });
+            };
+
+            beforeEach(() => {
+                plug(device("default", "Default - Built-in"), device("mic", "Built-in"), device("headset", HEADSET.name));
+                next = recorder([]);
+                startWith(recorder(Array(64).fill(0)), next);
+                vi.spyOn(MediaDeviceHandler.instance, "setDevice").mockResolvedValue();
+                vi.spyOn(MediaDeviceHandler, "getDevices").mockResolvedValue({
+                    [MediaDeviceKindEnum.AudioInput]: [device("mic", "Built-in")],
+                    [MediaDeviceKindEnum.VideoInput]: [],
+                    [MediaDeviceKindEnum.AudioOutput]: [],
+                });
+            });
+
+            afterEach(() => {
+                Reflect.deleteProperty(navigator, "mediaDevices");
+                Reflect.deleteProperty(navigator, "permissions");
+            });
+
+            it("says that nobody is heard, and records again with another one", async () => {
+                await record();
+                expect(await screen.findByText("You cannot be heard")).toBeInTheDocument();
+                expect(place.current).toHaveTextContent("Microphone in use: Built-in");
+
+                await userEvent.click(screen.getByRole("button", { name: "Change microphone" }));
+                await userEvent.click(await screen.findByRole("menuitemradio", { name: HEADSET.name }));
+                await waitFor(() => expect(next.start).toHaveBeenCalledTimes(1));
+                expect(MediaDeviceHandler.instance.setDevice).toHaveBeenCalledWith(HEADSET.id, "audioinput");
+                expect(store.disposeRecording).toHaveBeenCalledTimes(1);
+                expect(await screen.findByText("Microphone changed, the recording starts again")).toBeInTheDocument();
+            });
+
+            it("goes back to the empty bar, and says why, when the other one fails", async () => {
+                vi.mocked(next.start).mockRejectedValue(Object.assign(new Error(), { name: "NotReadableError" }));
+                await record();
+                await userEvent.click(await screen.findByRole("button", { name: "Change microphone" }));
+                await userEvent.click(await screen.findByRole("menuitemradio", { name: HEADSET.name }));
+                expect(await screen.findByText("The microphone does not respond")).toBeInTheDocument();
+                await waitFor(() => expect(ref.current!.isChangingMicrophone).toBe(false));
+                expect(ref.current!.state.recorder).toBeUndefined();
+            });
+
+            it("says nothing to somebody who is heard", async () => {
+                startWith(recorder(Array(64).fill(0.1)));
+                await record();
+                await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+                expect(place.current).toBeEmptyDOMElement();
+            });
+
+            it("offers the test in the settings when there is no other one", async () => {
+                plug(device("default", "Default - Built-in"), device("mic", "Built-in"));
+                const dispatch = vi.spyOn(defaultDispatcher, "dispatch").mockImplementation(() => {});
+                await record();
+                await userEvent.click(await screen.findByRole("button", { name: "Test the microphone" }));
+                expect(dispatch).toHaveBeenCalledWith({ action: "view_user_settings", initialTabId: "USER_VOICE_TAB" });
+                expect(store.disposeRecording).toHaveBeenCalled(); // nothing to hear in it
+            });
+
+            it("tries again after a failure", async () => {
+                const failing = recorder([]);
+                vi.mocked(failing.start).mockRejectedValue(Object.assign(new Error(), { name: "NotAllowedError" }));
+                startWith(failing, next);
+                await record();
+                expect(await screen.findByText("Your computer blocks the microphone")).toBeInTheDocument();
+                await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+                await waitFor(() => expect(next.start).toHaveBeenCalled());
+                expect(screen.queryByText("Your computer blocks the microphone")).not.toBeInTheDocument();
+            });
         });
 
         describe("while the microphone starts", () => {

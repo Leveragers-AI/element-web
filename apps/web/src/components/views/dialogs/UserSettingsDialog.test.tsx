@@ -185,6 +185,16 @@ describe("<UserSettingsDialog />", () => {
         expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Settings: Voice & Video");
     });
 
+    // Leveragers: calls are off, the microphone and the speaker still have to be chosen somewhere
+    it("renders our audio tab when voip is disabled", async () => {
+        useMockMediaDevices();
+        const { container } = render(getComponent({ initialTabId: UserTab.Voice }));
+
+        expect(getActiveTabLabel(container)).toEqual("Audio");
+        expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Settings: Audio");
+        expect(await screen.findByRole("heading", { name: "Microphone" })).toBeInTheDocument();
+    });
+
     it("renders with security tab selected", () => {
         const { container } = render(getComponent({ initialTabId: UserTab.Security }));
 
