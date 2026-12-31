@@ -72,6 +72,11 @@ export class VoiceMessageRecording implements IDestroyable {
         return this.voiceRecording.isRecording;
     }
 
+    /** Leveragers: how loud it has been so far, to tell when nobody is heard */
+    public get amplitudes(): number[] {
+        return this.voiceRecording.amplitudes;
+    }
+
     /**
      * Gets a playback instance for this voice recording. Note that the playback will not
      * have been prepared fully, meaning the `prepare()` function needs to be called on it.

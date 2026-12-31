@@ -19,6 +19,7 @@ import { PlaybackClock } from "./PlaybackClock";
 import { createAudioContext, decodeOgg } from "./compat";
 import { DEFAULT_WAVEFORM, PLAYBACK_WAVEFORM_SAMPLES } from "./consts";
 import { PlaybackEncoder } from "../PlaybackEncoder";
+import { playOnChosenSpeaker } from "../utils/leveragers/audioDevices";
 
 export enum PlaybackState {
     Preparing = "preparing", // preparing to decode
@@ -223,6 +224,7 @@ export class Playback extends EventEmitter implements IDestroyable, PlaybackInte
 
         // We use the context suspend/resume functions because it allows us to pause a source
         // node, but that still doesn't help us when the source node runs out (see above).
+        await playOnChosenSpeaker(this.context); // Leveragers
         await this.context.resume();
         this.clock.flagStart();
         this.emit(PlaybackState.Playing);

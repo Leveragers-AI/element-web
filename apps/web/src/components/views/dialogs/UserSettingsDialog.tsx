@@ -35,6 +35,7 @@ import SecurityUserSettingsTab from "../settings/tabs/user/SecurityUserSettingsT
 import NotificationUserSettingsTab from "../settings/tabs/user/NotificationUserSettingsTab";
 import PreferencesUserSettingsTab from "../settings/tabs/user/PreferencesUserSettingsTab";
 import VoiceUserSettingsTab from "../settings/tabs/user/VoiceUserSettingsTab";
+import AudioSettingsTab from "../leveragers/AudioSettingsTab";
 import HelpUserSettingsTab from "../settings/tabs/user/HelpUserSettingsTab";
 import MjolnirUserSettingsTab from "../settings/tabs/user/MjolnirUserSettingsTab";
 import { UIFeature } from "../../../settings/UIFeature";
@@ -90,7 +91,9 @@ function titleForTabID(tabId: UserTab): React.ReactNode {
         case UserTab.Sidebar:
             return _t("settings|sidebar|dialog_title", undefined, subs);
         case UserTab.Voice:
-            return _t("settings|voip|dialog_title", undefined, subs);
+            return SettingsStore.getValue(UIFeature.Voip)
+                ? _t("settings|voip|dialog_title", undefined, subs)
+                : _t("leveragers_audio|dialog_title", undefined, subs);
         case UserTab.Security:
             return _t("settings|security|dialog_title", undefined, subs);
         case UserTab.Encryption:
@@ -217,6 +220,9 @@ export default function UserSettingsDialog(props: IProps): JSX.Element {
                     "UserSettingsVoiceVideo",
                 ),
             );
+        } else {
+            // Leveragers: no calls, but voice messages and sounds still need the right microphone and speaker
+            tabs.push(new Tab(UserTab.Voice, _td("leveragers_audio|title"), <MicOnIcon />, <AudioSettingsTab />));
         }
 
         tabs.push(

@@ -413,6 +413,9 @@ exports[`RoomView > for a local room > in state NEW > should match the snapshot 
         role="region"
       >
         <div
+          aria-live="polite"
+        />
+        <div
           class="mx_MessageComposer_wrapper"
         >
           <div
@@ -809,6 +812,9 @@ exports[`RoomView > for a local room > in state NEW > that is encrypted > should
         class="mx_MessageComposer"
         role="region"
       >
+        <div
+          aria-live="polite"
+        />
         <div
           class="mx_MessageComposer_wrapper"
         >
@@ -1465,6 +1471,9 @@ exports[`RoomView > should hide the header when hideHeader=true 1`] = `
           role="region"
         >
           <div
+            aria-live="polite"
+          />
+          <div
             class="mx_MessageComposer_wrapper"
           >
             <div
@@ -1997,6 +2006,9 @@ exports[`RoomView > should hide the pinned message banner when hidePinnedMessage
           role="region"
         >
           <div
+            aria-live="polite"
+          />
+          <div
             class="mx_MessageComposer_wrapper"
           >
             <div
@@ -2528,6 +2540,9 @@ exports[`RoomView > should hide the right panel when hideRightPanel=true 1`] = `
           class="mx_MessageComposer mx_MessageComposer_e2eStatus"
           role="region"
         >
+          <div
+            aria-live="polite"
+          />
           <div
             class="mx_MessageComposer_wrapper"
           >
@@ -3324,6 +3339,9 @@ exports[`RoomView > should not display the timeline when the room encryption is 
           role="region"
         >
           <div
+            aria-live="polite"
+          />
+          <div
             class="mx_MessageComposer_wrapper"
           >
             <div
@@ -3949,6 +3967,9 @@ exports[`RoomView > video rooms > should render joined video room view 1`] = `
               class="mx_MessageComposer mx_MessageComposer--compact mx_MessageComposer_e2eStatus"
               role="region"
             >
+              <div
+                aria-live="polite"
+              />
               <div
                 class="mx_MessageComposer_wrapper"
               >

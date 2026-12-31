@@ -125,6 +125,7 @@ export class MessageComposer extends React.Component<IProps, IState> {
     private messageComposerInput = createRef<SendMessageComposerClass>();
     private voiceRecordingButton = createRef<VoiceRecordComposerTile>();
     private ref = createRef<HTMLDivElement>();
+    private microphoneNoticeRef = createRef<HTMLDivElement>(); // Leveragers
     private instanceId: number;
 
     private _voiceRecording?: VoiceMessageRecording;
@@ -480,7 +481,7 @@ export class MessageComposer extends React.Component<IProps, IState> {
             }
 
             // Note: Listeners for recording states are set by the `this.voiceRecording` setter.
-        } else {
+        } else if (!this.voiceRecordingButton.current?.isChangingMicrophone) {
             this.setState({ haveRecording: false });
         }
     }
@@ -629,6 +630,7 @@ export class MessageComposer extends React.Component<IProps, IState> {
                         room={this.props.room}
                         relation={this.props.relation}
                         replyToEvent={this.props.replyToEvent}
+                        noticeRef={this.microphoneNoticeRef}
                     />
                 </Tooltip>,
             );
@@ -700,6 +702,7 @@ export class MessageComposer extends React.Component<IProps, IState> {
 
         return (
             <div className={classes} ref={this.ref} role="region" aria-label={_t("a11y|message_composer")}>
+                <div ref={this.microphoneNoticeRef} aria-live="polite" />
                 <div className="mx_MessageComposer_wrapper">
                     <MessageComposerUrlPreviewWrapper urlPreviewVm={this.props.urlPreviewVm} />
                     <UserIdentityWarning room={this.props.room} key={this.props.room.roomId} />

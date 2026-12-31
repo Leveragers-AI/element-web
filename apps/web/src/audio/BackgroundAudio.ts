@@ -9,6 +9,7 @@ Please see LICENSE files in the repository root for full details.
 import { logger } from "matrix-js-sdk/src/logger";
 
 import { createAudioContext } from "./compat";
+import { playOnChosenSpeaker } from "../utils/leveragers/audioDevices";
 
 const formatMap = {
     mp3: "audio/mpeg",
@@ -51,6 +52,7 @@ export class BackgroundAudio {
         source.loop = loop;
         source.connect(this.audioContext.destination);
 
+        await playOnChosenSpeaker(this.audioContext); // Leveragers
         await this.audioContext.resume();
         this.playing++;
         source.onended = () => {

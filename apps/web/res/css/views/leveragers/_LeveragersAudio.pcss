@@ -1,0 +1,289 @@
+/*
+Copyright 2026 Leveragers.
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/* Leveragers: settings, "Audio" (AudioSettingsTab.tsx). */
+.mx_LeveragersAudio {
+    max-width: 680px;
+    font: var(--cpd-font-body-md-regular);
+    color: var(--cpd-color-text-primary);
+
+    .mx_SettingsTab_sections {
+        display: block;
+    }
+
+    p {
+        margin: 0;
+        text-wrap: pretty;
+    }
+
+    .mx_SettingsTab_sections > p {
+        margin-bottom: var(--cpd-space-8x);
+        color: var(--cpd-color-text-secondary);
+    }
+
+    section + section {
+        margin-top: var(--cpd-space-12x);
+    }
+
+    h2 {
+        margin: 0;
+        font: var(--cpd-font-heading-sm-semibold);
+    }
+}
+
+/* The settings scroll in this box, which cuts what goes past it: room for the focus outlines, the content stays put. */
+.mx_TabbedView_tabPanelContent:has(> .mx_LeveragersAudio) {
+    margin-inline-start: calc(-1 * var(--cpd-space-1x));
+    padding-inline-start: var(--cpd-space-1x);
+}
+
+.mx_LeveragersAudio_line {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-3x);
+    margin-top: var(--cpd-space-4x);
+
+    > p,
+    .mx_LeveragersAudio_select {
+        flex: 1;
+        min-width: 0;
+    }
+
+    /* The same width whatever the button says: the list beside it does not move. */
+    > button {
+        flex: none;
+        box-sizing: border-box;
+        min-width: 208px;
+        min-height: 44px;
+    }
+}
+
+.mx_LeveragersAudio_select {
+    position: relative;
+
+    select {
+        appearance: none;
+        box-sizing: border-box;
+        width: 100%;
+        height: 44px;
+        padding: 0 40px 0 12px;
+        border: 1px solid var(--cpd-color-border-interactive-secondary);
+        border-radius: 8px;
+        background: transparent;
+        font: var(--cpd-font-body-md-regular);
+        color: var(--cpd-color-text-primary);
+        text-overflow: ellipsis;
+        cursor: pointer;
+
+        &:hover {
+            border-color: var(--cpd-color-border-interactive-hovered);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--cpd-color-border-focused);
+            outline-offset: 1px;
+        }
+
+        /* A single device: its name, nothing to choose. */
+        &:disabled {
+            padding-inline-end: 12px;
+            border-color: var(--cpd-color-border-interactive-secondary);
+            opacity: 1;
+            cursor: default;
+        }
+    }
+
+    option {
+        background: var(--cpd-color-bg-canvas-default);
+        color: var(--cpd-color-text-primary);
+    }
+
+    svg {
+        position: absolute;
+        inset-block-start: 12px;
+        inset-inline-end: 12px;
+        pointer-events: none;
+    }
+}
+
+.mx_LeveragersAudio_meter {
+    display: flex;
+    gap: var(--cpd-space-1x);
+    margin-top: var(--cpd-space-4x);
+
+    i {
+        flex: 1;
+        height: 10px;
+        border-radius: 3px;
+        background: var(--cpd-color-bg-subtle-primary);
+
+        &[data-on] {
+            background: var(--cpd-color-bg-action-primary-rest);
+        }
+    }
+}
+
+.mx_LeveragersAudio_status {
+    display: flex;
+    gap: var(--cpd-space-2x);
+    padding-top: var(--cpd-space-3x);
+    color: var(--cpd-color-text-secondary);
+
+    svg {
+        flex: none;
+        margin-top: 2px;
+    }
+
+    span {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    b {
+        font-weight: var(--cpd-font-weight-medium);
+    }
+
+    &[data-kind="ok"] {
+        color: var(--cpd-color-text-success-primary);
+    }
+
+    &[data-kind="warning"] {
+        color: var(--lvg-audio-warning);
+    }
+}
+
+.mx_LeveragersAudio_box {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-4x);
+    margin-top: var(--cpd-space-4x);
+    padding: var(--cpd-space-4x);
+    border-radius: 12px;
+    background: var(--cpd-color-bg-subtle-secondary);
+
+    p {
+        flex: 1;
+    }
+
+    button {
+        flex: none;
+    }
+
+    &[data-kind="warning"] {
+        gap: var(--cpd-space-3x);
+        background: var(--lvg-audio-warning-bg);
+
+        svg {
+            flex: none;
+            align-self: flex-start;
+            margin-top: 2px;
+            color: var(--lvg-audio-warning);
+        }
+
+        b {
+            display: block;
+            font-weight: var(--cpd-font-weight-medium);
+        }
+    }
+}
+
+/* Leveragers: above the bar while a voice message is recorded (MicrophoneNotice.tsx). As wide as the bar. */
+.mx_LeveragersMicrophoneNotice {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-3x);
+    margin: 0 24px var(--cpd-space-2x);
+    padding: 10px 10px 10px 16px;
+    border: 1px solid var(--cpd-color-separator-primary);
+    border-radius: 16px;
+    background: var(--cpd-color-bg-canvas-default);
+    font: var(--cpd-font-body-md-regular);
+    color: var(--cpd-color-text-primary);
+
+    > svg {
+        flex: none;
+        color: var(--cpd-color-icon-secondary);
+    }
+
+    p {
+        flex: 1;
+        min-width: 0;
+        margin: 0;
+        overflow-wrap: anywhere;
+        text-wrap: pretty;
+    }
+
+    b {
+        display: block;
+        font-weight: var(--cpd-font-weight-medium);
+    }
+
+    span {
+        font: var(--cpd-font-body-sm-regular);
+    }
+
+    > button {
+        flex: none;
+    }
+
+    &[data-kind="warning"] {
+        border-color: var(--lvg-audio-warning-border);
+        background: var(--lvg-audio-warning-bg);
+
+        > svg {
+            color: var(--lvg-audio-warning);
+        }
+
+        > button[data-kind="secondary"] {
+            background: var(--cpd-color-bg-canvas-default);
+        }
+    }
+}
+
+.mx_LeveragersAudio,
+.mx_LeveragersMicrophoneNotice {
+    --lvg-audio-warning: #7a4e0e;
+    --lvg-audio-warning-bg: #f8ecd8;
+    --lvg-audio-warning-border: #ead3ac;
+}
+
+.cpd-theme-dark :is(.mx_LeveragersAudio, .mx_LeveragersMicrophoneNotice) {
+    --lvg-audio-warning: #f0c37a;
+    --lvg-audio-warning-bg: #33270f;
+    --lvg-audio-warning-border: #57431c;
+}
+
+@media (max-width: 600px) {
+    .mx_LeveragersAudio_line,
+    .mx_LeveragersAudio_box:not([data-kind="warning"]) {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .mx_LeveragersAudio_line > p,
+    .mx_LeveragersAudio_line .mx_LeveragersAudio_select,
+    .mx_LeveragersAudio_box:not([data-kind="warning"]) p {
+        flex: none;
+    }
+}
+
+/* The conversation is narrow: a small window, or a document beside it. */
+@container roomview (width < 520px) {
+    .mx_LeveragersMicrophoneNotice {
+        flex-wrap: wrap;
+
+        /* The text keeps the line of the icon (and of the cross), the button takes the next one. */
+        p {
+            flex-basis: calc(100% - 80px);
+        }
+
+        > button[data-kind="secondary"] {
+            order: 1;
+            width: 100%;
+        }
+    }
+}
