@@ -25,6 +25,7 @@ import {
     type RoomSearchState,
 } from "../../../utils/leveragers/roomSearch";
 import { highlightInConversation } from "../../../utils/leveragers/searchHighlight";
+import { memberName } from "../../../utils/leveragers/memberName";
 
 /** Under this width, the conversation is hidden or unreadable next to the results. */
 const ROOM_FOR_BOTH = 400;
@@ -103,7 +104,7 @@ function Result({
                 <MemberAvatar member={member} fallbackUserId={message.sender} size="32px" hideTitle aria-hidden />
                 <span className="mx_LeveragersRoomSearch_content">
                     <span className="mx_LeveragersRoomSearch_head">
-                        <span className="mx_LeveragersRoomSearch_name">{member?.name ?? message.sender}</span>
+                        <span className="mx_LeveragersRoomSearch_name">{memberName(member) ?? message.sender}</span>
                         <time dateTime={new Date(message.ts).toISOString()}>{shortDate(message.ts)}</time>
                     </span>
                     {message.file && (

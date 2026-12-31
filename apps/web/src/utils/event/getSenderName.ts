@@ -9,7 +9,8 @@ Please see LICENSE files in the repository root for full details.
 import { type MatrixEvent } from "matrix-js-sdk/src/matrix";
 
 import { _t } from "../../languageHandler";
+import { memberName } from "../leveragers/memberName";
 
 export function getSenderName(event: MatrixEvent): string {
-    return event.sender?.name ?? event.getSender() ?? _t("common|someone");
+    return memberName(event.sender) ?? event.getSender() ?? _t("common|someone");
 }

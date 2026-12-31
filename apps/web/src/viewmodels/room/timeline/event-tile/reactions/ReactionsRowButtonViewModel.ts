@@ -19,6 +19,7 @@ import { formatList } from "../../../../../utils/FormattingUtils";
 import dis from "../../../../../dispatcher/dispatcher";
 import { ReactionsRowButtonTooltipViewModel } from "./ReactionsRowButtonTooltipViewModel";
 import { REACTION_SHORTCODE_KEY } from "./reactionShortcode";
+import { memberName } from "../../../../../utils/leveragers/memberName";
 
 export interface ReactionsRowButtonViewModelProps {
     /**
@@ -106,7 +107,7 @@ export class ReactionsRowButtonViewModel
             const senders: string[] = [];
             for (const reactionEvent of reactionEvents) {
                 const member = room.getMember(reactionEvent.getSender()!);
-                senders.push(member?.name || reactionEvent.getSender()!);
+                senders.push(memberName(member) || reactionEvent.getSender()!);
                 customReactionName =
                     (customReactionImagesEnabled && REACTION_SHORTCODE_KEY.findIn(reactionEvent.getContent())) ||
                     undefined;

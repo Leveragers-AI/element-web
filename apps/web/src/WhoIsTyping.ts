@@ -9,6 +9,7 @@ Please see LICENSE files in the repository root for full details.
 import { type Room, type RoomMember } from "matrix-js-sdk/src/matrix";
 
 import { _t } from "./languageHandler";
+import { memberName } from "./utils/leveragers/memberName";
 
 export function usersTypingApartFromMeAndIgnored(room: Room): RoomMember[] {
     return usersTyping(room, [room.client.getSafeUserId()].concat(room.client.getIgnoredUsers()));
@@ -49,10 +50,10 @@ export function whoIsTypingString(whoIsTyping: RoomMember[], limit: number): str
     if (whoIsTyping.length === 0) {
         return "";
     } else if (whoIsTyping.length === 1) {
-        return _t("timeline|typing_indicator|one_user", { displayName: whoIsTyping[0].name });
+        return _t("timeline|typing_indicator|one_user", { displayName: memberName(whoIsTyping[0]) });
     }
 
-    const names = whoIsTyping.map((m) => m.name);
+    const names = whoIsTyping.map((m) => memberName(m));
 
     if (othersCount >= 1) {
         return _t("timeline|typing_indicator|more_users", {

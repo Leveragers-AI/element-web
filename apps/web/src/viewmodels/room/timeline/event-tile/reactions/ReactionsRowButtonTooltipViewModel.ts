@@ -16,6 +16,7 @@ import { _t } from "../../../../../languageHandler";
 import { formatList } from "../../../../../utils/FormattingUtils";
 import { unicodeToShortcode } from "../../../../../HtmlUtils";
 import { REACTION_SHORTCODE_KEY } from "./reactionShortcode";
+import { memberName } from "../../../../../utils/leveragers/memberName";
 
 export interface ReactionsRowButtonTooltipViewModelProps {
     /**
@@ -65,7 +66,7 @@ export class ReactionsRowButtonTooltipViewModel
 
             for (const reactionEvent of reactionEvents) {
                 const member = room.getMember(reactionEvent.getSender()!);
-                const name = member?.name ?? reactionEvent.getSender()!;
+                const name = memberName(member) ?? reactionEvent.getSender()!;
                 senders.push(name);
                 customReactionName =
                     (customReactionImagesEnabled && REACTION_SHORTCODE_KEY.findIn(reactionEvent.getContent())) ||

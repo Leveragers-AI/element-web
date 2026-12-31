@@ -20,6 +20,7 @@ import NewRoomIntro from "../../views/rooms/NewRoomIntro";
 import GenericEventListSummary from "../../views/elements/GenericEventListSummary";
 import { DateSeparatorViewModel } from "../../../viewmodels/room/timeline/DateSeparatorViewModel";
 import { SDKContext } from "../../../contexts/SDKContext.ts";
+import { memberName } from "../../../utils/leveragers/memberName";
 
 // Wrap initial room creation events into a GenericEventListSummary
 // Grouping only events sent by the same user that sent the `m.room.create` and only until
@@ -134,7 +135,7 @@ export class CreationGrouper extends BaseGrouper {
 
         const getSummaryText = (): string => {
             const roomId = ev.getRoomId();
-            const creator = ev.sender?.name ?? ev.getSender();
+            const creator = memberName(ev.sender) ?? ev.getSender();
             return roomId && DMRoomMap.shared().getUserIdForRoomId(roomId)
                 ? _t("timeline|creation_summary_dm", { creator })
                 : _t("timeline|creation_summary_room", { creator });

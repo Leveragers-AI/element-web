@@ -20,6 +20,7 @@ import { act, fireEvent, render as rtlRender, screen } from "test-utils-rtl";
 
 import { mkEvent } from "test-utils";
 import { PlatformNoticeBody } from "./PlatformNoticeBody";
+import { MatrixClientPeg } from "../../../MatrixClientPeg";
 import MatrixClientContext from "../../../contexts/MatrixClientContext";
 import * as languageHandler from "../../../languageHandler";
 import { NOTICE_KEY } from "../../../utils/leveragers/platformNotice";
@@ -284,29 +285,35 @@ describe("PlatformNoticeBody", () => {
         });
     });
 
-    // Element adds the id to the name when several members have it
-    it.each([
-        ["Léa", "@lea:example.org", "Léa"],
-        ["Léa", "@lea:other.org", "Léa"],
-        ["Léa (@lea:example.org)", "@lea:example.org", "Léa (@lea)"],
-        ["Léa (@lea:other.org)", "@lea:other.org", "Léa (@lea:other.org)"],
-        ["Léa (@lea:example.org:8448)", "@lea:example.org:8448", "Léa (@lea:example.org:8448)"],
-        ["Arnaud (@arnaud.coutin:example.org)", "@arnaud.coutin:example.org", "Arnaud (@arnaud.coutin)"],
-    ])("calls %s, whose id is %s, « %s »", (name, id, shown) => {
-        members[id] = { name, membership: "join" };
-        expect(show({ kind: "usage_limit", for: id })).toBe(`${shown} has reached their usage limit`);
-        members[id].membership = "leave";
-        expect(show({ kind: "usage_limit", for: id })).toBe("A member has reached their usage limit");
+    it("calls someone by their name, unless they left", () => {
+        members["@lea:other.org"] = { name: "Léa", membership: "join" };
+        expect(show({ kind: "usage_limit", for: "@lea:other.org" })).toBe("Léa has reached their usage limit");
+        members["@lea:other.org"].membership = "leave";
+        expect(show({ kind: "usage_limit", for: "@lea:other.org" })).toBe("A member has reached their usage limit");
     });
 
     it("tells two members apart as soon as the second one is loaded", () => {
-        members["@lea:example.org"] = { name: "Léa", membership: "join" };
+        const userId = "@lea:example.org";
+        members[userId] = { name: "Léa", membership: "join" };
         const { container } = render(
-            <PlatformNoticeBody mxEvent={mkNotice({ kind: "message_failed", for: "@lea:example.org" })} />,
+            <PlatformNoticeBody mxEvent={mkNotice({ kind: "message_failed", for: userId })} />,
         );
-        members["@lea:example.org"].name = "Léa (@lea:example.org)";
+        expect(container).toHaveTextContent("Léa's message wasn't processed");
+
+        // Element adds the id to the name when several members have it
+        members["@lea.m:example.org"] = { name: "Léa (@lea.m:example.org)", membership: "join" };
+        Object.assign(members[userId], { name: `Léa (${userId})`, rawDisplayName: "Léa", userId, disambiguate: true });
+        const state = {
+            getMember: (id: string) => members[id] ?? null,
+            getUserIdsWithDisplayName: () => Object.keys(members),
+        };
+        const peg = vi.spyOn(MatrixClientPeg, "get").mockReturnValue({
+            ...client,
+            getRoom: () => ({ currentState: state }),
+        } as unknown as MatrixClient);
         act(() => void currentState.emit(RoomStateEvent.Members));
         expect(container).toHaveTextContent("Léa (@lea)'s message wasn't processed");
+        peg.mockRestore();
     });
 
     it.each([

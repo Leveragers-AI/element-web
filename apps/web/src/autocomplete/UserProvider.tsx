@@ -33,6 +33,7 @@ import { makeUserPermalink } from "../utils/permalinks/Permalinks";
 import { type ICompletion, type ISelectionRange } from "./Autocompleter";
 import MemberAvatar from "../components/views/avatars/MemberAvatar";
 import { type TimelineRenderingType } from "../contexts/RoomContext";
+import { memberName } from "../utils/leveragers/memberName";
 
 const USER_REGEX = /\B@\S*/g;
 
@@ -126,8 +127,7 @@ export default class UserProvider extends AutocompleteProvider {
             // Don't include the '@' in our search query - it's only used as a way to trigger completion
             const query = fullMatch.startsWith("@") ? fullMatch.substring(1) : fullMatch;
             return this.matcher.match(query, limit).map((user) => {
-                const description = user.userId;
-                const displayName = user.name || user.userId || "";
+                const displayName = memberName(user) || user.userId || "";
                 return {
                     // Length of completion should equal length of text in decorator. draft-js
                     // relies on the length of the entity === length of the text in the decoration.
@@ -141,7 +141,6 @@ export default class UserProvider extends AutocompleteProvider {
                         <PillCompletion
                             title={displayName}
                             titleIcon={<UserStatusIconView vm={this.getStatusViewModel(user.userId)} />}
-                            description={description ?? undefined}
                         >
                             <MemberAvatar member={user} size="24px" />
                         </PillCompletion>

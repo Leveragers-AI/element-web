@@ -102,6 +102,7 @@ import ErrorDialog from "../views/dialogs/ErrorDialog";
 import UploadBar from "./UploadBar";
 import MessageComposer from "../views/rooms/MessageComposer";
 import { RoomAgentDropTarget, RoomAgentGate } from "../views/leveragers/RoomAgentArrival";
+import { memberName } from "../../utils/leveragers/memberName";
 import { forgetRoomSearch, getRoomSearch } from "../../utils/leveragers/roomSearch";
 import JumpToBottomButton from "../views/rooms/JumpToBottomButton";
 import TopUnreadMessagesBar from "../views/rooms/TopUnreadMessagesBar";
@@ -2378,7 +2379,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
                 const inviteEvent = myMember ? myMember.events.member : null;
                 let inviterName = _t("room|inviter_unknown");
                 if (inviteEvent) {
-                    inviterName = inviteEvent.sender?.name ?? inviteEvent.getSender()!;
+                    inviterName = memberName(inviteEvent.sender) ?? inviteEvent.getSender()!;
                 }
 
                 // We deliberately don't try to peek into invites, even if we have permission to peek
