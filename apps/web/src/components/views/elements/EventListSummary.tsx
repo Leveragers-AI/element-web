@@ -29,6 +29,7 @@ import { objectHasDiff } from "../../../utils/objects.ts";
 import Spoiler from "./Spoiler.tsx";
 import type { MessageGrouping } from "../../../modules/customComponentApi.ts";
 import { ModuleApi } from "../../../modules/Api.ts";
+import { memberName } from "../../../utils/leveragers/memberName";
 
 const onPinnedMessagesClick = (): void => {
     RightPanelStore.instance.setCard({ phase: RightPanelPhases.PinnedMessages }, false);
@@ -145,14 +146,14 @@ export default class EventListSummary extends React.Component<Props, State> {
             if (e.isRedacted()) {
                 const sender = this.context?.room?.getMember(userKey);
                 if (sender) {
-                    displayName = sender.name;
+                    displayName = memberName(sender);
                     latestUserAvatarMember.set(userKey, sender);
                 }
             } else if (e.target && TARGET_AS_DISPLAY_NAME_EVENTS.includes(type as EventType)) {
-                displayName = e.target.name;
+                displayName = memberName(e.target);
                 latestUserAvatarMember.set(userKey, e.target);
             } else if (e.sender && type !== EventType.RoomThirdPartyInvite) {
-                displayName = e.sender.name;
+                displayName = memberName(e.sender);
                 latestUserAvatarMember.set(userKey, e.sender);
             }
 

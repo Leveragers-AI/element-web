@@ -18,6 +18,7 @@ import { _t } from "../languageHandler";
 import { usePermalinkTargetRoom } from "./usePermalinkTargetRoom";
 import { usePermalinkEvent } from "./usePermalinkEvent";
 import { usePermalinkMember } from "./usePermalinkMember";
+import { memberName } from "../utils/leveragers/memberName";
 
 interface Args {
     /** Room in which the permalink should be displayed. */
@@ -143,7 +144,7 @@ export const usePermalink: (args: Args) => HookResult = ({
     if (type === PillType.AtRoomMention && permalinkRoom) {
         text = "@room";
     } else if (type === PillType.UserMention && member) {
-        text = member.name || resourceId;
+        text = memberName(member) || resourceId;
         onClick = (e: ButtonEvent): void => {
             e.preventDefault();
             e.stopPropagation();
@@ -157,7 +158,7 @@ export const usePermalink: (args: Args) => HookResult = ({
             text = targetRoom.name || resourceId;
         }
     } else if (type === PillType.EventInSameRoom) {
-        text = member?.name || _t("common|user");
+        text = memberName(member) || _t("common|user");
     } else if (type === PillType.EventInOtherRoom) {
         text = targetRoom?.name || _t("common|room");
     }

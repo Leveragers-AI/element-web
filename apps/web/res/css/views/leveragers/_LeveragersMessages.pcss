@@ -228,3 +228,12 @@ Please see LICENSE files in the repository root for full details.
 .mx_MessagePanel_myReadMarker > hr {
     z-index: auto;
 }
+
+/*
+ * Leveragers: the photo and the name of a mention stay on one line. A name that is too long for the message ends
+ * with « … » instead of going under the photo.
+ */
+.mx_UserPill {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}

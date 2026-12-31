@@ -3992,7 +3992,6 @@
         "redaction": "Message deleted by %(name)s",
         "reply": {
             "error_loading": "Can't load the message this replies to. It may not exist, or you may not have permission to see it.",
-            "in_reply_to": "<a>In reply to</a> <pill>",
             "in_reply_to_for_export": "In reply to <a>this message</a>"
         },
         "self_redaction": "Message deleted",

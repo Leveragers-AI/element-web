@@ -18,6 +18,7 @@ import { formatFullDateNoDayNoTime, formatTime } from "../../../DateUtils";
 import { useMatrixClientContext } from "../../../contexts/MatrixClientContext";
 import { useTypedEventEmitterState } from "../../../hooks/useEventEmitter";
 import { useSettingValue } from "../../../hooks/useSettings";
+import { memberName } from "../../../utils/leveragers/memberName";
 import { appHue, type PlatformNotice, readPlatformNotice } from "../../../utils/leveragers/platformNotice";
 import { AppIcon, NoticeIcon, type NoticeIconName } from "./PlatformNoticeIcons";
 
@@ -323,24 +324,15 @@ function useOtherPerson(mxEvent: MatrixEvent, userId?: string): string | null | 
     const name = useTypedEventEmitterState(room?.currentState, RoomStateEvent.Members, () => {
         const member = userId && room?.getMember(userId);
         if (!member || member.name === userId || !PRESENT.includes(member.membership!)) return null;
-        return withShortId(member.name, userId, client.getDomain());
+        return memberName(member);
     });
     return isOther ? name : undefined;
-}
-
-/** "Léa (@lea:example.org)", the name of someone who shares it with another member, is "Léa (@lea)" on that server. */
-function withShortId(name: string, userId: string, ownServer: string | null): string {
-    const suffix = ` (${userId})`;
-    const username = userId.split(":")[0];
-    return name.endsWith(suffix) && userId === `${username}:${ownServer}`
-        ? `${name.slice(0, -suffix.length)} (${username})`
-        : name;
 }
 
 function NoticeCard({ notice, mxEvent }: Pick<IBodyProps, "mxEvent"> & { notice: WordsNotice }): JSX.Element {
     const { sender } = mxEvent;
     // Without a name, `name` is the Matrix id
-    const agent = (sender?.name !== sender?.userId && sender?.name) || _t("leveragers_notice|your_agent");
+    const agent = (sender?.name !== sender?.userId && memberName(sender)) || _t("leveragers_notice|your_agent");
     const resetsAt = useResetTime(notice, mxEvent.getTs());
     const person = useOtherPerson(mxEvent, notice.for);
     const words =

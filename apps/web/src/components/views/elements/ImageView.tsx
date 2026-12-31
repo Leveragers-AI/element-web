@@ -46,6 +46,7 @@ import { presentableTextForFile } from "../../../utils/FileUtils";
 import AccessibleButton from "./AccessibleButton";
 import MediaProcessingError from "../messages/shared/MediaProcessingError";
 import { useDownloadMedia } from "../../../hooks/useDownloadMedia.ts";
+import { memberName } from "../../../utils/leveragers/memberName";
 import {
     MessageTimestampViewModel,
     type MessageTimestampViewModelProps,
@@ -514,7 +515,7 @@ export default class ImageView extends React.Component<IProps, IState> {
                 permalink = this.props.permalinkCreator.forEvent(mxEvent.getId()!);
             }
 
-            const senderName = mxEvent.sender?.name ?? mxEvent.getSender();
+            const senderName = memberName(mxEvent.sender) ?? mxEvent.getSender();
             const sender = <div className="mx_ImageView_info_sender">{senderName}</div>;
             const messageTimestamp = (
                 <MessageTimestampWrapper

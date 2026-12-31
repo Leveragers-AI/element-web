@@ -51,6 +51,7 @@ import { type MatrixDispatcher } from "./dispatcher/dispatcher.ts";
 import { shouldShowComponent } from "./customisations/helpers/UIComponents";
 import { UIComponent } from "./settings/UIFeature";
 import { isConversationHidden } from "./utils/leveragers/conversationHidden";
+import { memberName } from "./utils/leveragers/memberName";
 
 /*
  * Dispatches:
@@ -199,7 +200,7 @@ export default class Notifier extends TypedEventEmitter<keyof EmittedEvents, Emi
         */
         this.msgTypeHandlers = {
             [MsgType.KeyVerificationRequest]: (event: MatrixEvent) => {
-                const name = event.sender?.name;
+                const name = memberName(event.sender);
                 return _t("notifier|m.key.verification.request", { name });
             },
             [M_LOCATION.name]: (event: MatrixEvent) => {
@@ -254,7 +255,7 @@ export default class Notifier extends TypedEventEmitter<keyof EmittedEvents, Emi
             // to display sender info
             title = room.name;
         } else if (ev.sender) {
-            title = ev.sender.name + " (" + room.name + ")";
+            title = memberName(ev.sender) + " (" + room.name + ")";
             // notificationMessageForEvent includes sender, but we've just out sender in the title
             const msgType = ev.getContent().msgtype;
             if (ev.getContent().body && (!msgType || !this.msgTypeHandlers.hasOwnProperty(msgType))) {

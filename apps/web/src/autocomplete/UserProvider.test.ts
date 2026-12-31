@@ -43,6 +43,25 @@ describe("UserProvider", () => {
         ]);
     });
 
+    it("suggests people by their name, without their id", async () => {
+        const client = vi.mocked(stubClient());
+        client.getRoom.mockReturnValue(null);
+        const room = mkRoom(client, "!room:e.com");
+        const alice = mkRoomMember(room.roomId, "@alice:e.com");
+        // What the SDK does when someone who left the room has the same name
+        Object.assign(alice, {
+            name: "Alice (@alice:e.com)",
+            rawDisplayName: "Alice",
+            disambiguate: true,
+            events: {},
+        });
+        room.getJoinedMembers.mockReturnValue([alice]);
+
+        const [{ component }] = await new UserProvider(room).getCompletions("@ali", { start: 0, end: 4 });
+        expect(component!.props).toMatchObject({ title: "Alice" });
+        expect(component!.props).not.toHaveProperty("description");
+    });
+
     describe("getUserStatus", () => {
         const setUpRoomWithAlice = () => {
             const client = vi.mocked(stubClient());

@@ -17,20 +17,6 @@ Please see LICENSE files in the repository root for full details.
         margin-block-end: var(--cpd-space-1x);
     }
 
-    .mx_ReplyChain_show {
-        &.mx_AccessibleButton_kind_link_inline {
-            white-space: nowrap; /* Enforce 'In reply to' to be a single line */
-            color: $secondary-content;
-            transition: color ease 0.15s;
-            font-weight: var(--cpd-font-weight-regular);
-            text-decoration: inherit;
-
-            &:hover {
-                color: $primary-content;
-            }
-        }
-    }
-
     &.mx_ReplyChain_color1 {
         --username-color: $username-variant1-color;
     }

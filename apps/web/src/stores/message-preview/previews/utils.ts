@@ -10,6 +10,7 @@ import { type MatrixEvent } from "matrix-js-sdk/src/matrix";
 
 import { MatrixClientPeg } from "../../../MatrixClientPeg";
 import { DefaultTagID, type TagID } from "../../room-list-v3/skip-list/tag";
+import { memberName } from "../../../utils/leveragers/memberName";
 
 export function isSelf(event: MatrixEvent): boolean {
     const selfUserId = MatrixClientPeg.safeGet().getSafeUserId();
@@ -29,5 +30,5 @@ export function shouldPrefixMessagesIn(roomId: string, tagId?: TagID): boolean {
 }
 
 export function getSenderName(event: MatrixEvent): string {
-    return event.sender?.name ?? event.getSender() ?? "";
+    return memberName(event.sender) ?? event.getSender() ?? "";
 }
