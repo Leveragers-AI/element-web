@@ -1942,6 +1942,14 @@
         "usage_restored_member_detail": "Sa limite d'utilisation a été réinitialisée.",
         "your_agent": "Ton agent"
     },
+    "leveragers_reply": {
+        "missing": "Message introuvable",
+        "photo": "Photo",
+        "show": "Voir le message cité de %(name)s : %(text)s",
+        "voice": "Message vocal",
+        "voice_duration": "Message vocal, %(time)s",
+        "you": "Vous"
+    },
     "leveragers_room_agent": {
         "answers_here": "%(agent)s vous répond dans ce salon.",
         "arriving": "%(agent)s arrive",

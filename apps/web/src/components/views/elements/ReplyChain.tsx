@@ -23,6 +23,7 @@ import { useMatrixClientContext } from "../../../contexts/MatrixClientContext";
 import { type GetRelationsForEvent } from "../rooms/EventTile";
 import { ReplyTileViewModel } from "../../../viewmodels/room/timeline/event-tile/ReplyTileViewModel";
 import { useUserStatus } from "../../../hooks/useUserStatus";
+import { ReplyLine } from "../leveragers/ReplyLine";
 
 /**
  * This number is based on the previous behavior - if we have message of height
@@ -240,7 +241,10 @@ export default class ReplyChain extends React.Component<IProps, IState> {
         if (this.state.err) {
             header = (
                 <blockquote className="mx_ReplyChain mx_ReplyChain_error">
-                    {_t("timeline|reply|error_loading")}
+                    {/* Leveragers: one line too, Element's sentence on hover */}
+                    <span className="mx_LeveragersReplyLine" title={_t("timeline|reply|error_loading")}>
+                        {_t("leveragers_reply|missing")}
+                    </span>
                 </blockquote>
             );
         } else if (this.props.forExport) {
@@ -285,14 +289,29 @@ export default class ReplyChain extends React.Component<IProps, IState> {
                 // We don't want to add the class if it's undefined, it should only be expanded/collapsed when it's true/false
                 "mx_ReplyChain--collapsed": isQuoteExpanded === false,
             });
+            const toggleExpandedQuote = (): void => this.props.setQuoteExpanded(!this.props.isQuoteExpanded);
+            const tile = (
+                <ReplyTile
+                    mxEvent={ev}
+                    permalinkCreator={this.props.permalinkCreator}
+                    toggleExpandedQuote={toggleExpandedQuote}
+                    getRelationsForEvent={this.props.getRelationsForEvent}
+                />
+            );
             return (
                 <blockquote ref={this.blockquoteRef} className={classname} key={ev.getId()}>
-                    <ReplyTile
-                        mxEvent={ev}
-                        permalinkCreator={this.props.permalinkCreator}
-                        toggleExpandedQuote={() => this.props.setQuoteExpanded(!this.props.isQuoteExpanded)}
-                        getRelationsForEvent={this.props.getRelationsForEvent}
-                    />
+                    {/* Leveragers: one line, and Element's quote once unfolded or in an export */}
+                    {isQuoteExpanded || this.props.forExport ? (
+                        tile
+                    ) : (
+                        <ReplyLine
+                            mxEvent={ev}
+                            permalinkCreator={this.props.permalinkCreator}
+                            toggleExpandedQuote={toggleExpandedQuote}
+                        >
+                            {tile}
+                        </ReplyLine>
+                    )}
                 </blockquote>
             );
         });

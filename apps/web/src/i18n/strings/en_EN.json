@@ -1933,6 +1933,14 @@
         "usage_restored_member_detail": "Their usage limit has reset.",
         "your_agent": "Your agent"
     },
+    "leveragers_reply": {
+        "missing": "Message not found",
+        "photo": "Photo",
+        "show": "Go to the quoted message from %(name)s: %(text)s",
+        "voice": "Voice message",
+        "voice_duration": "Voice message, %(time)s",
+        "you": "You"
+    },
     "leveragers_room_agent": {
         "answers_here": "%(agent)s answers you in this room.",
         "arriving": "%(agent)s is on the way",
