@@ -8,137 +8,124 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import React from "react";
-import { render, screen, waitFor } from "test-utils-rtl";
+import { act, fireEvent, render, screen, waitFor } from "test-utils-rtl";
 import { describe, it, expect, vi } from "vitest";
-import { type MatrixClient, type MatrixEvent } from "matrix-js-sdk/src/matrix";
+import { type MatrixClient, type MatrixEvent, type Room, RoomEvent } from "matrix-js-sdk/src/matrix";
 import { mkEvent, stubClient, withClientContextRenderOptions } from "test-utils";
 
+import { Action } from "../../../dispatcher/actions";
+import dis from "../../../dispatcher/dispatcher";
 import ReplyChain from "./ReplyChain";
 
 describe("ReplyChain", () => {
-    it("should call setQuoteExpanded if chain is longer than 2 lines", async () => {
-        // Jest/JSDOM won't set clientHeight/scrollHeight for us so we have to synthesise it
-        vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(100);
-        vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(150);
-
+    /** A reply to a message with this content, in a room with this many people. */
+    const setUpReply = async (
+        content: object,
+        { members = 2, user }: { members?: number; user?: string } = {},
+    ): Promise<{ cli: MatrixClient; room: Room; targetEv: MatrixEvent; parentEv: MatrixEvent }> => {
         const cli = stubClient();
         const { room_id: roomId } = await cli.createRoom({});
         const room = cli.getRoom(roomId)!;
-
-        const targetEv = mkEvent({
-            event: true,
-            type: "m.room.message",
-            user: cli.getUserId()!,
-            room: roomId,
-            id: "$event1",
-            content: {
-                body: "A\nB\nC",
-                msgtype: "m.text",
-            },
-        });
+        vi.mocked(cli.getRoom).mockReturnValue(room);
+        vi.spyOn(room, "getInvitedAndJoinedMemberCount").mockReturnValue(members);
+        const common = { event: true as const, type: "m.room.message", room: roomId };
+        const targetEv = mkEvent({ ...common, user: user ?? "@kimi:example.org", id: "$event1", content });
         vi.spyOn(room, "findEventById").mockReturnValue(targetEv);
-
         const parentEv = mkEvent({
-            event: true,
-            type: "m.room.message",
+            ...common,
             user: cli.getUserId()!,
-            room: roomId,
             id: "$event2",
             content: {
                 "body": "Reply",
                 "msgtype": "m.text",
-                "m.relates_to": {
-                    "m.in_reply_to": {
-                        event_id: "$event1",
-                    },
-                },
+                "m.relates_to": { "m.in_reply_to": { event_id: "$event1" } },
             },
         });
+        return { cli, room, targetEv, parentEv };
+    };
+
+    it("shows the quoted message on one line, which leads to it", async () => {
+        const { cli, parentEv } = await setUpReply({ body: "A\nB\nC", msgtype: "m.text" });
+        const dispatch = vi.spyOn(dis, "dispatch").mockImplementation(() => undefined);
         const setQuoteExpanded = vi.fn();
-        const { asFragment, container, getByTestId } = render(
+        render(
             <ReplyChain parentEv={parentEv} setQuoteExpanded={setQuoteExpanded} />,
             withClientContextRenderOptions(cli),
         );
 
-        await waitFor(() => expect(setQuoteExpanded).toHaveBeenCalledWith(false));
-        expect(getByTestId("reply-tile")).toBeInTheDocument();
-        expect(container.querySelector(".mx_ReplyTile")).not.toBeInTheDocument();
-        expect(container.querySelector(".mx_ReplyTile_sender")).not.toBeInTheDocument();
-        expect(asFragment()).toMatchSnapshot();
+        const line = await screen.findByRole("link", {
+            name: "Go to the quoted message from @kimi:example.org: A B C",
+        });
+        expect(line).toHaveTextContent(/^A B C$/);
+        expect(screen.queryByTestId("reply-tile")).toBeNull();
+
+        fireEvent.click(line);
+        expect(dispatch).toHaveBeenCalledWith(
+            expect.objectContaining({ action: Action.ViewRoom, event_id: "$event1", highlighted: true }),
+        );
+        expect(setQuoteExpanded).not.toHaveBeenCalled();
+        fireEvent.click(line, { shiftKey: true });
+        expect(setQuoteExpanded).toHaveBeenCalledWith(true);
+        expect(dispatch).toHaveBeenCalledTimes(1);
     });
 
-    it("keeps long edited reply quotes collapsible", async () => {
-        // Jest/JSDOM won't set clientHeight/scrollHeight for us so we have to synthesise it
-        vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(100);
-        vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(150);
-
-        const cli = stubClient();
-        const { room_id: roomId } = await cli.createRoom({});
-        const room = cli.getRoom(roomId)!;
-        const longBody = Array.from({ length: 80 }, (_, index) => `word${index}`).join(" ");
-        const editedLongBody = `${longBody} edited`;
-
-        const targetEv = mkEvent({
-            event: true,
-            type: "m.room.message",
-            user: cli.getUserId()!,
-            room: roomId,
-            id: "$event1",
-            content: {
-                body: longBody,
-                msgtype: "m.text",
-            },
-        });
-        const editEv = mkEvent({
-            event: true,
-            type: "m.room.message",
-            user: cli.getUserId()!,
-            room: roomId,
-            id: "$event1-edit",
-            content: {
-                "body": `* ${editedLongBody}`,
-                "msgtype": "m.text",
-                "m.new_content": {
-                    body: editedLongBody,
-                    msgtype: "m.text",
-                },
-            },
-        });
-        vi.spyOn(targetEv, "replacingEventDate").mockReturnValue(new Date(1993, 7, 3));
-        targetEv.makeReplaced(editEv);
-        vi.spyOn(room, "findEventById").mockReturnValue(targetEv);
-
-        const parentEv = mkEvent({
-            event: true,
-            type: "m.room.message",
-            user: cli.getUserId()!,
-            room: roomId,
-            id: "$event2",
-            content: {
-                "body": "Reply",
-                "msgtype": "m.text",
-                "m.relates_to": {
-                    "m.in_reply_to": {
-                        event_id: "$event1",
-                    },
-                },
-            },
-        });
-        const setQuoteExpanded = vi.fn();
-        const { container } = render(
-            <ReplyChain parentEv={parentEv} setQuoteExpanded={setQuoteExpanded} />,
+    it("keeps the whole quote once unfolded", async () => {
+        const { cli, parentEv } = await setUpReply({ body: "A\nB\nC", msgtype: "m.text" });
+        render(
+            <ReplyChain parentEv={parentEv} setQuoteExpanded={vi.fn()} isQuoteExpanded={true} />,
             withClientContextRenderOptions(cli),
         );
+        expect(await screen.findByTestId("reply-tile")).toBeInTheDocument();
+    });
 
-        await waitFor(() => expect(setQuoteExpanded).toHaveBeenCalledWith(false));
-        await waitFor(() => expect(container).toHaveTextContent(editedLongBody));
+    it("names the author among several people, and the reader always", async () => {
+        const several = await setUpReply({ body: "Hello", msgtype: "m.text" }, { members: 3 });
+        const first = render(
+            <ReplyChain parentEv={several.parentEv} setQuoteExpanded={vi.fn()} />,
+            withClientContextRenderOptions(several.cli),
+        );
+        expect(await screen.findByRole("link")).toHaveTextContent("@kimi:example.orgHello");
+        first.unmount();
 
-        const replyTile = container.querySelector("blockquote > div");
-        expect(replyTile).not.toBeNull();
-        const annotationWrapper = replyTile!.querySelector("[data-textual-body-annotation-wrapper]");
-        expect(annotationWrapper).not.toBeNull();
-        expect(annotationWrapper).toContainElement(replyTile!.querySelector(".mx_EventTile_body"));
-        expect(annotationWrapper).toContainElement(replyTile!.querySelector("[data-textual-body-edited-marker]"));
+        const mine = await setUpReply({ body: "Hello", msgtype: "m.text" }, { user: several.cli.getUserId()! });
+        render(
+            <ReplyChain parentEv={mine.parentEv} setQuoteExpanded={vi.fn()} />,
+            withClientContextRenderOptions(mine.cli),
+        );
+        expect(await screen.findByRole("link")).toHaveTextContent("YouHello");
+    });
+
+    it("follows an edit and a deletion of the quoted message", async () => {
+        const { cli, room, targetEv, parentEv } = await setUpReply({ body: "Before", msgtype: "m.text" });
+        render(<ReplyChain parentEv={parentEv} setQuoteExpanded={vi.fn()} />, withClientContextRenderOptions(cli));
+        expect(await screen.findByText("Before")).toBeInTheDocument();
+
+        const common = { event: true as const, room: room.roomId, user: "@kimi:example.org" };
+        const edit = mkEvent({
+            ...common,
+            type: "m.room.message",
+            id: "$edit",
+            content: {
+                "body": "* After",
+                "msgtype": "m.text",
+                "m.new_content": { body: "After", msgtype: "m.text" },
+            },
+        });
+        act(() => targetEv.makeReplaced(edit));
+        expect(await screen.findByText("After")).toBeInTheDocument();
+
+        const redaction = mkEvent({
+            ...common,
+            type: "m.room.redaction",
+            id: "$redaction",
+            redacts: "$event1",
+            content: {},
+        });
+        act(() => {
+            targetEv.makeRedacted(redaction, room);
+            room.emit(RoomEvent.Redaction, redaction, room);
+        });
+        expect(await screen.findByText("Message deleted")).toBeInTheDocument();
     });
 
     describe("compact preview", () => {
@@ -201,7 +188,7 @@ describe("ReplyChain", () => {
             );
 
             // Drawn on the first render, with no loading state in between.
-            expect(container.querySelector("[data-testid='reply-tile']")).not.toBeNull();
+            expect(container.querySelector(".mx_LeveragersReplyLine")).not.toBeNull();
             expect(container.querySelector(".mx_ReplyChain_placeholder")).toBeNull();
         });
 

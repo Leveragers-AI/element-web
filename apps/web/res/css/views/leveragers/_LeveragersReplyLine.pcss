@@ -1,0 +1,111 @@
+/*
+Copyright 2027 Leveragers.
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/* Leveragers: the message a reply answers, on one line in its bubble (ReplyLine.tsx). */
+
+.mx_ReplyChain:has(> .mx_LeveragersReplyLine) {
+    margin-block: 1px 0;
+    padding-inline-start: 9px;
+    border-inline-start-color: color-mix(in srgb, var(--cpd-color-text-primary) 28%, transparent);
+    border-radius: 1px;
+}
+
+/* !important, here and below: the theme of config.json colours everything in a quote with !important. */
+.mx_LeveragersReplyLine.mx_LeveragersReplyLine {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    font-size: 13px;
+    line-height: 18px;
+    text-decoration: none;
+    color: var(--cpd-color-text-secondary) !important;
+    transition: color 0.12s;
+
+    &:hover {
+        color: var(--cpd-color-text-primary) !important;
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: 2px;
+        border-radius: 2px;
+    }
+
+    > strong {
+        flex: none;
+        max-width: 45%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-weight: 600;
+        color: var(--cpd-color-text-primary) !important;
+    }
+
+    > svg {
+        flex: none;
+    }
+}
+
+.mx_LeveragersReplyLine_text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mx_LeveragersReplyLine_photo {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    object-fit: cover;
+}
+
+/* The sheet of the file card, small, in the colour of its type. */
+.mx_LeveragersReplyLine_file {
+    --lvg-file-color: #5e6470;
+    flex: none;
+    box-sizing: border-box;
+    width: 14px;
+    height: 17px;
+    border: 1px solid var(--cpd-color-border-interactive-secondary);
+    border-radius: 2.5px;
+    background: linear-gradient(var(--lvg-file-color) 0 0) bottom / 100% 5px no-repeat
+        var(--cpd-color-bg-canvas-default);
+
+    &[data-extension="pdf"] {
+        --lvg-file-color: #d64541;
+    }
+
+    &:is([data-extension="xlsx"], [data-extension="xls"], [data-extension="csv"]) {
+        --lvg-file-color: #1f8a4c;
+    }
+
+    &:is([data-extension="docx"], [data-extension="doc"]) {
+        --lvg-file-color: #2b6cd4;
+    }
+
+    &:is([data-extension="pptx"], [data-extension="ppt"], [data-extension="html"]) {
+        --lvg-file-color: #c2541b;
+    }
+}
+
+.mx_NewTimelinePanel .mx_ReplyChain_error:has(> .mx_LeveragersReplyLine) {
+    min-height: 0;
+}
+
+/* While the quoted message is fetched, in the new timeline: one line as well, so that nothing moves when it arrives. */
+.mx_NewTimelinePanel .mx_ReplyChain_placeholder {
+    --mx-reply-row-height: 18px;
+    margin-block: 1px 0;
+    padding-block: 0;
+
+    .mx_ReplyChain_placeholderRow:first-child {
+        display: none;
+    }
+}
